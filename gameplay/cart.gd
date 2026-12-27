@@ -19,7 +19,7 @@ const ITEM_NAMES = [
 	"Brett",
 	"Ziegel",
 	"Goldbarren",
-	"Kohle"
+	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil"
 ]
 
 const ITEM_COLORS = [
@@ -29,10 +29,10 @@ const ITEM_COLORS = [
 	Color("#D6A579"),
 	Color("#B75E43"),
 	Color("#FFE394"),
-	Color("#303238")
+	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")
 ]
 
-var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 var selected_cargo := 0
 
@@ -249,7 +249,7 @@ func toggle_grab():
 
 	if is_instance_valid(player.carried_item):
 
-		show_status("Haende nicht frei")
+		show_status("Inventar voll")
 		return
 
 	for cart in get_tree().get_nodes_in_group("carts"):
@@ -383,10 +383,7 @@ func load_item():
 
 	cargo[type] += 1
 
-	player.carried_item = null
-
-	item.carrier = null
-	item.queue_free()
+	player.consume_slot(player.hand)
 
 	show_status(ITEM_NAMES[type] + " eingeladen")
 
@@ -394,9 +391,9 @@ func load_item():
 # Gegenstand ausladen
 func unload_item():
 
-	if is_instance_valid(player.carried_item):
+	if player.slot_for(selected_cargo) < 0:
 
-		show_status("Haende nicht frei")
+		show_status("Inventar voll")
 		return
 
 	if cargo[selected_cargo] <= 0:
@@ -417,8 +414,7 @@ func unload_item():
 	if not is_instance_valid(item):
 		return
 
-	item.pick_up(player)
-	player.carried_item = item
+	player.store_item(item, true)
 
 	cargo[selected_cargo] -= 1
 
@@ -603,12 +599,12 @@ func draw_cargo():
 func draw_cargo_display():
 
 	draw_rect(
-		Rect2(-67, -160, 134, 122),
+		Rect2(-67, -220, 134, 182),
 		Color("#202830EE")
 	)
 
 	draw_rect(
-		Rect2(-67, -160, 134, 122),
+		Rect2(-67, -220, 134, 182),
 		Color("#E7C56D"),
 		false,
 		1.0
@@ -617,7 +613,7 @@ func draw_cargo_display():
 	draw_info_line(
 		"Lore: " + str(get_total_cargo())
 		+ "/" + str(CAPACITY),
-		-148,
+		-208,
 		Color.WHITE
 	)
 
@@ -631,7 +627,7 @@ func draw_cargo_display():
 		draw_info_line(
 			prefix + ITEM_NAMES[i]
 			+ ": " + str(cargo[i]),
-			-136 + i * 10,
+			-196 + i * 10,
 			Color("#A0A4AC") if i == 6 else ITEM_COLORS[i]
 		)
 
@@ -662,7 +658,7 @@ func draw_cargo_display():
 
 		draw_info_line(
 			status_text,
-			-167,
+			-187,
 			Color.WHITE
 		)
 
@@ -693,7 +689,10 @@ func get_cargo_weight() -> float:
 		0.5,  # Brett
 		2.0,  # Ziegel
 		6.0,  # Goldbarren
-		1.5   # Kohle
+		1.5,  # Kohle
+		1.0,  # Erde
+		0.5,  # Setzling
+		4.0   # Eisen
 	]
 
 	var total := 0.0

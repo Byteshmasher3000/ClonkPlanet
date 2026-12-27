@@ -11,6 +11,9 @@ const PLACE_INTERVAL = 0.12
 const PIXELS_PER_ITEM = 100
 
 var place_timer := 0.0
+var pour_time := 0.0
+var pour_start := Vector2.ZERO
+var pour_end := Vector2.ZERO
 
 var stone_buffer := 0
 var brick_buffer := 0
@@ -33,7 +36,63 @@ func _ready():
 	z_index = 8
 
 
+var planting_spot := Vector2i(-1, -1)
+
+
+func planting_target(pointer: Vector2) -> Vector2i:
+	var invalid := Vector2i(-1, -1)
+	var mouse := Vector2i(terrain.to_local(pointer).floor())
+	var origin: Vector2 = terrain.to_local(player.global_position) + Vector2(0, -12)
+	for offset in range(13):
+		for sign_y in [1, -1]:
+			var p := mouse + Vector2i(0, offset * sign_y)
+			if terrain.get_terrain_material(p.x, p.y) not in [terrain.MaterialType.GRAS, terrain.MaterialType.ERDE]:
+				continue
+			if terrain.is_solid(p.x, p.y - 1) or origin.distance_to(Vector2(p)) > BUILD_REACH:
+				continue
+			for h in range(1, 41):
+				if terrain.is_solid(p.x, p.y - h):
+					return invalid
+			var root_pos: Vector2 = terrain.to_global(Vector2(p))
+			for tree in get_tree().get_nodes_in_group("trees"):
+				if not tree.is_cut and tree.global_position.distance_to(root_pos) < 22:
+					return invalid
+			for group in ["buildings", "wind_turbines", "coal_power_plants", "water_pumps", "batteries"]:
+				for building in get_tree().get_nodes_in_group(group):
+					var delta_pos: Vector2 = building.global_position - root_pos
+					if absf(delta_pos.x) < 55 and absf(delta_pos.y) < 75:
+						return invalid
+			return p
+	return invalid
+
+
+func _unhandled_input(event):
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	if player.inventory_open or player.is_dead or is_instance_valid(player.inside) or build_manager.build_mode:
+		return
+	if not player.carried_item or player.carried_item.item_type != player.ITEM_SAPLING:
+		return
+	get_viewport().set_input_as_handled()
+	plant_seedling(get_global_mouse_position())
+
+
+func plant_seedling(pointer: Vector2):
+	if not player.carried_item or player.carried_item.item_type != player.ITEM_SAPLING:
+		return
+	var p := planting_target(pointer)
+	if p.x < 0:
+		show_status("Freie Erde in Reichweite erforderlich")
+		return
+	var tree = world.spawn_tree(p.x, p.y)
+	tree.growth = 0.15
+	player.consume_slot(player.hand)
+	show_status("Setzling gepflanzt")
+
+
 func _physics_process(delta):
+	planting_spot = Vector2i(-1, -1)
+	pour_time = maxf(0, pour_time - delta)
 
 	place_timer = maxf(
 		0.0,
@@ -47,7 +106,7 @@ func _physics_process(delta):
 
 	show_preview = false
 
-	if player.is_dead or is_instance_valid(player.inside) or get_viewport().gui_get_hovered_control() != null:
+	if player.inventory_open or player.is_dead or is_instance_valid(player.inside) or get_viewport().gui_get_hovered_control() != null:
 		queue_redraw()
 		return
 
@@ -55,7 +114,12 @@ func _physics_process(delta):
 		queue_redraw()
 		return
 
-	if is_instance_valid(player.carried_item):
+	if player.carried_item and player.carried_item.item_type == player.ITEM_SAPLING:
+		planting_spot = planting_target(get_global_mouse_position())
+		queue_redraw()
+		return
+
+	if player.carried_item and player.carried_item.item_type != player.ITEM_EARTH:
 		queue_redraw()
 		return
 
@@ -77,7 +141,7 @@ func _physics_process(delta):
 	).limit_length(BUILD_REACH)
 
 	# Schaufel: Erde platzieren
-	if player.selected_slot == 0:
+	if player.selected_slot == 0 or player.carried_item:
 
 		if right_pressed and not left_pressed:
 
@@ -143,10 +207,16 @@ func place_material(
 	var cy = floori(local_target.y)
 
 	var placed := 0
+	var center := Vector2.ZERO
 
 	for y in range(cy + radius, cy - radius - 1, -1):
 
-		for x in range(cx - radius, cx + radius + 1):
+		for index in range(radius * 2 + 1):
+			# Erde von der Mitte nach aussen aufschuetten.
+			var x: int = cx - radius + index
+			if material == terrain.MaterialType.ERDE:
+				var offset: int = (index + 1) >> 1
+				x = cx + (offset if index % 2 else -offset)
 
 			if not terrain.is_inside(x, y):
 				continue
@@ -174,10 +244,10 @@ func place_material(
 
 			# Material bezahlen
 			if not consume_material(material):
-
 				if placed == 0:
-					show_status("Material fehlt")
-
+					show_status("Keine Erde im Inventar" if material == terrain.MaterialType.ERDE else "Material fehlt")
+				elif material == terrain.MaterialType.ERDE:
+					start_pour(center / placed)
 				return
 
 			terrain.set_terrain_material(
@@ -187,12 +257,29 @@ func place_material(
 			)
 
 			placed += 1
+			if material == terrain.MaterialType.ERDE:
+				center += Vector2(x, y)
+				if placed >= 60:
+					start_pour(center / placed)
+					return
 
+	if material == terrain.MaterialType.ERDE:
+		if placed > 0:
+			start_pour(center / placed)
+		return
 	if placed > 0:
 
 		show_status(
 			str(placed) + " Pixel platziert"
 		)
+
+
+func start_pour(center: Vector2):
+	status_timer = 0.0
+	pour_time = PLACE_INTERVAL
+	pour_start = player.global_position + Vector2(0, -13)
+	pour_end = terrain.to_global(center)
+	player.facing = 1 if pour_end.x >= pour_start.x else -1
 
 
 # Pruefen, ob ein Pixel festen Kontakt hat
@@ -229,7 +316,7 @@ func overlaps_item(x: int, y: int) -> bool:
 
 	for item in get_tree().get_nodes_in_group("items"):
 
-		if item.is_queued_for_deletion():
+		if item.is_queued_for_deletion() or item.carrier:
 			continue
 
 		var pos = terrain.to_local(
@@ -250,10 +337,11 @@ func consume_material(material: int) -> bool:
 
 		terrain.MaterialType.ERDE:
 
-			if player.collected_earth <= 0:
-				return false
-
-			player.collected_earth -= 1
+			if player.fill_pixels <= 0:
+				if not player.consume_items(player.ITEM_EARTH, 1):
+					return false
+				player.fill_pixels = player.EARTH_PIXELS
+			player.fill_pixels -= 1
 
 			return true
 
@@ -332,6 +420,22 @@ func _draw():
 	if is_instance_valid(player.inside):
 		return
 
+	if pour_time > 0.0 and not player.is_dead:
+		var start := to_local(pour_start)
+		var finish := to_local(pour_end)
+		for i in 6:
+			var t := clampf((1.0 - pour_time / PLACE_INTERVAL) * 1.5 - i * 0.1, 0, 1)
+			var chip := start.lerp(finish, t)
+			chip.y -= 4.0 * t * (1.0 - t) * (6 + i)
+			chip.x += (i - 2.5) * 2.0 * t
+			draw_rect(Rect2(chip.round(), Vector2(2, 2)), Color("#e0a468") if i % 2 else Color("#99552a"))
+
+	if planting_spot.x >= 0:
+		var root := to_local(terrain.to_global(Vector2(planting_spot)))
+		draw_line(root - Vector2(6, 0), root + Vector2(6, 0), Color("#bafa80"), 2)
+		draw_line(root, root - Vector2(0, 9), Color("#bafa80"), 2)
+		draw_circle(root - Vector2(0, 10), 4, Color("#91dc56cc"))
+
 	if show_preview:
 
 		var pos = to_local(preview_position)
@@ -363,7 +467,7 @@ func _draw():
 			1.0
 		)
 
-	if player.selected_slot == 4 and not player.is_dead:
+	if player.selected_slot == 4 and not player.is_dead and not player.carried_item:
 
 		var pos = to_local(
 			player.global_position

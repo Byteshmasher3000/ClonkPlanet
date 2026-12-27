@@ -199,7 +199,7 @@ func read_terrain(terrain) -> bool:
 	if data.size() != expected_size:
 		return terrain_read_failed("Materialdaten unvollstaendig.")
 	for material in data:
-		if material > terrain.MaterialType.KOHLE:
+		if material >= terrain.MaterialType.size():
 			return terrain_read_failed("Unbekannte Material-ID.")
 	validated_terrain = data
 	is_loading = false
@@ -433,7 +433,7 @@ func load_world_layers(terrain, water) -> bool:
 	if data.size() != expected or raw.size() != count * 4 or terrain.materials.size() != expected:
 		return world_read_failed("Material- oder Positionsdaten unvollstaendig.")
 	for material in data:
-		if material > terrain.MaterialType.KOHLE:
+		if material >= terrain.MaterialType.size():
 			return world_read_failed("Unbekannte Material-ID.")
 	var seen: Dictionary = {}
 	var positions: Array[Vector2i] = []

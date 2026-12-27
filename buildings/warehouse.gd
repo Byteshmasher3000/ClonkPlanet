@@ -10,10 +10,13 @@ const ITEM_WOOD = 2
 const ITEM_PLANK = 3
 const ITEM_BRICK = 4
 const ITEM_BAR = 5
+const ITEM_EARTH = 7
 const ITEM_COAL = 6
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle"]
-const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y"]
-const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC")]
+const ITEM_SAPLING = 8
+const ITEM_IRON = 9
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil"]
+const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M"]
+const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 
 var stored_stone := 0
 var stored_gold := 0
@@ -21,7 +24,13 @@ var stored_wood := 0
 var stored_planks := 0
 var stored_bricks := 0
 var stored_bars := 0
+var stored_earth := 0
 var stored_coal := 0
+var ingots := 0
+var tools := 0
+var parts := 0
+var stored_iron := 0
+var stored_saplings := 0
 
 @onready var world = get_parent()
 @onready var player = world.get_node("Player")
@@ -34,7 +43,7 @@ func _ready():
 	queue_redraw()
 
 func get_total_stock() -> int:
-	return stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal
+	return stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
 
 func get_stock(type: int) -> int:
 	match type:
@@ -44,7 +53,13 @@ func get_stock(type: int) -> int:
 		ITEM_PLANK: return stored_planks
 		ITEM_BRICK: return stored_bricks
 		ITEM_BAR: return stored_bars
+		ITEM_EARTH: return stored_earth
 		ITEM_COAL: return stored_coal
+		10: return ingots
+		11: return tools
+		12: return parts
+		ITEM_IRON: return stored_iron
+		ITEM_SAPLING: return stored_saplings
 	return 0
 
 func change_stock(type: int, amount: int) -> bool:
@@ -60,7 +75,13 @@ func change_stock(type: int, amount: int) -> bool:
 		ITEM_PLANK: stored_planks = next_stock
 		ITEM_BRICK: stored_bricks = next_stock
 		ITEM_BAR: stored_bars = next_stock
+		ITEM_EARTH: stored_earth = next_stock
 		ITEM_COAL: stored_coal = next_stock
+		10: ingots = next_stock
+		11: tools = next_stock
+		12: parts = next_stock
+		ITEM_IRON: stored_iron = next_stock
+		ITEM_SAPLING: stored_saplings = next_stock
 	queue_redraw()
 	return true
 
@@ -70,13 +91,11 @@ func deposit_item():
 	var item = player.carried_item
 	if not change_stock(item.item_type, 1):
 		return
-	player.carried_item = null
-	item.carrier = null
-	item.queue_free()
+	player.consume_slot(player.hand)
 	queue_redraw()
 
 func withdraw_item(type: int):
-	if is_instance_valid(player.carried_item) or get_stock(type) <= 0:
+	if player.slot_for(type) < 0 or get_stock(type) <= 0:
 		return
 	var spawn_pos = player.global_position + Vector2(player.facing * 12, -14)
 	var item = world.spawn_item(type, spawn_pos)
@@ -85,8 +104,7 @@ func withdraw_item(type: int):
 	if not change_stock(type, -1):
 		item.queue_free()
 		return
-	item.pick_up(player)
-	player.carried_item = item
+	player.store_item(item, true)
 	queue_redraw()
 
 func _draw():

@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+GameAudio="*res://gameplay/game_audio.gd"
 SaveManager="*uid://qlg4j4isfbu4"
 
 [display]

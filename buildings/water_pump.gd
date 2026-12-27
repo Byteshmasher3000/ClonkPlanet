@@ -4,7 +4,11 @@ const POWER_DEMAND = 40.0
 const PIXELS_PER_SECOND = 120.0
 const CHECK_INTERVAL = 0.10
 const MAX_TRANSFER_PER_STEP = 24
-const MAX_HOSE_LENGTH = 160.0
+const MAX_HOSE_LENGTH = 400.0
+const SPRAY_RADIUS := 65.0
+const SPRAY_POWER := 15.0
+const SPRAY_RATE := 30.0
+var irrigating := false
 
 const INTAKE_RADIUS = 12
 const OUTLET_RADIUS = 4
@@ -84,6 +88,16 @@ func make_circle_offsets(radius: int) -> Array[Vector2i]:
 					result.append(Vector2i(dx, dy))
 
 	return result
+
+
+func switch_mode():
+	irrigating = not irrigating
+	stop_pumping("Aus")
+	message_timer = 0.0
+	check_timer = 0.0
+	if enabled:
+		update_pump()
+	queue_redraw()
 
 
 func toggle_pump():
@@ -217,7 +231,7 @@ func _physics_process(delta):
 	# Nur bereits verstrichene Zeit mit Stromversorgung auf die Pumpmenge buchen.
 	if requested_power > 0.0 and power_manager.has_power(self):
 		transfer_credit = minf(
-			transfer_credit + PIXELS_PER_SECOND * delta,
+			transfer_credit + (SPRAY_RATE if irrigating else PIXELS_PER_SECOND) * delta,
 			float(MAX_TRANSFER_PER_STEP)
 		)
 	else:
@@ -336,6 +350,10 @@ func update_pump():
 		stop_pumping("Kein Wasser")
 		return
 
+	if irrigating:
+		water_saplings(sources, outlet, count)
+		return
+
 	var targets := find_outlet_pixels(outlet, search_count)
 
 	if targets.is_empty():
@@ -345,8 +363,7 @@ func update_pump():
 	set_requested_power(POWER_DEMAND)
 
 	if not power_manager.has_power(self):
-		status_text = "Kein Strom"
-		transfer_credit = 0.0
+		stop_flow_without_power()
 		return
 
 	if count <= 0:
@@ -386,6 +403,48 @@ func update_pump():
 			stop_pumping("Warte auf Wasser")
 
 
+func water_saplings(sources: Array[Vector2i], outlet: Vector2i, count: int):
+	var trees: Array[Node2D] = []
+	for tree in get_tree().get_nodes_in_group("trees"):
+		if tree.is_cut or tree.is_falling or tree.growth >= 1.0 or tree.is_queued_for_deletion():
+			continue
+		var root := terrain_pixel_at(tree.global_position)
+		if root.distance_to(outlet) <= SPRAY_RADIUS:
+			trees.append(tree)
+	if trees.is_empty():
+		stop_pumping("Keine Setzlinge im Radius")
+		return
+	set_requested_power(SPRAY_POWER)
+	if not power_manager.has_power(self):
+		stop_flow_without_power()
+		return
+	var used := mini(count, sources.size())
+	if used == 0:
+		status_text = "Bereit"
+		return
+	# Wasser wird von den Wurzeln aufgenommen. Pro 300 Pixeln kommt
+	# ein voller Wachstumszyklus hinzu, verteilt auf alle Setzlinge.
+	for i in used:
+		water.remove_water(sources[i].x, sources[i].y)
+	transfer_credit -= used
+	for tree in trees:
+		tree.growth = minf(1.0, tree.growth + used / (300.0 * trees.size()))
+	pumping = true
+	status_text = "Giesst %d Setzlinge" % trees.size()
+
+
+func stop_flow_without_power():
+	status_text = "Kein Strom"
+	transfer_credit = 0.0
+
+
+func draw_flow(start: Vector2, finish: Vector2):
+	var steps := maxi(1, ceili(start.distance_to(finish) / 14.0))
+	for i in steps:
+		var t := (i + fmod(rotor_angle * 0.35, 1.0)) / steps
+		draw_circle(start.lerp(finish, t), 1.3, Color("#96fbff"))
+
+
 func _draw():
 	var inlet := pixel_to_pump_local(intake_position)
 	var outlet := pixel_to_pump_local(outlet_position)
@@ -396,6 +455,18 @@ func _draw():
 	draw_line(INTAKE_PORT, inlet, Color("#7098AA"), 3.0)
 	draw_line(OUTLET_PORT, outlet, Color("#303238"), 5.0)
 	draw_line(OUTLET_PORT, outlet, Color("#7098AA"), 3.0)
+
+	if pumping:
+		draw_flow(inlet, INTAKE_PORT)
+		draw_flow(OUTLET_PORT, outlet)
+		if irrigating:
+			for i in 28:
+				var t := fmod(rotor_angle * 0.17 + i * 0.618, 1.0)
+				var dx := sin(i * 5.19) * SPRAY_RADIUS
+				var drop := outlet + Vector2(dx * t, 8.0 * t - 95.0 * t * (1.0 - t))
+				draw_line(drop, drop + Vector2(dx, 190 * t - 87).normalized() * 2.5, Color("#a2efff"), 1.0)
+	if irrigating and player_nearby:
+		draw_arc(outlet, SPRAY_RADIUS, 0, TAU, 48, Color("#8aecc3"), 1.0)
 
 	# Sockel und Pumpengehaeuse
 	draw_rect(Rect2(-16, -4, 32, 4), Color("#777B80"))

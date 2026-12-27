@@ -214,6 +214,18 @@ func create_underground_cavity(
 	fill_with_water: bool
 ):
 
+	# Hoehlen seitlich versetzen, damit sie keine Lagerstaette zerschneiden.
+	var radius := Vector2i(radius_x, radius_y)
+	var origin := center
+	for attempt in 24:
+		var area := Rect2i(center - radius, radius * 2 + Vector2i.ONE)
+		if not terrain.ore_bounds.any(func(other: Rect2i): return area.intersects(other)):
+			break
+		if attempt == 23:
+			return
+		center.x = randi_range(SAFE_START_X, terrain.WIDTH - 100)
+		center.y = maxi(origin.y, terrain.surface_height(center.x) + 60)
+
 	for x in range(
 		center.x - radius_x,
 		center.x + radius_x + 1

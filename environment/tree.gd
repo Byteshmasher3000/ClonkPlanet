@@ -3,7 +3,6 @@ extends Node2D
 
 const MAX_HEALTH = 5
 const GROWTH_TIME = 30.0
-const REGROW_TIME = 60.0
 const FALL_TIME = 0.8
 const WOOD_AMOUNT = 3
 
@@ -16,7 +15,6 @@ var is_falling := false
 var fall_progress := 0.0
 var fall_direction := 1
 
-var regrow_timer := 0.0
 var hit_timer := 0.0
 var breeze_time := 4.0
 var breeze_variant := 0.0
@@ -73,14 +71,9 @@ func _process(delta):
 		if fall_progress >= 1.0:
 			finish_felling()
 
-	# Nachwachsen
 	elif is_cut:
-		regrow_timer -= delta
-
-		if regrow_timer <= 0.0:
-			is_cut = false
-			health = MAX_HEALTH
-			growth = 0.15
+		queue_free()
+		return
 
 	# Baumwachstum
 	elif growth < 1.0:
@@ -128,10 +121,13 @@ func can_chop_at(target: Vector2) -> bool:
 
 # Baumfaellung abschliessen
 func finish_felling():
+	if is_cut:
+		return
 	is_falling = false
 	is_cut = true
 
-	regrow_timer = REGROW_TIME
+	world.spawn_item(preload("res://gameplay/item.gd").ItemType.SETZLING,
+		global_position + Vector2(0, -12), Vector2(0, -45))
 
 	for i in range(WOOD_AMOUNT):
 		var spawn_pos = global_position + Vector2(
@@ -149,21 +145,12 @@ func finish_felling():
 		)
 
 
+	queue_free()
+
+
 # Baum zeichnen
 func _draw():
-
-	# Baumstumpf
 	if is_cut:
-		draw_rect(
-			Rect2(-4, -7, 8, 7),
-			Color("#805333")
-		)
-
-		draw_rect(
-			Rect2(-4, -7, 8, 2),
-			Color("#D6A579")
-		)
-
 		return
 
 	var angle := 0.0

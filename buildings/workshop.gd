@@ -1,6 +1,6 @@
 extends Node2D
 
-const EARTH_PIXELS_PER_UNIT = 100
+
 
 enum Product {
 	BRETTER,
@@ -105,14 +105,11 @@ func start_production(type: int):
 
 		Product.ZIEGEL:
 
-			var earth_cost = 2 * EARTH_PIXELS_PER_UNIT
-
-			if player.collected_earth < earth_cost:
+			if not player.consume_items(player.ITEM_EARTH, 2):
 
 				status_text = "Erde fehlt"
 				return
 
-			player.collected_earth -= earth_cost
 
 			production_duration = 4.0
 			status_text = "Ziegel werden hergestellt"
@@ -218,9 +215,9 @@ func get_progress() -> float:
 # Fertige Waren entnehmen
 func withdraw_product(type: int):
 
-	if is_instance_valid(player.carried_item):
+	if player.slot_for(type) < 0:
 
-		status_text = "Haende nicht frei"
+		status_text = "Inventar voll"
 		return
 
 	match type:
@@ -259,8 +256,7 @@ func withdraw_product(type: int):
 		spawn_pos
 	)
 
-	item.pick_up(player)
-	player.carried_item = item
+	player.store_item(item, true)
 
 	status_text = "Ware entnommen"
 

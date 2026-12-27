@@ -9,18 +9,79 @@ mit dem Renderer GL Compatibility.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
 
+## Werkzeuge
+
+- **Leertaste** oder **↑** auf dem Touchscreen springt. Im Fallen kannst
+  du einmal erneut springen, auch wenn du einfach über eine Kante gelaufen
+  bist. Drücke dafür die Taste erneut. Die Landung gibt den Sprung wieder frei.
+- **Mausrad** wechselt zwischen allen sechs Werkzeugen. Im Baumodus
+  wechselt es stattdessen den Gebäudetyp.
+- Beim Fällen bleiben drei Holzstücke und ein Setzling zurück.
+  Wähle den Setzling mit **Tab** im Inventar aus.
+  Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
+  **Rechtsklick** pflanzt genau einen Setzling.
+- Neue Welten haben sanfte Hügel und wenige große, zusammenhängende
+  Vorkommen von Eisenerz, Gold und Kohle. Mit der Spitzhacke gewinnst
+  du aus 100 Erzpixeln ein Stück Erz. Im Lager holst du Eisenerz mit **I**
+  und Setzlinge mit **U** ab. Bestehende Spielstände behalten ihr Gelände.
+- **1** Schaufel, **2** Spitzhacke, **3** Axt. Linke Maustaste halten
+  und auf die Abbaustelle zeigen. Im Stand arbeitest du punktgenau.
+  Mit **A/D** in Zielrichtung entsteht ein begehbarer Tunnel. Ziele
+  schräg nach oben, um Stufen stehen zu lassen.
+- 300 Pixel Erde oder Gras ergeben einen Erdklumpen. Mit der Schaufel
+  oder ausgewählter Erde die rechte Maustaste halten und am Rand eines
+  Lochs entlangziehen. Die Erde schliesst an festen Boden an.
+  Pro Klumpen lassen sich 300 Pixel platzieren. Reste bleiben erhalten.
+
 ## Gebäude und Inventar
 
+- **B** öffnet den Baumodus. Die gelbe Linie zeigt die Fundamenthöhe.
+  Orange markiert den Abtrag, Grün die Aufschüttung. Mit **Rechtsklick**
+  ebnest du den Bauplatz auch ohne Baumaterial ein. Kleine Unebenheiten
+  gleicht das Spiel beim Bauen mit **Linksklick** direkt aus.
+  Bei steilen Hängen oder Hohlräumen zuerst mit der Schaufel nacharbeiten.
 - Vor einem Gebäude **W** drücken oder auf den Hinweis tippen. Das Menü zeigt
   die verfügbaren Aktionen und Tasten. **Esc** verlässt das Gebäude.
   Die Welt und die Produktion laufen währenddessen weiter.
-- **7**, **8**, **9** oder ein Klick auf einen Platz unten rechts wechseln
-  die aktive Hand. **E** nimmt einen Gegenstand auf und wechselt bei Bedarf
-  auf einen freien Platz. Ist kein Platz oder kein Gegenstand in Reichweite,
-  legt E den aktiven Gegenstand ab. **Q** wirft ihn.
+- Beim Darüberlaufen sammelst du Gegenstände automatisch ein.
+  **Tab** oder die Inventartaste unten rechts zeigt 20 Plätze mit
+  je maximal 47 gleichen Gegenständen. Klicke einen Stapel an, um ihn
+  auszuwählen. **E** legt ein Stück ab, **Q** wirft es zum Mauszeiger.
+  Eine Werkzeugtaste legt den Stapel zurück ins Inventar.
 - In der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
   Grün zeigt ein gültiges Leitungsziel. Klicken oder tippen setzt den Punkt.
   **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
+  Beide Schläuche reichen je 400 Pixel weit. Verbinde die Pumpe per
+  Kabel mit einer Stromquelle. Mit **F4** wechselst du den Modus.
+  - **Umpumpen** benötigt 40 E und leitet Wasser aus einem See oder
+    einem gefluteten Stollen zum Auslass.
+  - **Bewässern** benötigt 15 E. Setze den Auslass über junge Bäume.
+    Innerhalb von 65 Pixeln teilen sie sich das Wasser. Ein einzelner
+    Setzling wächst bei voller Versorgung viermal so schnell. Ohne
+    junge Bäume im Kreis pausiert die Pumpe automatisch.
+
+## Produktionsketten und Strom
+
+Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe
+per Kabel mit einem Stromerzeuger. Lege alle Zutaten eines Auftrags ins
+selbe Lager. Starte im Gebäude mit **U** oder **I** und nimm die Ware
+mit **J** bzw. **N** heraus. Bei Stromausfall pausiert der Auftrag.
+
+| Betrieb | Zutaten | Ergebnis | Leistung |
+| --- | --- | --- | --- |
+| Schmelzofen | 2 Eisenerz + 1 Kohle | 1 Eisenbarren | 45 E |
+| Sägewerk | 1 Holz | 4 Bretter | 25 E |
+| Schmiede (U) | 1 Eisenbarren + 1 Brett | 1 Werkzeug | 35 E |
+| Schmiede (I) | 2 Eisenbarren | 1 Bauteil | 40 E |
+
+Lagere die fertigen Waren für den nächsten Schritt wieder ein.
+**O**, **N** und **M** entnehmen Eisenbarren, Werkzeug und Bauteil im Lager.
+Am beschädigten Windrad reparierst du mit **R** und freien Händen für
+ein Werkzeug aus dem Lager. Das Fundament muss ausreichend gestützt sein.
+
+Das Wasserkraftwerk benötigt zwei Bauteile. Baue es am linken Ufer,
+sodass das Rad rechts ins Wasser reicht. Je nach Wasserstand liefert es
+bis zu 80 E. Auch stehendes Wasser treibt das Rad an.
 
 ## Spielstände
 

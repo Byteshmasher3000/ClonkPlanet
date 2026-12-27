@@ -8,14 +8,13 @@ const HEIGHT = 2000
 const DIG_RADIUS = 9
 const CHUNK_SIZE = 128
 
-enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE }
+enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN }
 
 var materials := PackedByteArray()
 var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
 var dirty_chunks: Dictionary = {}
-var noise := FastNoiseLite.new()
-var coal_noise := FastNoiseLite.new()
+var ore_bounds: Array[Rect2i] = []
 
 # Die initiale Weltgenerierung soll keine Millionen Signale ausloesen.
 var track_terrain_changes := false
@@ -25,10 +24,6 @@ func _ready():
 	texture = null
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	materials.resize(WIDTH * HEIGHT)
-	noise.seed = randi()
-	noise.frequency = 0.035
-	coal_noise.seed = randi()
-	coal_noise.frequency = 0.025
 	create_chunks()
 	generate_terrain()
 	update_chunks()
@@ -52,9 +47,13 @@ func create_chunks():
 			chunk_images[key] = image
 			chunk_textures[key] = tex
 
+func surface_height(x: int) -> int:
+	return roundi(500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10)
+
+
 func generate_terrain():
 	for x in range(WIDTH):
-		var surface = int(500 + sin(x * 0.006) * 100 + sin(x * 0.025) * 25)
+		var surface := surface_height(x)
 		for y in range(HEIGHT):
 			var material = MaterialType.ERDE
 			if y < surface:
@@ -63,15 +62,43 @@ func generate_terrain():
 				material = MaterialType.GRAS
 			elif y > HEIGHT - 45:
 				material = MaterialType.STEIN
-			elif y > surface + 30:
-				var n = noise.get_noise_2d(x, y)
-				if n > 0.5:
-					material = MaterialType.GOLD
-				elif n > 0.22:
-					material = MaterialType.STEIN
-				elif y >= surface + 45 and coal_noise.get_noise_2d(x, y * 1.5) > 0.32:
-					material = MaterialType.KOHLE
 			set_terrain_material(x, y, material)
+
+	# Wenige breite Lagerstaetten mit Abstand, auch in erreichbarer Tiefe.
+	ore_bounds.clear()
+	for i in 30:
+		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
+			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
+		place_deposit(ore, i < 10)
+	for i in 90:
+		place_deposit(MaterialType.STEIN, i < 26)
+
+
+func place_deposit(material: int, shallow: bool):
+	var stone := material == MaterialType.STEIN
+	var rx := randi_range(27, 46) if stone else randi_range(35, 46)
+	var ry := randi_range(13, 23) if stone else randi_range(12, 16)
+	var slope := randf_range(-0.4, 0.4)
+	var phase := randf_range(0, TAU)
+	var padding := Vector2i(rx + 3, ry + ceili(absf(slope) * rx) + 10)
+	for attempt in 100:
+		var x := randi_range(60, WIDTH - 60)
+		var surface := surface_height(x)
+		var y := surface + randi_range(100, 330) if shallow else randi_range(surface + 350, HEIGHT - 110)
+		var bounds := Rect2i(Vector2i(x, y) - padding, padding * 2 + Vector2i.ONE)
+		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other)):
+			continue
+		ore_bounds.append(bounds)
+		# Gefuellte, ueberlappende Spalten verhindern isolierte Erzpixel.
+		for dx in range(-rx, rx + 1):
+			var u := float(dx) / rx
+			var mid := y + roundi(slope * dx + 3 * sin(phase + dx * 0.09))
+			var thickness := ry * sqrt(1.0 - u * u) * (1.0 + 0.15 * sin(phase + dx * 0.17))
+			var half := maxi(2, roundi(thickness))
+			for py in range(mid - half, mid + half + 1):
+				set_terrain_material(x + dx, py, material)
+		return
+
 
 func get_material_color(material: int) -> Color:
 	var color: Color
@@ -88,6 +115,8 @@ func get_material_color(material: int) -> Color:
 			color = Color("#DCB74A")
 		MaterialType.ZIEGEL:
 			color = Color("#B75E43")
+		MaterialType.EISEN:
+			color = Color("#c17c60")
 		MaterialType.KOHLE:
 			color = Color("#303238")
 		_:
@@ -148,6 +177,19 @@ func _process(_delta):
 	if not dirty_chunks.is_empty():
 		update_chunks()
 
+# Nur zum Werkzeug passende Pixel im Schrittbereich entfernen.
+func cut_tunnel(area: Rect2i, allowed: Array) -> Dictionary:
+	var removed := {}
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var id := get_terrain_material(x, y)
+			if id not in allowed:
+				continue
+			set_terrain_material(x, y, MaterialType.LUFT)
+			removed[id] = removed.get(id, 0) + 1
+	return removed
+
+
 func dig(pos: Vector2, radius: int, allowed_materials: Array) -> Dictionary:
 	var cx = int(pos.x)
 	var cy = int(pos.y)
@@ -172,7 +214,7 @@ func restore_materials(data: PackedByteArray) -> int:
 		return -1
 	# Auch direkte Aufrufe duerfen keine ungueltigen Materialien setzen.
 	for material in data:
-		if material > MaterialType.KOHLE:
+		if material >= MaterialType.size():
 			return -1
 	var changed: int = 0
 	for y in range(HEIGHT):

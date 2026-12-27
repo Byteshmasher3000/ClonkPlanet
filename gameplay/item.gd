@@ -8,7 +8,10 @@ enum ItemType {
 	BRETT,
 	ZIEGEL,
 	GOLDBARREN,
-	KOHLE
+	KOHLE,
+	ERDE,
+	SETZLING,
+	EISEN, EISENBARREN, WERKZEUG, BAUTEIL
 }
 
 const GRAVITY = 600.0
@@ -21,6 +24,7 @@ const FRICTION = 220.0
 
 var velocity := Vector2.ZERO
 var grounded := false
+var stack_count := 1
 var carrier: Node2D = null
 var pickup_timer := 0.0
 
@@ -54,6 +58,14 @@ func _physics_process(delta):
 
 		velocity = Vector2.ZERO
 		return
+
+	if pickup_timer <= 0.0:
+		var player = get_parent().get_node_or_null("Player")
+		if player and not player.is_dead and not is_instance_valid(player.inside):
+			var offset: Vector2 = global_position - player.global_position
+			if absf(offset.x) <= 13 and offset.y >= -27 and offset.y <= 5:
+				if player.store_item(self):
+					return
 
 	var water_fraction = get_water_fraction()
 
@@ -170,11 +182,15 @@ func release(throw_velocity: Vector2):
 
 func _draw():
 
-	match item_type:
+	draw_icon(self, item_type)
+
+
+static func draw_icon(canvas: CanvasItem, kind: int):
+	match kind:
 
 		ItemType.STEIN:
 
-			draw_colored_polygon(
+			canvas.draw_colored_polygon(
 				PackedVector2Array([
 					Vector2(-5, 1),
 					Vector2(-3, -4),
@@ -186,19 +202,36 @@ func _draw():
 				Color("#777B80")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-3, -3, 5, 2),
 				Color("#AEB3B8")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(0, 2, 4, 2),
 				Color("#50555B")
 			)
 
+		ItemType.EISENBARREN:
+			canvas.draw_rect(Rect2(-5,-3,10,6), Color("#63819a"))
+			canvas.draw_rect(Rect2(-4,-3,8,2), Color("#dcecf4"))
+		ItemType.WERKZEUG:
+			canvas.draw_line(Vector2(-4,5), Vector2(2,-3), Color("#ecad56"), 2)
+			canvas.draw_line(Vector2(-1,-5), Vector2(5,-1), Color("#bdd3de"), 4)
+		ItemType.BAUTEIL:
+			for i in 4:
+				var v = Vector2.RIGHT.rotated(i * PI / 4) * 5
+				canvas.draw_line(-v, v, Color("#88a1ad"), 3)
+			canvas.draw_circle(Vector2.ZERO, 2, Color("#273342"))
+		ItemType.EISEN:
+			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(-2, -5),
+				Vector2(4, -3), Vector2(5, 2), Vector2(1, 5), Vector2(-4, 3)]), Color("#ac6148"))
+			canvas.draw_rect(Rect2(-2, -3, 5, 2), Color("#efb68e"))
+			canvas.draw_rect(Rect2(0, 1, 4, 2), Color("#75473d"))
+
 		ItemType.GOLD:
 
-			draw_colored_polygon(
+			canvas.draw_colored_polygon(
 				PackedVector2Array([
 					Vector2(-5, 0),
 					Vector2(-2, -5),
@@ -210,51 +243,51 @@ func _draw():
 				Color("#DCB74A")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-2, -3, 4, 2),
 				Color("#FFE394")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(1, 2, 3, 2),
 				Color("#A9842E")
 			)
 
 		ItemType.HOLZ:
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, -4, 10, 8),
 				Color("#98663C")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-4, -2, 7, 1),
 				Color("#67462F")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-3, 1, 6, 1),
 				Color("#67462F")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(3, -4, 2, 8),
 				Color("#D6A579")
 			)
 
 		ItemType.BRETT:
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, -3, 10, 6),
 				Color("#D6A579")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, 1, 10, 2),
 				Color("#98663C")
 			)
 
-			draw_line(
+			canvas.draw_line(
 				Vector2(-4, -1),
 				Vector2(4, -1),
 				Color("#A57849"),
@@ -263,24 +296,24 @@ func _draw():
 
 		ItemType.ZIEGEL:
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, -3, 10, 6),
 				Color("#B75E43")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, -3, 10, 2),
 				Color("#D68A6B")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, 2, 10, 1),
 				Color("#85432E")
 			)
 
 		ItemType.GOLDBARREN:
 
-			draw_colored_polygon(
+			canvas.draw_colored_polygon(
 				PackedVector2Array([
 					Vector2(-5, 3),
 					Vector2(-3, -3),
@@ -290,19 +323,31 @@ func _draw():
 				Color("#EAC65B")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-3, -3, 6, 2),
 				Color("#FFE394")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-5, 2, 10, 1),
 				Color("#A9842E")
 			)
 
+		ItemType.SETZLING:
+			canvas.draw_rect(Rect2(-3, 2, 6, 3), Color("#945932"))
+			canvas.draw_line(Vector2(0, 3), Vector2(0, -4), Color("#c9e279"), 2)
+			canvas.draw_rect(Rect2(-5, -4, 5, 3), Color("#79ba45"))
+			canvas.draw_rect(Rect2(0, -6, 5, 4), Color("#afe869"))
+
+		ItemType.ERDE:
+			canvas.draw_rect(Rect2(-5, -2, 10, 6), Color("#704127"))
+			canvas.draw_rect(Rect2(-3, -4, 6, 6), Color("#ae7045"))
+			canvas.draw_rect(Rect2(-2, -3, 3, 2), Color("#deaa70"))
+			canvas.draw_rect(Rect2(1, 1, 3, 2), Color("#8d5433"))
+
 		ItemType.KOHLE:
 
-			draw_colored_polygon(
+			canvas.draw_colored_polygon(
 				PackedVector2Array([
 					Vector2(-5, 0),
 					Vector2(-3, -4),
@@ -315,12 +360,12 @@ func _draw():
 				Color("#303238")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(-3, -3, 4, 2),
 				Color("#62666E")
 			)
 
-			draw_rect(
+			canvas.draw_rect(
 				Rect2(1, 1, 3, 2),
 				Color("#181A1E")
 			)
@@ -360,13 +405,13 @@ func get_buoyancy() -> float:
 
 	match item_type:
 
-		ItemType.HOLZ:
+		ItemType.HOLZ, ItemType.SETZLING:
 			return 1100.0
 
 		ItemType.BRETT:
 			return 1400.0
 
-		ItemType.STEIN:
+		ItemType.STEIN, ItemType.EISEN:
 			return 250.0
 
 		ItemType.GOLD:
@@ -378,6 +423,7 @@ func get_buoyancy() -> float:
 		ItemType.GOLDBARREN:
 			return 50.0
 
+		ItemType.ERDE: return 300.0
 		ItemType.KOHLE:
 			return 450.0
 

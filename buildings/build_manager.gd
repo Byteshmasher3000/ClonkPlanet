@@ -5,11 +5,29 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	BATTERIE,
-	WASSERPUMPE
+	WASSERPUMPE,
+	WINDRAD, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT
 }
+
+const PLANS = {
+	BuildingType.WINDRAD: ["Windrad", {0: 3, 3: 4, 10: 1}],
+	BuildingType.OFEN: ["Schmelzofen", {0: 4, 4: 5}],
+	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
+	BuildingType.SCHMIEDE: ["Schmiede", {4: 4, 3: 3, 10: 2}],
+	BuildingType.WASSERKRAFT: ["Wasserkraftwerk", {0: 6, 3: 4, 12: 2}]
+}
+
+func costs() -> Dictionary:
+	if selected_building in PLANS:
+		return PLANS[selected_building][1]
+	return {2: get_wood_cost(), 0: get_stone_cost(), 3: get_plank_cost(), 4: get_brick_cost(), 5: get_bar_cost()}
+
 
 const BUILD_REACH = 100.0
 const MAX_GROUND_DIFFERENCE = 8
+const MAX_GRADING = 38
+const BANK = 8
+var grade: Array[Vector3i] = []
 
 # Baukosten Kohlekraftwerk (vorlaeufige Spielbalance).
 const COAL_STONE_COST = 6
@@ -51,7 +69,7 @@ func _ready():
 
 
 func _input(event):
-	if is_instance_valid(player.inside):
+	if is_instance_valid(player.inside) or player.inventory_open:
 		return
 	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null:
 		return
@@ -86,6 +104,12 @@ func _input(event):
 
 					cycle_building(-1)
 					update_preview()
+
+				MOUSE_BUTTON_RIGHT:
+					update_preview()
+					if not grade.is_empty():
+						level_ground()
+						update_preview()
 
 				MOUSE_BUTTON_LEFT:
 
@@ -128,25 +152,12 @@ func toggle_build_mode():
 # Mausrad in beide Richtungen durch die Gebaeudetypen schalten.
 func cycle_building(direction: int):
 
-	match selected_building:
-
-		BuildingType.LAGERHAUS:
-			selected_building = BuildingType.WERKSTATT if direction > 0 else BuildingType.WASSERPUMPE
-
-		BuildingType.WERKSTATT:
-			selected_building = BuildingType.KOHLEKRAFTWERK if direction > 0 else BuildingType.LAGERHAUS
-
-		BuildingType.KOHLEKRAFTWERK:
-			selected_building = BuildingType.BATTERIE if direction > 0 else BuildingType.WERKSTATT
-
-		BuildingType.BATTERIE:
-			selected_building = BuildingType.WASSERPUMPE if direction > 0 else BuildingType.KOHLEKRAFTWERK
-
-		BuildingType.WASSERPUMPE:
-			selected_building = BuildingType.LAGERHAUS if direction > 0 else BuildingType.BATTERIE
+	selected_building = wrapi(selected_building + direction, 0, BuildingType.size()) as BuildingType
 
 
 func get_building_name() -> String:
+	if selected_building in PLANS:
+		return PLANS[selected_building][0]
 
 	match selected_building:
 
@@ -169,6 +180,8 @@ func get_building_name() -> String:
 
 
 func get_half_width() -> int:
+	if selected_building == BuildingType.WINDRAD:
+		return 25
 
 	match selected_building:
 
@@ -260,6 +273,12 @@ func get_bar_cost() -> int:
 
 
 func get_cost_text() -> String:
+	if selected_building in PLANS:
+		var labels := PackedStringArray()
+		var materials := costs()
+		for id in materials:
+			labels.append("%d %s" % [materials[id], preload("res://buildings/warehouse.gd").ITEM_NAMES[id]])
+		return " / ".join(labels)
 
 	match selected_building:
 
@@ -279,6 +298,7 @@ func get_cost_text() -> String:
 
 
 func update_preview():
+	grade.clear()
 
 	can_build = false
 	source_warehouse = null
@@ -328,43 +348,95 @@ func update_preview():
 		status_text = "Baum im Weg"
 		return
 
+	if not plan_ground(preview_x):
+		grade.clear()
+		return
+	if player.global_position.distance_to(preview_position) > BUILD_REACH:
+		grade.clear()
+		status_text = "Zu weit entfernt"
+		return
+	for column in grade:
+		if absi(column.y - column.z) > MAX_GROUND_DIFFERENCE:
+			status_text = "Rechtsklick: Boden planieren"
+			return
+
 	source_warehouse = find_material_warehouse()
 
 	if not is_instance_valid(source_warehouse):
 		status_text = "Baumaterial fehlt"
 		return
 
-	if not check_ground(preview_x, surface_y):
-		status_text = "Untergrund ungeeignet"
-		return
-
 	can_build = true
 	status_text = "Linksklick: Bauen"
 
 
-func check_ground(x: int, surface_y: int) -> bool:
-
-	var half_width = get_half_width()
-
-	for px in range(
-		x - half_width,
-		x + half_width + 1
-	):
-
-		var ground_y = world.find_surface(px)
-
-		if ground_y < 0:
+# Jede Spalte speichert x, bisherige und geplante Hoehe. Die mittlere
+# Hoehe verteilt den Aushub auf die tiefer liegende Seite.
+func plan_ground(x: int) -> bool:
+	grade.clear()
+	var width := get_half_width()
+	var total := 0
+	var heights := PackedInt32Array()
+	for px in range(x - width, x + width + 1):
+		var y: int = world.find_surface(px)
+		if y < 0:
+			status_text = "Kein Untergrund"
 			return false
-
-		if absi(ground_y - surface_y) > MAX_GROUND_DIFFERENCE:
+		total += y
+		heights.append(y)
+	var level := ceili(float(total) / heights.size())
+	preview_position = terrain.to_global(Vector2(x, level))
+	var feet := Vector2i(terrain.to_local(player.global_position).floor())
+	var items := get_tree().get_nodes_in_group("items")
+	var carts := get_tree().get_nodes_in_group("carts")
+	var plan: Array[Vector3i] = []
+	for px in range(maxi(0, x - width - BANK), mini(terrain.WIDTH, x + width + BANK + 1)):
+		var edge := maxi(0, absi(px - x) - width)
+		if edge > 0 and heights[0 if px < x else -1] == level:
+			continue
+		var y: int = heights[px - x + width] if edge == 0 else world.find_surface(px)
+		var target := roundi(lerpf(level, y, float(edge) / (BANK + 1)))
+		if y < 0 or absi(y - target) > MAX_GRADING:
+			status_text = "Hang zu steil"
 			return false
-
-		for py in range(ground_y, ground_y + 6):
-
+		for py in range(y, maxi(y, target) + 6):
 			if not terrain.is_solid(px, py):
+				status_text = "Hohlraum unter Fundament"
 				return false
-
+			if py <= target and y != target and terrain.get_terrain_material(px, py) not in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS]:
+				status_text = "Fester Boden im Weg"
+				return false
+		if target < y:
+			if absi(px - feet.x) <= player.HALF_WIDTH + 1 and target < feet.y and y > feet.y - player.BODY_HEIGHT - 1:
+				status_text = "Aus dem Bauplatz treten"
+				return false
+			for cart in carts:
+				var pos: Vector2 = terrain.to_local(cart.global_position)
+				if absf(pos.x - px) <= 17 and target < pos.y and y > pos.y - 20:
+					status_text = "Lore im Weg"
+					return false
+			for item in items:
+				if item.carrier or item.is_queued_for_deletion():
+					continue
+				var p: Vector2 = terrain.to_local(item.global_position)
+				if absf(p.x - px) <= 6 and p.y >= target - 6 and p.y < y + 6:
+					status_text = "Gegenstand im Weg"
+					return false
+		if y != target:
+			plan.append(Vector3i(px, y, target))
+	grade = plan
 	return true
+
+
+func level_ground():
+	for column in grade:
+		for y in range(mini(column.y, column.z), maxi(column.y, column.z) + 1):
+			var material = terrain.MaterialType.LUFT
+			if y >= column.z:
+				material = terrain.MaterialType.GRAS if y == column.z else terrain.MaterialType.ERDE
+			terrain.set_terrain_material(column.x, y, material)
+	terrain.update_chunks()
+	grade.clear()
 
 
 func check_building_distance() -> bool:
@@ -407,7 +479,8 @@ func check_building_distance() -> bool:
 func check_tree_distance() -> bool:
 
 	for tree in get_tree().get_nodes_in_group("trees"):
-
+		if tree.is_cut or tree.is_queued_for_deletion():
+			continue
 		var distance_x = absf(
 			tree.global_position.x
 			- preview_position.x
@@ -428,13 +501,11 @@ func warehouse_has_materials(warehouse: Node2D) -> bool:
 	if warehouse.is_queued_for_deletion():
 		return false
 
-	return (
-		warehouse.get_stock(2) >= get_wood_cost()
-		and warehouse.get_stock(0) >= get_stone_cost()
-		and warehouse.get_stock(3) >= get_plank_cost()
-		and warehouse.get_stock(4) >= get_brick_cost()
-		and warehouse.get_stock(5) >= get_bar_cost()
-	)
+	var materials := costs()
+	for id in materials:
+		if warehouse.get_stock(id) < materials[id]:
+			return false
+	return true
 
 
 func find_material_warehouse() -> Node2D:
@@ -471,6 +542,7 @@ func place_building():
 		status_text = "Baumaterial fehlt"
 		return
 
+	level_ground()
 	var building: Node2D = null
 
 	match selected_building:
@@ -489,22 +561,25 @@ func place_building():
 
 		BuildingType.WASSERPUMPE:
 			building = world.spawn_water_pump(preview_x)
+		BuildingType.WINDRAD:
+			building = world.spawn_wind_turbine(preview_x)
+		BuildingType.WASSERKRAFT:
+			building = preload("res://power/hydro.tscn").instantiate()
+		BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.SCHMIEDE:
+			building = preload("res://buildings/factory.tscn").instantiate()
+			building.model = selected_building - BuildingType.OFEN
+
+	if building and not building.get_parent():
+		building.position = world.to_local(preview_position)
+		world.add_child(building)
 
 	if not is_instance_valid(building):
 		return
 
-	# Erst nach erfolgreichem Erstellen des Gebaeudes Material abziehen.
-	# Item-IDs bleiben unveraendert (Stein 0, Holz 2, Brett 3, Ziegel 4, Barren 5).
-	if get_wood_cost() > 0:
-		source_warehouse.change_stock(2, -get_wood_cost())
-	if get_stone_cost() > 0:
-		source_warehouse.change_stock(0, -get_stone_cost())
-	if get_plank_cost() > 0:
-		source_warehouse.change_stock(3, -get_plank_cost())
-	if get_brick_cost() > 0:
-		source_warehouse.change_stock(4, -get_brick_cost())
-	if get_bar_cost() > 0:
-		source_warehouse.change_stock(5, -get_bar_cost())
+	var materials := costs()
+	for id in materials:
+		if materials[id]:
+			source_warehouse.change_stock(id, -materials[id])
 
 	source_warehouse.queue_redraw()
 
@@ -532,6 +607,9 @@ func _draw():
 
 	if selected_building == BuildingType.KOHLEKRAFTWERK:
 		draw_coal_preview(pos, preview_color, outline_color)
+	elif selected_building == BuildingType.WINDRAD:
+		draw_rect(Rect2(pos + Vector2(-4,-64), Vector2(8,64)), preview_color)
+		draw_arc(pos + Vector2(0,-64), 25, 0, TAU, 40, outline_color)
 	elif selected_building == BuildingType.BATTERIE:
 		draw_battery_preview(pos, preview_color, outline_color)
 	elif selected_building == BuildingType.WASSERPUMPE:
@@ -589,9 +667,20 @@ func _draw():
 			1.0
 		)
 
+	if not grade.is_empty():
+		for column in grade:
+			var start := to_local(terrain.to_global(Vector2(column.x, column.y)))
+			var end := to_local(terrain.to_global(Vector2(column.x, column.z)))
+			draw_line(start, end, Color("#f5a259aa") if column.y < column.z else Color("#81dbb6aa"))
+		draw_line(pos - Vector2(half_width, 0), pos + Vector2(half_width, 0), Color("#ffe39b"), 2)
+
 	# Informationsfenster
 	var info_pos: Vector2 = pos
-	var panel_half_width := 90.0
+	var panel_half_width := 115.0 if selected_building in PLANS else 90.0
+	if selected_building == BuildingType.WINDRAD:
+		info_pos.y -= 28
+	if selected_building == BuildingType.WASSERKRAFT:
+		draw_arc(pos + Vector2(49, 0), 17, 0, TAU, 32, outline_color)
 
 	if selected_building == BuildingType.KOHLEKRAFTWERK:
 		info_pos.y -= 9.0
@@ -640,7 +729,7 @@ func _draw():
 	draw_string(
 		font,
 		info_pos + Vector2(-panel_half_width + 6.0, -75),
-		"Mausrad: Gebaeude wechseln",
+		"Rad: Auswahl  |  Rechts: Planieren" if not grade.is_empty() else "Mausrad: Gebaeude wechseln",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		9,

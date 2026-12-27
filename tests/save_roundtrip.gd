@@ -24,20 +24,37 @@ func run():
 	buildings.register_buildings()
 	player.health = 42
 	player.oxygen = 9.5
-	player.collected_earth = 413
+	player.fill_pixels = 213
+	player.earth_buffer = 49
+	world.spawn_item(7, Vector2(63, 24))
 	player.coal_buffer = 38
 	player.carried_item = world.spawn_item(6, Vector2(63, 24))
 	player.carried_item.carrier = player
 	for i in [1, 2]:
 		player.inventory[i] = world.spawn_item(i, Vector2(63, 24))
 		player.inventory[i].pick_up(player)
+	player.inventory[19] = world.spawn_item(7, Vector2.ZERO)
+	player.inventory[19].stack_count = 47
+	player.inventory[19].pick_up(player)
 	player.select_hand(2)
 	var tree = get_tree().get_first_node_in_group("trees")
 	tree.is_cut = true
-	tree.regrow_timer = 23.0
+	tree._process(120.0)
+	assert(tree.is_queued_for_deletion())
+	var young_tree = world.spawn_tree(120)
+	young_tree.growth = 0.25
+	player.inventory[18] = world.spawn_item(player.ITEM_SAPLING, Vector2.ZERO)
+	player.inventory[18].pick_up(player)
 	var cart = get_tree().get_first_node_in_group("carts")
 	cart.cargo[4] = 7
+	cart.cargo[7] = 2
+	cart.cargo[9] = 3
+	player.iron_buffer = 57
+	player.fall_jump_used = true
+	world.spawn_item(player.ITEM_IRON, Vector2(63, 24))
 	var warehouse = get_tree().get_first_node_in_group("warehouses")
+	warehouse.stored_earth = 3
+	warehouse.stored_iron = 5
 	warehouse.stored_wood = 14
 	buildings.building_states[warehouse].health = 28.0
 	var workshop = get_tree().get_first_node_in_group("workshops")
@@ -46,6 +63,7 @@ func run():
 	power.set_demand(workshop, workshop.get_power_demand())
 	var pump = get_tree().get_first_node_in_group("water_pumps")
 	pump.enabled = true
+	pump.irrigating = true
 	pump.intake_position += Vector2i(1, 2)
 	pump.outlet_position += Vector2i(3, 4)
 	var battery = get_tree().get_first_node_in_group("batteries")
@@ -78,6 +96,8 @@ func run():
 	hud.confirmation.confirmed.emit()
 	hud.confirmation.hide()
 	assert(player.health == 42 and player.carried_item.carrier == player)
+	assert(player.inventory[18].item_type == player.ITEM_SAPLING)
+	assert(player.inventory[19].stack_count == 47 and player.fill_pixels == 213)
 	assert(player.hand == 2 and player.inventory[0].item_type == 6)
 	assert(not player.inventory[1].visible and player.inventory[2].visible)
 	var restored = SaveManager.Snapshot.capture(world)
@@ -89,6 +109,10 @@ func run():
 					if original.objects[i] != restored.objects[i]:
 						print(original.objects[i], restored.objects[i])
 		assert(original[key] == restored[key])
+	var young = get_tree().get_nodes_in_group("trees").back()
+	assert(young.growth == 0.25)
+	young._process(1.0)
+	assert(young.growth > 0.25)
 	assert(power.producers[cables.cables[0].a].network == power.storages[cables.cables[0].b].network)
 	assert(SaveManager.load_game(world, 0))
 	assert(player.health == 11 and get_tree().get_nodes_in_group("warehouses").is_empty())

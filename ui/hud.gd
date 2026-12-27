@@ -1,6 +1,5 @@
 extends CanvasLayer
 
-const PIXELS_PER_RESOURCE = 100
 const SURFACE := Color("#10212df5")
 const EDGE := Color("#456070")
 const GOLD := Color("#ffd079")
@@ -43,7 +42,7 @@ var health_bar: ProgressBar
 var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
-var hands: Array[Button] = []
+var pack_button := Button.new()
 var rooms = preload("res://ui/rooms.gd").new()
 
 var selected_slot := -1
@@ -78,15 +77,11 @@ func _ready():
 	create_health_display()
 	create_resource_display()
 	create_hotbar()
-	for i in 3:
-		var hand := Button.new()
-		style_button(hand)
-		hand.toggle_mode = true
-		hand.focus_mode = Control.FOCUS_NONE
-		hand.add_theme_font_size_override("font_size", 12)
-		hand.pressed.connect(player.select_hand.bind(i))
-		hands.append(hand)
-		add_child(hand)
+	style_button(pack_button)
+	pack_button.focus_mode = Control.FOCUS_NONE
+	pack_button.add_theme_font_size_override("font_size", 13)
+	pack_button.pressed.connect(rooms.toggle_pack)
+	add_child(pack_button)
 	add_child(rooms)
 	create_save_menu()
 	update_hotbar()
@@ -181,9 +176,8 @@ func arrange_controls(area: Rect2) -> void:
 	$PowerPanel.position = resources.position + Vector2(0, 115)
 	var cell := minf(82, floorf(bounds.size.x / 8))
 	var narrow := bounds.size.x < 880
-	for i in 3:
-		hands[i].size = Vector2(cell - 4, 48)
-		hands[i].position = Vector2(right - cell * (3 - i) + 4, bottom - 48)
+	pack_button.size = Vector2(cell * 3 - 4, 48)
+	pack_button.position = Vector2(right - pack_button.size.x, bottom - 48)
 	rooms.layout(bounds)
 	notification.position = Vector2(left, bottom - (174 if touch else 86))
 	var slot_scale := 0.94 if touch else 0.82
@@ -247,9 +241,37 @@ func place_display(desired: Rect2) -> Vector2:
 func select_tool(event: InputEvent, index: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if not player.is_dead:
+			player.select_hand(-1)
 			player.selected_slot = index
 			update_hotbar()
 
+
+func add_audio_row(column: VBoxContainer, channel: String, caption: String) -> void:
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var label := Label.new()
+	label.text = caption
+	label.custom_minimum_size.x = 110
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.custom_minimum_size = Vector2(115, 36)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value = GameAudio.volume(channel)
+	row.add_child(slider)
+	var percent := Label.new()
+	percent.custom_minimum_size.x = 50
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.text = "%d %%" % slider.value
+	row.add_child(percent)
+	slider.value_changed.connect(func(value: float):
+		percent.text = "%d %%" % value
+		GameAudio.change(channel, "volume", value)
+	)
+	var mute := CheckBox.new()
+	mute.text = "Stumm"
+	mute.button_pressed = GameAudio.muted(channel)
+	mute.toggled.connect(func(on: bool): GameAudio.change(channel, "muted", on))
+	row.add_child(mute)
 
 func create_save_menu() -> void:
 	save_menu.layer = 100
@@ -271,7 +293,7 @@ func create_save_menu() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 22)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
 	var title := Label.new()
 	title.text = "Spielstände"
@@ -293,6 +315,9 @@ func create_save_menu() -> void:
 	load_button.pressed.connect(show_save_confirmation.bind(false))
 	column.add_child(load_button)
 	column.add_child(save_status)
+	column.add_child(HSeparator.new())
+	add_audio_row(column, GameAudio.MUSIC, "Musik")
+	add_audio_row(column, GameAudio.EFFECTS, "Soundeffekte")
 	var resume := Button.new()
 	resume.text = "Weiterspielen (Esc)"
 	var escape := InputEventKey.new()
@@ -409,16 +434,11 @@ func _process(_delta):
 	notification.visible = notification_time > 0.0
 	update_oxygen_display()
 	update_power_display()
-	var earth_amount = floori(
-		float(player.collected_earth)
-		/ PIXELS_PER_RESOURCE
-	)
+	earth_label.text = "Erde: %d + %d px" % [player.count_items(player.ITEM_EARTH), player.fill_pixels]
+	stone_label.text = "Stein: %d" % player.count_items(0)
+	gold_label.text = "Gold: %d" % player.count_items(1)
 
-	earth_label.text = "Erde: " + str(earth_amount)
-	stone_label.text = "Stein: physisch"
-	gold_label.text = "Gold: physisch"
-
-	rooms.refresh_hands(hands)
+	pack_button.text = rooms.pack_caption()
 
 	if selected_slot != player.selected_slot:
 		update_hotbar()
@@ -522,7 +542,7 @@ func create_resource_display():
 
 	stone_label = create_label(
 		panel,
-		"Stein: physisch",
+		"Stein: %d" % player.count_items(0),
 		Vector2(12, 66)
 	)
 
@@ -533,7 +553,7 @@ func create_resource_display():
 
 	gold_label = create_label(
 		panel,
-		"Gold: physisch",
+		"Gold: %d" % player.count_items(1),
 		Vector2(12, 94)
 	)
 

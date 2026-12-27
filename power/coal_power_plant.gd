@@ -39,9 +39,7 @@ func supply_coal():
 	if item.item_type != ITEM_COAL or stored_coal >= CAPACITY:
 		return
 	stored_coal += 1
-	player.carried_item = null
-	item.carrier = null
-	item.queue_free()
+	player.consume_slot(player.hand)
 
 func _physics_process(delta):
 	if burn_remaining > 0.0:

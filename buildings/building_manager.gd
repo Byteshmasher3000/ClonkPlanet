@@ -121,7 +121,7 @@ func update_buildings(delta: float):
 # Fundament pruefen
 func calculate_support(building: Node2D) -> float:
 
-	var half_width := 32
+	var half_width := 12 if building.is_in_group("wind_turbines") else 32
 
 	if building.is_in_group("workshops"):
 		half_width = 36
@@ -239,7 +239,7 @@ func repair_nearest_building(building = null):
 		show_status("Fundament fehlt")
 		return
 
-	var material_type := 2
+	var material_type := 11 if building.is_in_group("wind_turbines") else 2
 
 	if building.is_in_group("workshops"):
 		material_type = 3
@@ -292,6 +292,8 @@ func repair_nearest_building(building = null):
 func show_missing_repair_material(material_type: int):
 
 	match material_type:
+		11:
+			show_status("1 Werkzeug fehlt")
 
 		2:
 			show_status("1 Holz fehlt")
@@ -352,7 +354,7 @@ func destroy_building(building: Node2D):
 	# Lagerbestand retten
 	if building.is_in_group("warehouses"):
 
-		for type in range(7):
+		for type in building.ITEM_NAMES.size():
 
 			var amount = building.get_stock(type)
 
@@ -363,6 +365,11 @@ func destroy_building(building: Node2D):
 		spawn_salvage(2, origin)
 		spawn_salvage(2, origin)
 		spawn_salvage(0, origin)
+
+	elif building.is_in_group("factories"):
+		for i in building.RECIPES[building.model].size():
+			for unit in building.stock[i]:
+				spawn_salvage(building.RECIPES[building.model][i].output, origin)
 
 	# Fertige Waren der Werkstatt retten
 	elif building.is_in_group("workshops"):
@@ -434,7 +441,7 @@ func destroy_building(building: Node2D):
 
 	building.queue_free()
 
-	if is_coal_plant or is_battery or is_water_pump:
+	if building.is_in_group("power_producers") or building.is_in_group("power_consumers") or is_battery:
 		# KabelManager ignoriert zur Loeschung vorgemerkte Anlagen.
 		# Netz sofort neu berechnen; _exit_tree meldet das Objekt ab.
 		var cable_manager = world.get_node_or_null("CableManager")

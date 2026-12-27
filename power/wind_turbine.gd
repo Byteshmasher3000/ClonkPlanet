@@ -18,6 +18,7 @@ var power_manager: Node2D
 
 func _ready():
 
+	add_to_group("buildings")
 	add_to_group("wind_turbines")
 	add_to_group("power_producers")
 

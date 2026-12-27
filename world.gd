@@ -85,7 +85,8 @@ func prepare_ground(x: int, half_width: int) -> int:
 		elif ground_y > surface_y:
 			for py in range(surface_y, ground_y):
 				terrain.set_terrain_material(px, py, terrain.MaterialType.ERDE)
-		terrain.set_terrain_material(px, surface_y, terrain.MaterialType.GRAS)
+		if terrain.get_terrain_material(px, surface_y) == terrain.MaterialType.ERDE:
+			terrain.set_terrain_material(px, surface_y, terrain.MaterialType.GRAS)
 	terrain.update_chunks()
 	return surface_y
 
@@ -119,8 +120,9 @@ func generate_trees():
 		spawn_tree(x)
 		x += randi_range(65, 140)
 
-func spawn_tree(x: int):
-	var surface_y = find_surface(x)
+func spawn_tree(x: int, surface_y := -1):
+	if surface_y < 0:
+		surface_y = find_surface(x)
 	if surface_y < 0:
 		return null
 	var tree = TREE_SCENE.instantiate()

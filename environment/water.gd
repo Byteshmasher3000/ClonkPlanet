@@ -6,8 +6,9 @@ const MAX_WATER_PIXELS = 30000
 const MAX_MOVES_PER_STEP = 6000
 const TEST_RADIUS = 12
 
-const WATER_LIGHT = Color("#4299D9")
-const WATER_DARK = Color("#287FC3")
+# Oberer Rand fuer die Tiefenabfragen des Shaders am Chunk-Uebergang.
+const DEPTH_ROWS := 16
+var water_material := ShaderMaterial.new()
 
 # Wasser kann aus genau diesen fuenf Nachbarpositionen
 # in einen gerade frei gewordenen Pixel fliessen.
@@ -38,6 +39,7 @@ var flow_direction := 1
 
 func _ready():
 	z_index = -1
+	water_material.shader = preload("res://environment/water.gdshader")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	terrain.solidity_changed.connect(_on_terrain_solidity_changed)
@@ -211,12 +213,16 @@ func create_chunk(key: Vector2i):
 
 	var image = Image.create(
 		CHUNK_SIZE,
-		CHUNK_SIZE,
+		CHUNK_SIZE + DEPTH_ROWS,
 		false,
 		Image.FORMAT_RGBA8
 	)
 
 	image.fill(Color.TRANSPARENT)
+
+	var above := key + Vector2i.UP
+	if chunk_images.has(above):
+		image.blit_rect(chunk_images[above], Rect2i(0, CHUNK_SIZE, CHUNK_SIZE, DEPTH_ROWS), Vector2i.ZERO)
 
 	var tex = ImageTexture.create_from_image(
 		image
@@ -226,6 +232,9 @@ func create_chunk(key: Vector2i):
 
 	sprite.centered = false
 	sprite.texture = tex
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(0, DEPTH_ROWS, CHUNK_SIZE, CHUNK_SIZE)
+	sprite.material = water_material
 
 	sprite.texture_filter = (
 		CanvasItem.TEXTURE_FILTER_NEAREST
@@ -248,7 +257,7 @@ func draw_water_pixel(
 	visible_pixel: bool
 ):
 
-	var key = Vector2i(
+	var key := Vector2i(
 		floori(float(pos.x) / CHUNK_SIZE),
 		floori(float(pos.y) / CHUNK_SIZE)
 	)
@@ -265,25 +274,34 @@ func draw_water_pixel(
 	var local_x = pos.x % CHUNK_SIZE
 	var local_y = pos.y % CHUNK_SIZE
 
-	var color = Color.TRANSPARENT
-
-	if visible_pixel:
-
-		if (pos.x + pos.y) % 7 == 0:
-
-			color = WATER_LIGHT
-
-		else:
-
-			color = WATER_DARK
-
-	image.set_pixel(
-		local_x,
-		local_y,
-		color
-	)
-
+	var color := Color.WHITE if visible_pixel else Color.TRANSPARENT
+	image.set_pixel(local_x, local_y + DEPTH_ROWS, color)
 	dirty_chunks[key] = true
+	var below := key + Vector2i.DOWN
+	if local_y >= CHUNK_SIZE - DEPTH_ROWS and chunk_images.has(below):
+		chunk_images[below].set_pixel(local_x, local_y + DEPTH_ROWS - CHUNK_SIZE, color)
+		dirty_chunks[below] = true
+
+
+func splash(point: Vector2, speed: float):
+	var drops := CPUParticles2D.new()
+	drops.one_shot = true
+	drops.amount = clampi(roundi(speed / 12.0), 5, 24)
+	drops.lifetime = 0.42
+	drops.explosiveness = 0.94
+	drops.direction = Vector2.UP
+	drops.spread = 65.0
+	drops.gravity = Vector2(0, 410)
+	drops.initial_velocity_min = 42
+	drops.initial_velocity_max = clampf(speed * 0.55, 62, 115)
+	drops.scale_amount_min = 1.0
+	drops.scale_amount_max = 2.0
+	drops.color = Color("#a3f6ff")
+	drops.z_index = 3
+	add_child(drops)
+	drops.global_position = point
+	drops.finished.connect(drops.queue_free)
+	drops.restart()
 
 
 # Nur veraenderte Chunks aktualisieren

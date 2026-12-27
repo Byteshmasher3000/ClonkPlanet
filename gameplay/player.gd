@@ -9,6 +9,7 @@ var head_underwater := false
 var drowning_timer := 0.0
 const GRAVITY = 600.0
 const JUMP_FORCE = 250.0
+const JUMP_BUFFER_TIME := 0.12
 
 const HALF_WIDTH = 6
 const BODY_HEIGHT = 24
@@ -16,10 +17,10 @@ const STEP_HEIGHT = 6
 
 const DIG_REACH = 32.0
 
-const SHOVEL_RADIUS = 9
-const SHOVEL_INTERVAL = 0.12
+const SHOVEL_RADIUS = 10
+const SHOVEL_INTERVAL = 0.24
 
-const PICKAXE_RADIUS = 5
+const PICKAXE_RADIUS = 8
 const PICKAXE_INTERVAL = 0.30
 
 # Lebenssystem
@@ -38,6 +39,8 @@ var spawn_position := Vector2(100, 500)
 var velocity := Vector2.ZERO
 var grounded := false
 var jump_was_pressed := false
+var fall_jump_used := false
+var jump_buffer := 0.0
 
 var facing := 1
 var animation_time := 0.0
@@ -51,7 +54,7 @@ var dig_target := Vector2.ZERO
 var selected_slot := 0
 var active_radius := SHOVEL_RADIUS
 
-var collected_earth := 0
+var fill_pixels := 0
 var collected_stone := 0
 var collected_gold := 0
 
@@ -59,14 +62,24 @@ var collected_gold := 0
 const PICKUP_REACH = 24.0
 const THROW_SPEED = 260.0
 
-var inventory := [null, null, null]
-var hand := 0
+const INVENTORY_SIZE := 20
+const STACK_LIMIT := 47
+var inventory: Array = []
+var hand := -1
+var inventory_open := false
 var inside: Node2D
 var carried_item: Node2D:
 	get:
-		return inventory[hand]
+		return inventory[hand] if hand >= 0 else null
 	set(item):
-		inventory[hand] = item
+		if hand < 0:
+			hand = inventory.find(null)
+		if hand >= 0:
+			inventory[hand] = item
+
+
+func _init():
+	inventory.resize(INVENTORY_SIZE)
 
 
 func select_hand(index: int):
@@ -76,30 +89,95 @@ func select_hand(index: int):
 			inventory[i].visible = i == hand and visible
 
 
+func slot_for(type: int) -> int:
+	for i in inventory.size():
+		var stack = inventory[i]
+		if stack and stack.item_type == type and stack.stack_count < STACK_LIMIT:
+			return i
+	return inventory.find(null)
+
+
+func store_item(item, equip := false) -> bool:
+	if item.is_queued_for_deletion() or item.carrier:
+		return false
+	while item.stack_count > 0:
+		var slot := slot_for(item.item_type)
+		if slot < 0:
+			return false
+		var stack = inventory[slot]
+		if not stack:
+			inventory[slot] = item
+			item.pick_up(self)
+			item.visible = slot == hand and visible
+			if equip:
+				select_hand(slot)
+			return true
+		var amount := mini(STACK_LIMIT - stack.stack_count, item.stack_count)
+		stack.stack_count += amount
+		item.stack_count -= amount
+		if equip:
+			select_hand(slot)
+	item.queue_free()
+	return true
+
+
+func count_items(type: int) -> int:
+	var total := 0
+	for stack in inventory:
+		if stack and stack.item_type == type:
+			total += stack.stack_count
+	return total
+
+
+func consume_slot(slot: int):
+	var stack = inventory[slot]
+	stack.stack_count -= 1
+	if stack.stack_count == 0:
+		inventory[slot] = null
+		stack.queue_free()
+		if slot == hand:
+			hand = -1
+
+
+func consume_items(type: int, amount: int) -> bool:
+	if count_items(type) < amount:
+		return false
+	for i in inventory.size():
+		while amount > 0 and inventory[i] and inventory[i].item_type == type:
+			consume_slot(i)
+			amount -= 1
+	return true
+
+
 func use_hand():
 	if is_dead or is_instance_valid(inside):
 		return
-	var previous := hand
-	if is_instance_valid(carried_item):
-		var empty := inventory.find(null)
-		if empty < 0:
-			drop_item()
-			return
-		select_hand(empty)
-	pickup_item()
-	if not is_instance_valid(carried_item):
-		select_hand(previous)
+	if carried_item:
 		drop_item()
+	else:
+		pickup_item()
 
 
 const PIXELS_PER_ITEM = 100
 
 const ITEM_STONE = 0
 const ITEM_GOLD = 1
+const ITEM_EARTH = 7
+const ITEM_SAPLING = preload("res://gameplay/item.gd").ItemType.SETZLING
+const EARTH_PIXELS = 300
+var earth_buffer := 0
+var streak := 0
+var hit_flash := 0.0
+var hit_position := Vector2.ZERO
+var hit_color := Color.WHITE
+var swing_slot := -1
+var aim := Vector2.RIGHT
 const ITEM_COAL = 6
 
 var stone_buffer := 0
 var gold_buffer := 0
+var iron_buffer := 0
+const ITEM_IRON = preload("res://gameplay/item.gd").ItemType.EISEN
 var coal_buffer := 0
 
 @onready var world = get_parent()
@@ -122,8 +200,18 @@ func _input(event):
 	if is_dead:
 		return
 
+	if event is InputEventMouseButton and event.pressed and not inventory_open:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if world.get_node("BuildManager").build_mode or get_viewport().gui_get_hovered_control():
+				return
+			select_hand(-1)
+			selected_slot = posmod(selected_slot + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 6)
+			get_viewport().set_input_as_handled()
+
 	if event is InputEventKey:
-		if event.pressed and not event.echo:
+		if event.pressed and not event.echo and not inventory_open:
+			if event.physical_keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+				select_hand(-1)
 
 			match event.physical_keycode:
 				KEY_1:
@@ -185,7 +273,13 @@ func _physics_process(delta):
 	if (KEY_D in touch_keys or Input.is_physical_key_pressed(KEY_D)):
 		direction += 1
 
-	velocity.x = direction * get_movement_speed()
+	var working := wants_tool()
+	if inventory_open or (working and selected_slot == 2):
+		direction = 0
+	var speed := get_movement_speed()
+	if working:
+		speed = minf(speed, 32.0)
+	velocity.x = direction * speed
 
 	if direction != 0:
 		facing = direction
@@ -195,9 +289,11 @@ func _physics_process(delta):
 		return
 
 	if swimming:
-		velocity.x = direction * minf(SWIM_SPEED, get_movement_speed())
+		velocity.x = direction * minf(SWIM_SPEED, speed)
 		var swim_target := -25.0
-		if (KEY_S in touch_keys or Input.is_physical_key_pressed(KEY_S)):
+		if working:
+			swim_target = 0.0
+		elif (KEY_S in touch_keys or Input.is_physical_key_pressed(KEY_S)):
 			swim_target = 55.0
 		elif Input.is_physical_key_pressed(KEY_W) or (KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)):
 			swim_target = -75.0
@@ -205,15 +301,19 @@ func _physics_process(delta):
 	else:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 
-	# Springen
-	var jump_pressed = KEY_SPACE in touch_keys or Input.is_physical_key_pressed(
-		KEY_SPACE
-	)
-
-	if jump_pressed and not jump_was_pressed and grounded and not swimming:
-		velocity.y = -JUMP_FORCE
-
+	var jump_pressed := KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)
+	jump_buffer = maxf(0.0, jump_buffer - delta)
+	if inventory_open or swimming:
+		jump_buffer = 0.0
+	elif jump_pressed and not jump_was_pressed:
+		jump_buffer = JUMP_BUFFER_TIME
 	jump_was_pressed = jump_pressed
+
+	# Einmal pro Flugphase aus dem Fall abspringen, auch nach einem Bodensprung.
+	if jump_buffer > 0.0 and (grounded or (velocity.y > 0.0 and not fall_jump_used)):
+		fall_jump_used = not grounded
+		velocity.y = -JUMP_FORCE
+		jump_buffer = 0.0
 
 	# Werkzeuge benutzen
 	handle_digging(delta)
@@ -229,6 +329,9 @@ func _physics_process(delta):
 	grounded = collides(
 		position + Vector2(0, 1)
 	)
+
+	if grounded:
+		fall_jump_used = false
 
 	# Fallschaden
 	if grounded and not swimming and impact_speed > SAFE_FALL_SPEED:
@@ -306,8 +409,8 @@ func die():
 
 	for index in inventory.size():
 		select_hand(index)
-		drop_item()
-	select_hand(0)
+		drop_item(true)
+	select_hand(-1)
 
 	health = 0
 	is_dead = true
@@ -333,6 +436,8 @@ func respawn():
 	health = MAX_HEALTH
 	is_dead = false
 	grounded = false
+	fall_jump_used = false
+	jump_buffer = 0.0
 
 	velocity = Vector2.ZERO
 
@@ -342,9 +447,7 @@ func respawn():
 	dig_animation = 0.0
 	animation_time = 0.0
 
-	jump_was_pressed = Input.is_physical_key_pressed(
-		KEY_SPACE
-	)
+	jump_was_pressed = KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)
 
 	# Kamera sofort zuruecksetzen
 	$Camera2D.reset_smoothing()
@@ -354,100 +457,126 @@ func respawn():
 
 # Werkzeuge und Rohstoffabbau
 
+func wants_tool() -> bool:
+	return (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and selected_slot < 3
+		and not inventory_open and not carried_item and not world.get_node("BuildManager").build_mode
+		and get_viewport().gui_get_hovered_control() == null)
+
+
 func handle_digging(delta: float):
-	dig_timer = maxf(0.0, dig_timer - delta)
-	is_digging = false
-
-	if is_instance_valid(carried_item):
+	hit_flash = maxf(0, hit_flash - delta)
+	if not wants_tool():
+		streak = 0
+		is_digging = false
+		dig_timer = 0.0
 		dig_animation = 0.0
 		return
 
-	var origin = global_position + Vector2(0, -12)
-	var mouse_pos = get_global_mouse_position()
+	swing_at(delta, get_global_mouse_position())
 
-	dig_target = origin + (
-		mouse_pos - origin
-	).limit_length(DIG_REACH)
 
-	# Leere Werkzeugplaetze
-	if selected_slot > 2:
-		dig_animation = 0.0
-		return
-
-	if get_viewport().gui_get_hovered_control() != null or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		dig_animation = 0.0
-		return
-
+func swing_at(delta: float, pointer: Vector2):
+	var origin := global_position + Vector2(0, -12)
+	var ray := origin.direction_to(pointer)
+	if ray.is_zero_approx():
+		ray = Vector2(facing, 0)
+	if not is_digging or swing_slot != selected_slot:
+		dig_timer = 0.0
+		aim = Vector2(facing, 0)
+		swing_slot = selected_slot
+		streak = 0
+	if ray.dot(aim) < 0.65:
+		streak = 0
+	aim = ray
+	if absf(ray.x) > 0.1:
+		facing = 1 if ray.x > 0 else -1
 	is_digging = true
-
-	if mouse_pos.x < origin.x:
-		facing = -1
-	else:
-		facing = 1
-
-	# Axt
-	if selected_slot == 2:
-		active_radius = 6
-		dig_animation += delta * 16.0
-
-		if dig_timer > 0.0:
-			return
-
-		dig_timer = 0.45
-
-		for tree in get_tree().get_nodes_in_group("trees"):
-			if tree.can_chop_at(dig_target):
-				tree.chop(facing)
+	var direction := Vector2(roundf(ray.x), roundf(ray.y))
+	var tunneling := direction.x != 0 and (Input.is_physical_key_pressed(KEY_D if direction.x > 0 else KEY_A))
+	var hit_tree = null
+	var cut := Rect2i()
+	if selected_slot == 2 or not tunneling:
+		var trees: Array = get_tree().get_nodes_in_group("trees") if selected_slot == 2 else []
+		var reach := clampi(ceili(origin.distance_to(pointer)), 1, int(DIG_REACH))
+		for distance in range(1, reach + 1):
+			dig_target = origin + aim * distance
+			var cell := Vector2i(terrain.to_local(dig_target).floor())
+			if terrain.is_solid(cell.x, cell.y):
 				break
-
+			for tree in trees:
+				if tree.can_chop_at(dig_target):
+					hit_tree = tree
+					break
+			if hit_tree:
+				break
+	else:
+		# Der Schnitt umfasst den Koerper und den naechsten Schritt.
+		var feet := Vector2i(terrain.to_local(global_position).floor())
+		var body := Rect2i(feet - Vector2i(HALF_WIDTH, BODY_HEIGHT), Vector2i(2 * HALF_WIDTH, BODY_HEIGHT))
+		var depth := 9 if selected_slot == 0 else 6
+		var step := Vector2i(direction) * depth
+		cut = body.merge(Rect2i(body.position + step, body.size))
+		if step.x != 0 and step.y < 0:
+			# Eine halbe Stufe stehen lassen, auf die try_step_up steigen kann.
+			cut.size.y -= depth >> 1
+		dig_target = origin + direction * Vector2(HALF_WIDTH + depth / 2.0, BODY_HEIGHT / 2.0 + depth / 2.0)
+	active_radius = PICKAXE_RADIUS if selected_slot == 1 else SHOVEL_RADIUS
+	var interval: float = [SHOVEL_INTERVAL, PICKAXE_INTERVAL, 0.45][selected_slot]
+	interval *= 1.0 - 0.05 * streak
+	# Der Treffer liegt bei 70 Prozent, danach federt das Werkzeug zurueck.
+	var before := dig_timer
+	dig_timer += delta
+	dig_animation = fmod(dig_timer, interval) / interval
+	var impact := interval * 0.7
+	var strike := before < impact and dig_timer >= impact
+	dig_timer = fmod(dig_timer, interval)
+	if not strike:
+		return
+	if selected_slot == 2:
+		if hit_tree:
+			hit_tree.chop(facing)
+			impact_effect(Color("#c58b52"))
 		return
 
 	var allowed_materials: Array = []
-	var interval: float
-
-	# Schaufel
 	if selected_slot == 0:
-		active_radius = SHOVEL_RADIUS
-		interval = SHOVEL_INTERVAL
-		allowed_materials = [
-			terrain.MaterialType.ERDE,
-			terrain.MaterialType.GRAS
-		]
-		dig_animation += delta * 25.0
-
-	# Spitzhacke
+		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS]
 	else:
-		active_radius = PICKAXE_RADIUS
-		interval = PICKAXE_INTERVAL
-		allowed_materials = [
-			terrain.MaterialType.STEIN,
-			terrain.MaterialType.GOLD,
-			terrain.MaterialType.ZIEGEL,
-			terrain.MaterialType.KOHLE
-		]
-		dig_animation += delta * 12.0
-
-	if dig_timer > 0.0:
+		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
+			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN]
+	var removed: Dictionary
+	if tunneling:
+		removed = terrain.cut_tunnel(cut, allowed_materials)
+	else:
+		var point: Vector2 = terrain.to_local(dig_target)
+		var surface: int = terrain.get_terrain_material(floori(point.x), floori(point.y))
+		if surface != terrain.MaterialType.LUFT and surface not in allowed_materials:
+			streak = 0
+			return
+		removed = terrain.dig(point, active_radius, allowed_materials)
+	if removed.is_empty():
+		streak = 0
 		return
+	streak = mini(4, streak + 1)
+	var material_id: int = removed.keys()[0]
+	for id in removed:
+		if removed[id] > removed[material_id] or id == terrain.MaterialType.GOLD:
+			material_id = id
+		if material_id == terrain.MaterialType.GOLD:
+			break
+	var colors := {
+		terrain.MaterialType.ERDE: Color("#ac6c40"), terrain.MaterialType.GRAS: Color("#91ad46"),
+		terrain.MaterialType.EISEN: Color("#d28b6a"),
+		terrain.MaterialType.STEIN: Color("#aeb6c5"), terrain.MaterialType.GOLD: Color("#ffca43"),
+		terrain.MaterialType.ZIEGEL: Color("#d37551"), terrain.MaterialType.KOHLE: Color("#454353")
+	}
+	var soil := int(removed.get(terrain.MaterialType.ERDE, 0)) + int(removed.get(terrain.MaterialType.GRAS, 0))
+	impact_effect(colors[material_id], material_id == terrain.MaterialType.GOLD,
+		removed.has(terrain.MaterialType.GRAS), soil)
+	earth_buffer += soil
 
-	dig_timer = interval
-
-	var removed: Dictionary = terrain.dig(
-		terrain.to_local(dig_target),
-		active_radius,
-		allowed_materials
-	)
-
-	# Erde speichern
-	collected_earth += int(
-		removed.get(terrain.MaterialType.ERDE, 0)
-	)
-
-	collected_earth += int(
-		removed.get(terrain.MaterialType.GRAS, 0)
-	)
-
-	# Stein und Gold zwischenspeichern
+	# Rohstoffe zwischenspeichern
+	iron_buffer += int(removed.get(terrain.MaterialType.EISEN, 0))
 	stone_buffer += int(
 		removed.get(terrain.MaterialType.STEIN, 0)
 	)
@@ -639,20 +768,19 @@ func _draw():
 
 	# Vorderer Arm und Werkzeug
 	if is_digging and not is_dead:
-		var swing = sin(dig_animation) * 4.0
-
-		var hand = Vector2(
-			12, -10 + swing
-		)
-
-		draw_line(
-			Vector2(5, -13),
-			hand,
-			Color("#EDBC8E"),
-			3.0
-		)
-
-		draw_tool(hand)
+		var phase := floorf(dig_animation * 16.0) / 16.0
+		var angle := Vector2(aim.x * facing, aim.y).angle()
+		var arc := lerpf(-0.45, -1.15, phase / 0.4)
+		if phase >= 0.4:
+			arc = lerpf(-1.15, 0.0, smoothstep(0.4, 0.7, phase))
+		if phase >= 0.7:
+			arc = -0.45 * smoothstep(0.7, 1.0, phase)
+		var shoulder := Vector2(0, -12)
+		var reach := clampf((global_position + Vector2(0, -12)).distance_to(dig_target) - 12, 2, 17)
+		var grip := shoulder + Vector2.from_angle(angle + arc) * lerpf(reach, 5, absf(arc) / 1.15)
+		draw_line(shoulder, grip, Color("#EDBC8E"), 3.0)
+		draw_set_transform(Vector2(grip.x * facing, grip.y), (angle + arc + PI / 4) * facing, Vector2(facing, 1))
+		draw_tool(Vector2.ZERO)
 
 	else:
 		draw_rect(
@@ -662,17 +790,18 @@ func _draw():
 
 	draw_set_transform(Vector2.ZERO)
 
-	# Abbauziel
 	if is_digging and not is_dead:
-		draw_arc(
-			to_local(dig_target),
-			float(active_radius),
-			0.0,
-			TAU,
-			32,
-			Color(1, 1, 1, 0.7),
-			1.0
-		)
+		var target := to_local(dig_target).round()
+		for i in 4:
+			var axis := Vector2.from_angle(PI * 0.5 * i)
+			var mark := target + axis * (active_radius + 2 - floorf(dig_animation * 3))
+			draw_rect(Rect2(mark - Vector2.ONE, Vector2(2, 2)), Color("#ffda83"))
+	if hit_flash > 0.0:
+		var center := to_local(hit_position).round()
+		var radius := 3.0 + 65.0 * (0.1 - hit_flash)
+		for i in 6:
+			var ray := Vector2.from_angle(i * TAU / 6)
+			draw_line(center + (ray * radius).round(), center + (ray * (radius + hit_flash * 48)).round(), hit_color, 1.0)
 
 
 # Werkzeug zeichnen
@@ -742,7 +871,7 @@ func pickup_item():
 
 	for item in get_tree().get_nodes_in_group("items"):
 
-		if is_instance_valid(item.carrier):
+		if item.is_queued_for_deletion() or is_instance_valid(item.carrier):
 			continue
 
 		if item.pickup_timer > 0.0:
@@ -757,48 +886,76 @@ func pickup_item():
 			nearest_item = item
 
 	if nearest_item != null:
-		carried_item = nearest_item
-		carried_item.pick_up(self)
+		store_item(nearest_item, true)
 
 
-# Gegenstand ablegen
-func drop_item():
-	if not is_instance_valid(carried_item):
+func release_item(origin: Vector2, speed: Vector2, entire := false):
+	if not carried_item:
 		return
+	var item = carried_item
+	if item.stack_count > 1 and not entire:
+		item.stack_count -= 1
+		item = world.spawn_item(item.item_type, origin)
+	else:
+		inventory[hand] = null
+		hand = -1
+	item.visible = true
+	item.global_position = origin
+	item.release(speed)
+	item.pickup_timer = 0.9
 
-	var origin = global_position + Vector2(0, -12)
 
-	carried_item.global_position = origin
-	carried_item.release(Vector2.ZERO)
-
-	carried_item = null
+func drop_item(entire := false):
+	release_item(global_position + Vector2(0, -12), Vector2.ZERO, entire)
 
 
-# Gegenstand werfen
 func throw_item():
-	if not is_instance_valid(carried_item):
-		return
-
-	var origin = global_position + Vector2(0, -14)
-
-	var direction = (
-		get_global_mouse_position() - origin
-	).normalized()
-
+	var origin := global_position + Vector2(0, -14)
+	var direction := origin.direction_to(get_global_mouse_position())
 	if direction.is_zero_approx():
 		direction = Vector2(facing, 0)
+	release_item(origin, direction * THROW_SPEED + Vector2(0, -80))
 
-	carried_item.global_position = origin
-
-	carried_item.release(
-		direction * THROW_SPEED
-		+ Vector2(0, -80)
-	)
-
-	carried_item = null
 
 # Abgebaute Rohstoffe in Gegenstaende umwandeln
+func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
+	hit_flash = 0.10
+	hit_position = dig_target
+	hit_color = tint.lightened(0.55)
+	play_impact(gold, grassy, soil)
+
+	var chips := CPUParticles2D.new()
+	chips.one_shot = true
+	chips.amount = 22 if gold else 10 + streak * 2
+	chips.lifetime = 0.36
+	chips.explosiveness = 1.0
+	chips.direction = (-aim + Vector2.UP * 1.4).normalized()
+	chips.spread = 68
+	chips.gravity = Vector2(0, 290)
+	chips.initial_velocity_min = 32
+	chips.initial_velocity_max = 94
+	chips.scale_amount_min = 1
+	chips.scale_amount_max = 3
+	chips.color = tint
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.5, 0.5, 0.5, 0)])
+	fade.offsets = PackedFloat32Array([0, 0.45, 1])
+	chips.color_ramp = fade
+	var shader_material := ShaderMaterial.new()
+	shader_material.shader = preload("res://gameplay/chips.gdshader")
+	chips.material = shader_material
+	chips.z_index = 20
+	world.add_child(chips)
+	chips.global_position = dig_target
+	chips.finished.connect(chips.queue_free)
+	chips.restart()
+
+
 func create_mined_items():
+	while earth_buffer >= EARTH_PIXELS:
+		if not spawn_mined_item(ITEM_EARTH):
+			break
+		earth_buffer -= EARTH_PIXELS
 
 	while stone_buffer >= PIXELS_PER_ITEM:
 
@@ -806,6 +963,11 @@ func create_mined_items():
 			break
 
 		stone_buffer -= PIXELS_PER_ITEM
+
+	while iron_buffer >= PIXELS_PER_ITEM:
+		if not spawn_mined_item(ITEM_IRON):
+			break
+		iron_buffer -= PIXELS_PER_ITEM
 
 	while gold_buffer >= PIXELS_PER_ITEM:
 
@@ -906,7 +1068,10 @@ func water_at_height(height: int) -> bool:
 
 
 func update_water_state(delta: float):
+	var was_swimming := swimming
 	swimming = water_at_height(-10) or water_at_height(-18)
+	if swimming != was_swimming and absf(velocity.y) > 25.0:
+		world.get_node("Water").splash(global_position + Vector2(0, -10), absf(velocity.y))
 	head_underwater = water_at_height(-21)
 	if head_underwater:
 		oxygen = maxf(0.0, oxygen - delta)
@@ -918,3 +1083,81 @@ func update_water_state(delta: float):
 	else:
 		oxygen = minf(MAX_OXYGEN, oxygen + delta * 5.0)
 		drowning_timer = 0.0
+
+
+# Kurze synthetische Geraeusche: dumpfer Schlag, Scharren und Metallklang.
+var impact_sounds := {}
+var sound_rng := RandomNumberGenerator.new()
+
+const SHOVEL_TAKES := 6
+var last_shovel := -1
+
+
+func shovel_clip(take: int, grassy: bool) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.mix_rate = 22050
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var samples := PackedByteArray()
+	samples.resize(9000)
+	var pitch := sound_rng.randf_range(78, 114)
+	var filter := sound_rng.randf_range(0.13, 0.26) + (0.12 if grassy else 0.0)
+	var decay := sound_rng.randf_range(18, 30)
+	var scrape := sound_rng.randf_range(0.014, 0.035)
+	var grit := sound_rng.randf_range(0.075, 0.115)
+	var low := 0.0
+	for i in 4500:
+		var t := float(i) / clip.mix_rate
+		low = lerpf(low, sound_rng.randf_range(-1, 1), filter)
+		# Dumpfer Einstich, nachziehendes Blatt und nachrieselnde Kruemel.
+		var sample := 0.38 * sin(TAU * pitch * t * exp(-3 * t)) * exp(-39 * t)
+		var texture_gain := 0.64 * exp(-decay * t)
+		if t > scrape:
+			var u := (t - scrape) * decay
+			texture_gain += 1.3 * u * exp(-1.5 * u)
+		if t > grit:
+			texture_gain += (0.32 if take % 2 else 0.16) * exp(-65 * (t - grit))
+		sample += low * texture_gain
+		sample *= minf(1, i / 65.0) * minf(1, (4499 - i) / 400.0)
+		samples.encode_s16(2 * i, int(sample * 18500))
+	clip.data = samples
+	return clip
+
+
+func play_impact(gold: bool, grassy := false, soil := 0):
+	var kind := 3 if gold else selected_slot
+	if kind == 0:
+		last_shovel = (last_shovel + sound_rng.randi_range(1, SHOVEL_TAKES if last_shovel < 0 else SHOVEL_TAKES - 1)) % SHOVEL_TAKES
+		kind = 4 + last_shovel + (SHOVEL_TAKES if grassy else 0)
+		if not impact_sounds.has(kind):
+			impact_sounds[kind] = shovel_clip(last_shovel, grassy)
+	if not impact_sounds.has(kind):
+		var clip := AudioStreamWAV.new()
+		clip.mix_rate = 22050
+		clip.format = AudioStreamWAV.FORMAT_16_BITS
+		var samples := PackedByteArray()
+		samples.resize(10000)
+		var noise := 0.0
+		var pitch: float = [85, 155, 115, 190][kind]
+		for i in 5000:
+			var t := float(i) / clip.mix_rate
+			noise = lerpf(noise, sound_rng.randf_range(-1, 1), 0.42)
+			var sample := 0.42 * sin(TAU * pitch * t * exp(-4 * t)) * exp(-38 * t)
+			sample += noise * exp(-t * 48)
+			if kind == 1 or gold:
+				var ring := 1960.0 if gold else 1180.0
+				sample += 0.22 * sin(TAU * ring * t) * exp(-t * (20 if gold else 42))
+			samples.encode_s16(i * 2, int(sample * 18000))
+		clip.data = samples
+		impact_sounds[kind] = clip
+	var sound := AudioStreamPlayer2D.new()
+	sound.bus = GameAudio.EFFECTS
+	sound.stream = impact_sounds[kind]
+	sound.volume_db = -8
+	sound.pitch_scale = sound_rng.randf_range(0.96, 1.04) + streak * 0.025
+	if selected_slot == 0:
+		sound.pitch_scale = sound_rng.randf_range(0.92, 1.07)
+		sound.volume_db = -12.0 + 4.0 * clampf(soil / 150.0, 0, 1) - streak * 0.45 + sound_rng.randf_range(-0.7, 0.7)
+	world.add_child(sound)
+	sound.global_position = dig_target
+	sound.finished.connect(sound.queue_free)
+	sound.play()

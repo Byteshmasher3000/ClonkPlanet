@@ -71,6 +71,13 @@ func run() -> void:
 	var player = hud.player
 	var event := InputEventKey.new()
 	event.pressed = true
+	var factory = preload("res://buildings/factory.tscn").instantiate()
+	factory.model = 2
+	factory.position = Vector2(1000, 400)
+	get_parent().add_child(factory)
+	var hydro = preload("res://power/hydro.tscn").instantiate()
+	hydro.position = Vector2(1150, 400)
+	get_parent().add_child(hydro)
 	for group in rooms.TYPES:
 		var target = get_tree().get_first_node_in_group(group)
 		player.global_position = target.global_position
@@ -82,14 +89,14 @@ func run() -> void:
 		if group == "warehouses":
 			target.stored_wood = 3
 			for i in 3:
-				player.select_hand(i)
+				player.select_hand(-1)
 				rooms.refresh(target)
 				rooms.keys[KEY_C].pressed.emit()
 				assert(player.carried_item.item_type == 2)
 			assert(target.stored_wood == 0)
 			rooms.refresh(target)
 			rooms.keys[KEY_F].pressed.emit()
-			assert(target.stored_wood == 1 and not player.carried_item)
+			assert(target.stored_wood == 1 and player.carried_item.stack_count == 2)
 		if group == "water_pumps":
 			var zoom = rooms.camera.zoom
 			rooms.keys[KEY_F2].pressed.emit()
