@@ -1,0 +1,54 @@
+[gd_scene format=3 uid="uid://dysc0j5qbdsft"]
+
+[ext_resource type="Script" uid="uid://bf0m3bndey16r" path="res://world.gd" id="1_aqk2v"]
+[ext_resource type="Script" uid="uid://cf4roqwrpjs6p" path="res://terrain.gd" id="1_f3sb7"]
+[ext_resource type="Script" uid="uid://be14nw26v6wuy" path="res://player.gd" id="2_fj7yv"]
+[ext_resource type="Script" uid="uid://ccyq8mpmon6qi" path="res://hud.gd" id="3_tlwt5"]
+[ext_resource type="Script" uid="uid://dd7icr83rpxhb" path="res://build_manager.gd" id="5_036b0"]
+[ext_resource type="Script" uid="uid://bjircg2pryosw" path="res://building_manager.gd" id="6_dwbse"]
+[ext_resource type="Script" uid="uid://dyrojf8yil2ra" path="res://terrain_builder.gd" id="7_pkg7o"]
+[ext_resource type="Script" uid="uid://db03wmobjoh" path="res://water.gd" id="8_gbfbk"]
+[ext_resource type="Script" uid="uid://crpvoqn3bc03x" path="res://water_generator.gd" id="9_ioo17"]
+[ext_resource type="Script" uid="uid://d2kc718m5qjx" path="res://power_manager.gd" id="10_wse8f"]
+[ext_resource type="Script" uid="uid://ct550g3ktgrma" path="res://cable_manager.gd" id="11_ic0uy"]
+
+[node name="World" type="Node2D" unique_id=921689762]
+script = ExtResource("1_aqk2v")
+
+[node name="Terrain" type="Sprite2D" parent="." unique_id=1814519384]
+script = ExtResource("1_f3sb7")
+
+[node name="Player" type="Node2D" parent="." unique_id=883534013]
+script = ExtResource("2_fj7yv")
+
+[node name="Camera2D" type="Camera2D" parent="Player" unique_id=629136552]
+zoom = Vector2(2, 2)
+limit_left = 0
+limit_top = 0
+limit_right = 4000
+limit_bottom = 2000
+position_smoothing_enabled = true
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1794367483]
+script = ExtResource("3_tlwt5")
+
+[node name="BuildManager" type="Node2D" parent="." unique_id=1072221993]
+script = ExtResource("5_036b0")
+
+[node name="BuildingManager" type="Node2D" parent="." unique_id=522948530]
+script = ExtResource("6_dwbse")
+
+[node name="TerrainBuilder" type="Node2D" parent="." unique_id=506572760]
+script = ExtResource("7_pkg7o")
+
+[node name="Water" type="Node2D" parent="." unique_id=55419114]
+script = ExtResource("8_gbfbk")
+
+[node name="WaterGenerator" type="Node2D" parent="." unique_id=1985352016]
+script = ExtResource("9_ioo17")
+
+[node name="PowerManager" type="Node2D" parent="." unique_id=213125539]
+script = ExtResource("10_wse8f")
+
+[node name="CableManager" type="Node2D" parent="." unique_id=1633622218]
+script = ExtResource("11_ic0uy")

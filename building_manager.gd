@@ -1,0 +1,840 @@
+extends Node2D
+
+const CHECK_INTERVAL = 0.25
+const MIN_SUPPORT = 0.60
+const FOUNDATION_DAMAGE = 20.0
+
+const REPAIR_AMOUNT = 25.0
+const REPAIR_REACH = 48.0
+
+# Kohlekraftwerk: Werte fuer das Gebaeude, nicht fuer den Stromerzeuger.
+const COAL_MAX_HEALTH = 200.0
+const COAL_FOUNDATION_HALF_WIDTH = 40
+const COAL_REPAIR_ITEM = 4 # Ziegel
+
+const BATTERY_MAX_HEALTH = 100.0
+const BATTERY_FOUNDATION_HALF_WIDTH = 20
+const BATTERY_REPAIR_ITEM = 0 # Stein
+
+const PUMP_MAX_HEALTH = 100.0
+const PUMP_FOUNDATION_HALF_WIDTH = 16
+const PUMP_REPAIR_ITEM = 0 # Stein, gleiche Item-ID wie Batterie-Reparatur
+
+var building_states: Dictionary = {}
+var particles: Array = []
+
+var check_timer := 0.0
+
+var status_text := ""
+var status_timer := 0.0
+
+@onready var world = get_parent()
+@onready var player = world.get_node("Player")
+@onready var terrain = world.get_node("Terrain")
+@onready var build_manager = world.get_node("BuildManager")
+
+
+func _ready():
+	z_index = 5
+
+
+func _process(delta):
+
+	check_timer += delta
+
+	if check_timer >= CHECK_INTERVAL:
+
+		var elapsed = check_timer
+		check_timer = 0.0
+
+		register_buildings()
+		update_buildings(elapsed)
+
+	status_timer = maxf(0.0, status_timer - delta)
+
+	update_particles(delta)
+
+	queue_redraw()
+
+
+# Neue Gebaeude automatisch registrieren
+func register_buildings():
+
+	for building in get_tree().get_nodes_in_group(
+		"buildings"
+	):
+
+		if building.is_queued_for_deletion():
+			continue
+
+		if building_states.has(building):
+			continue
+
+		var max_health := 100.0
+
+		if building.is_in_group("workshops"):
+			max_health = 150.0
+		elif building.is_in_group("coal_power_plants"):
+			max_health = COAL_MAX_HEALTH
+		elif building.is_in_group("batteries"):
+			max_health = BATTERY_MAX_HEALTH
+		elif building.is_in_group("water_pumps"):
+			max_health = PUMP_MAX_HEALTH
+
+		building_states[building] = {
+			"health": max_health,
+			"max_health": max_health,
+			"support": 1.0
+		}
+
+
+# Zustand aller Gebaeude aktualisieren
+func update_buildings(delta: float):
+
+	for building in building_states.keys():
+
+		if not is_instance_valid(building):
+			building_states.erase(building)
+			continue
+
+		if building.is_queued_for_deletion():
+			building_states.erase(building)
+			continue
+
+		var state: Dictionary = building_states[building]
+
+		state["support"] = calculate_support(building)
+
+		# Schaden bei fehlendem Fundament
+		if state["support"] < MIN_SUPPORT:
+
+			state["health"] = maxf(
+				0.0,
+				state["health"]
+				- FOUNDATION_DAMAGE * delta
+			)
+
+		if state["health"] <= 0.0:
+			destroy_building(building)
+
+
+# Fundament pruefen
+func calculate_support(building: Node2D) -> float:
+
+	var half_width := 32
+
+	if building.is_in_group("workshops"):
+		half_width = 36
+	elif building.is_in_group("coal_power_plants"):
+		half_width = COAL_FOUNDATION_HALF_WIDTH
+	elif building.is_in_group("batteries"):
+		half_width = BATTERY_FOUNDATION_HALF_WIDTH
+	elif building.is_in_group("water_pumps"):
+		half_width = PUMP_FOUNDATION_HALF_WIDTH
+
+	var origin = terrain.to_local(
+		building.global_position
+	)
+
+	var px = floori(origin.x)
+	var py = floori(origin.y)
+
+	var supported := 0
+	var samples := 0
+
+	for x in range(
+		px - half_width,
+		px + half_width + 1,
+		2
+	):
+
+		samples += 1
+
+		var solid_pixels := 0
+
+		for y in range(py, py + 4):
+
+			if terrain.is_solid(x, y):
+				solid_pixels += 1
+
+		if solid_pixels >= 3:
+			supported += 1
+
+	return float(supported) / float(samples)
+
+
+# Tastatursteuerung
+func _input(event):
+
+	if player.is_dead:
+		return
+
+	if player.selected_slot != 3:
+		return
+
+	if build_manager.build_mode:
+		return
+
+	if event is InputEventKey:
+
+		if event.pressed and not event.echo:
+
+			if event.physical_keycode == KEY_R:
+				repair_nearest_building()
+
+
+# Naechstes Gebaeude suchen
+func find_nearest_building() -> Node2D:
+
+	var nearest: Node2D = null
+	var nearest_distance := REPAIR_REACH
+
+	for building in building_states.keys():
+
+		if not is_instance_valid(building):
+			continue
+
+		if building.is_queued_for_deletion():
+			continue
+
+		var distance = player.global_position.distance_to(
+			building.global_position
+		)
+
+		if distance <= nearest_distance:
+
+			nearest = building
+			nearest_distance = distance
+
+	return nearest
+
+
+# Reparatur
+func repair_nearest_building():
+
+	if is_instance_valid(player.carried_item):
+
+		show_status("Haende nicht frei")
+		return
+
+	var building = find_nearest_building()
+
+	if not is_instance_valid(building):
+
+		show_status("Kein Gebaeude in Reichweite")
+		return
+
+	var state: Dictionary = building_states[building]
+
+	if state["health"] >= state["max_health"]:
+
+		show_status("Gebaeude unbeschaedigt")
+		return
+
+	if calculate_support(building) < MIN_SUPPORT:
+
+		show_status("Fundament fehlt")
+		return
+
+	var material_type := 2
+
+	if building.is_in_group("workshops"):
+		material_type = 3
+	elif building.is_in_group("coal_power_plants"):
+		material_type = COAL_REPAIR_ITEM
+	elif building.is_in_group("batteries"):
+		material_type = BATTERY_REPAIR_ITEM
+	elif building.is_in_group("water_pumps"):
+		material_type = PUMP_REPAIR_ITEM
+
+	var warehouse = find_repair_material(
+		building,
+		material_type
+	)
+
+	if not is_instance_valid(warehouse):
+
+		show_missing_repair_material(material_type)
+		return
+
+	# Nur nach erfolgreicher Abbuchung reparieren.
+	if not warehouse.change_stock(material_type, -1):
+		show_missing_repair_material(material_type)
+		return
+
+	# Lebensenergie wiederherstellen
+	state["health"] = minf(
+		state["max_health"],
+		state["health"] + REPAIR_AMOUNT
+	)
+
+	warehouse.queue_redraw()
+
+	show_status("Gebaeude repariert")
+
+	var repair_color := Color("#D6A579")
+
+	if material_type == COAL_REPAIR_ITEM:
+		repair_color = Color("#B75E43")
+	elif material_type == BATTERY_REPAIR_ITEM:
+		repair_color = Color("#A9A9A9")
+
+	create_particles(
+		building.global_position + Vector2(0, -20),
+		repair_color,
+		8
+	)
+
+
+func show_missing_repair_material(material_type: int):
+
+	match material_type:
+
+		2:
+			show_status("1 Holz fehlt")
+
+		3:
+			show_status("1 Brett fehlt")
+
+		COAL_REPAIR_ITEM:
+			show_status("1 Ziegel fehlt")
+
+		BATTERY_REPAIR_ITEM:
+			show_status("1 Stein fehlt")
+
+
+# Reparaturmaterial suchen
+func find_repair_material(
+	building: Node2D,
+	material_type: int
+) -> Node2D:
+
+	var nearest: Node2D = null
+	var nearest_distance := INF
+
+	for warehouse in get_tree().get_nodes_in_group(
+		"warehouses"
+	):
+
+		if warehouse.is_queued_for_deletion():
+			continue
+
+		if warehouse.get_stock(material_type) <= 0:
+			continue
+
+		var distance = building.global_position.distance_to(
+			warehouse.global_position
+		)
+
+		if distance < nearest_distance:
+
+			nearest = warehouse
+			nearest_distance = distance
+
+	return nearest
+
+
+# Gebaeude zerstoeren
+func destroy_building(building: Node2D):
+
+	# Verhindert doppelte Bergung beim erneuten Aufruf.
+	if not is_instance_valid(building) or building.is_queued_for_deletion():
+		return
+
+	var origin = building.global_position
+	var is_coal_plant := building.is_in_group("coal_power_plants")
+	var is_battery := building.is_in_group("batteries")
+	var is_water_pump := building.is_in_group("water_pumps")
+
+	# Lagerbestand retten
+	if building.is_in_group("warehouses"):
+
+		for type in range(7):
+
+			var amount = building.get_stock(type)
+
+			for i in range(amount):
+				spawn_salvage(type, origin)
+
+		# Baumaterial zurueckgewinnen
+		spawn_salvage(2, origin)
+		spawn_salvage(2, origin)
+		spawn_salvage(0, origin)
+
+	# Fertige Waren der Werkstatt retten
+	elif building.is_in_group("workshops"):
+
+		for i in range(building.stored_planks):
+			spawn_salvage(3, origin)
+
+		for i in range(building.stored_bricks):
+			spawn_salvage(4, origin)
+
+		for i in range(building.stored_bars):
+			spawn_salvage(5, origin)
+
+		# Baumaterial zurueckgewinnen
+		spawn_salvage(3, origin)
+		spawn_salvage(3, origin)
+		spawn_salvage(0, origin)
+		spawn_salvage(0, origin)
+
+	# Kraftwerk: unverbrannten Kohlevorrat und einen Teil der Baukosten retten.
+	elif is_coal_plant:
+
+		for i in range(building.stored_coal):
+			spawn_salvage(6, origin)
+
+		# Baukosten: 6 Stein, 6 Ziegel, 2 Goldbarren.
+		# Die Haelfte davon wird als Bergungsmaterial zurueckgegeben.
+		for i in range(3):
+			spawn_salvage(0, origin)
+			spawn_salvage(4, origin)
+
+		spawn_salvage(5, origin)
+
+	# Batterie: ein Teil der Baumaterialien bleibt erhalten.
+	# Gespeicherte Energie geht beim Einsturz verloren.
+	elif is_battery:
+
+		spawn_salvage(0, origin)
+		spawn_salvage(4, origin)
+
+	# Wasserpumpe: ein Stein und ein Brett bleiben als Bergungsmaterial.
+	# Die Leitungen gehoeren zur Pumpe und werden mit ihr entfernt.
+	elif is_water_pump:
+
+		spawn_salvage(0, origin)
+		spawn_salvage(3, origin)
+
+	# Einsturzpartikel
+	var debris_color := Color("#A57849")
+
+	if is_coal_plant:
+		debris_color = Color("#B75E43")
+	elif is_battery or is_water_pump:
+		debris_color = Color("#777B80")
+
+	create_particles(
+		origin + Vector2(0, -25),
+		debris_color,
+		35
+	)
+
+	create_particles(
+		origin + Vector2(0, -20),
+		Color("#A9A9A9"),
+		20
+	)
+
+	building_states.erase(building)
+
+	building.queue_free()
+
+	if is_coal_plant or is_battery or is_water_pump:
+		# KabelManager ignoriert zur Loeschung vorgemerkte Anlagen.
+		# Netz sofort neu berechnen; _exit_tree meldet das Objekt ab.
+		var cable_manager = world.get_node_or_null("CableManager")
+
+		if is_instance_valid(cable_manager):
+			cable_manager.remove_invalid_cables()
+			cable_manager.update_networks()
+
+	show_status("Gebaeude eingestuerzt")
+
+
+# Gegenstaende beim Einsturz erzeugen
+func spawn_salvage(type: int, origin: Vector2):
+
+	var spawn_pos = origin + Vector2(
+		randf_range(-20.0, 20.0),
+		randf_range(-40.0, -12.0)
+	)
+
+	var local_pos = terrain.to_local(spawn_pos)
+
+	# Freien Platz oberhalb suchen
+	for attempt in range(80):
+
+		var blocked := false
+
+		var px = floori(local_pos.x)
+		var py = floori(local_pos.y)
+
+		for x in range(px - 5, px + 6):
+			for y in range(py - 5, py + 6):
+
+				if terrain.is_solid(x, y):
+					blocked = true
+					break
+
+			if blocked:
+				break
+
+		if not blocked:
+			break
+
+		local_pos.y -= 2.0
+
+	spawn_pos = terrain.to_global(local_pos)
+
+	world.spawn_item(
+		type,
+		spawn_pos,
+		Vector2(
+			randf_range(-70.0, 70.0),
+			randf_range(-120.0, -40.0)
+		)
+	)
+
+
+# Staub und Holzsplitter erzeugen
+func create_particles(
+	origin: Vector2,
+	color: Color,
+	amount: int
+):
+
+	for i in range(amount):
+
+		particles.append({
+			"position": origin + Vector2(
+				randf_range(-25.0, 25.0),
+				randf_range(-20.0, 20.0)
+			),
+			"velocity": Vector2(
+				randf_range(-90.0, 90.0),
+				randf_range(-100.0, 20.0)
+			),
+			"life": randf_range(0.5, 1.5),
+			"color": color,
+			"size": randf_range(2.0, 5.0)
+		})
+
+
+func update_particles(delta: float):
+
+	for i in range(particles.size() - 1, -1, -1):
+
+		var particle: Dictionary = particles[i]
+
+		particle["life"] -= delta
+
+		if particle["life"] <= 0.0:
+
+			particles.remove_at(i)
+			continue
+
+		particle["velocity"] += Vector2(
+			0,
+			180.0 * delta
+		)
+
+		particle["position"] += (
+			particle["velocity"] * delta
+		)
+
+
+func show_status(content: String):
+
+	status_text = content
+	status_timer = 2.5
+
+
+# Anzeigen und Beschaedigungen zeichnen
+func _draw():
+
+	for building in building_states.keys():
+
+		if not is_instance_valid(building):
+			continue
+
+		var state: Dictionary = building_states[building]
+
+		var pos = to_local(building.global_position)
+
+		var health_ratio = (
+			state["health"] / state["max_health"]
+		)
+
+		if building.is_in_group("coal_power_plants"):
+			draw_coal_damage(pos, health_ratio)
+		elif building.is_in_group("batteries"):
+			draw_battery_damage(pos, health_ratio)
+		elif building.is_in_group("water_pumps"):
+			draw_pump_damage(pos, health_ratio)
+		else:
+			draw_damage(pos, health_ratio)
+
+		var nearby = (
+			player.global_position.distance_to(
+				building.global_position
+			) <= 70.0
+		)
+
+		if nearby or health_ratio < 1.0:
+
+			if building.is_in_group("batteries"):
+				# Oberhalb des kleinen Gehaeuses, getrennt von der Ladeanzeige.
+				draw_health_bar(pos, health_ratio, state["support"], 40.0, -40.0)
+			elif building.is_in_group("water_pumps"):
+				draw_health_bar(pos, health_ratio, state["support"], 32.0, -33.0)
+			else:
+				draw_health_bar(
+					pos,
+					health_ratio,
+					state["support"]
+				)
+
+	# Einsturzpartikel
+	for particle in particles:
+
+		var color: Color = particle["color"]
+
+		color.a = clampf(
+			particle["life"],
+			0.0,
+			1.0
+		)
+
+		var size: float = particle["size"]
+
+		draw_rect(
+			Rect2(
+				to_local(particle["position"]),
+				Vector2(size, size)
+			),
+			color
+		)
+
+	# Statusmeldung beim Spieler
+	if status_timer > 0.0:
+
+		var pos = to_local(
+			player.global_position
+		)
+
+		var font = ThemeDB.fallback_font
+
+		var text_width = font.get_string_size(
+			status_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			9
+		).x
+
+		draw_rect(
+			Rect2(
+				pos + Vector2(
+					-text_width / 2.0 - 4,
+					-45
+				),
+				Vector2(text_width + 8, 15)
+			),
+			Color("#202830EE")
+		)
+
+		draw_string(
+			font,
+			pos + Vector2(
+				-text_width / 2.0,
+				-34
+			),
+			status_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			9,
+			Color.WHITE
+		)
+
+
+# Risse im Gebaeude
+func draw_damage(
+	pos: Vector2,
+	health_ratio: float
+):
+
+	var crack_color = Color("#44352A")
+
+	if health_ratio <= 0.75:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(-25, -35),
+				pos + Vector2(-18, -28),
+				pos + Vector2(-24, -20),
+				pos + Vector2(-17, -12)
+			]),
+			crack_color,
+			1.5
+		)
+
+	if health_ratio <= 0.50:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(25, -35),
+				pos + Vector2(17, -27),
+				pos + Vector2(26, -19),
+				pos + Vector2(19, -8)
+			]),
+			crack_color,
+			2.0
+		)
+
+	if health_ratio <= 0.25:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(0, -55),
+				pos + Vector2(8, -46),
+				pos + Vector2(2, -39),
+				pos + Vector2(14, -34)
+			]),
+			crack_color,
+			2.0
+		)
+
+
+# Risse in der Ziegelwand und am Schornstein des Kraftwerks.
+func draw_coal_damage(pos: Vector2, health_ratio: float):
+
+	var crack_color := Color("#512E25")
+
+	if health_ratio <= 0.75:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(-36, -36),
+				pos + Vector2(-32, -31),
+				pos + Vector2(-37, -23),
+				pos + Vector2(-33, -15)
+			]),
+			crack_color,
+			1.5
+		)
+
+	if health_ratio <= 0.50:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(14, -36),
+				pos + Vector2(21, -32),
+				pos + Vector2(17, -25),
+				pos + Vector2(22, -19)
+			]),
+			crack_color,
+			2.0
+		)
+
+	if health_ratio <= 0.25:
+
+		draw_polyline(
+			PackedVector2Array([
+				pos + Vector2(21, -65),
+				pos + Vector2(31, -59),
+				pos + Vector2(24, -53),
+				pos + Vector2(35, -47)
+			]),
+			crack_color,
+			2.0
+		)
+
+
+# Kleine Risse passend zum Batterie-Gehaeuse.
+func draw_battery_damage(pos: Vector2, health_ratio: float):
+
+	var crack_color := Color("#272A2E")
+
+	if health_ratio <= 0.75:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(-17, -31),
+			pos + Vector2(-12, -23),
+			pos + Vector2(-16, -18)
+		]), crack_color, 1.5)
+
+	if health_ratio <= 0.50:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(16, -31),
+			pos + Vector2(10, -23),
+			pos + Vector2(15, -16)
+		]), crack_color, 1.5)
+
+	if health_ratio <= 0.25:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(-15, -13),
+			pos + Vector2(-7, -9),
+			pos + Vector2(-10, -5)
+		]), crack_color, 2.0)
+
+
+# Risse im kompakten Wasserpumpen-Gehaeuse.
+func draw_pump_damage(pos: Vector2, health_ratio: float):
+
+	var crack_color := Color("#272A2E")
+
+	if health_ratio <= 0.75:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(-13, -27),
+			pos + Vector2(-9, -23),
+			pos + Vector2(-13, -18)
+		]), crack_color, 1.5)
+
+	if health_ratio <= 0.50:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(13, -27),
+			pos + Vector2(9, -21),
+			pos + Vector2(13, -15)
+		]), crack_color, 1.5)
+
+	if health_ratio <= 0.25:
+		draw_polyline(PackedVector2Array([
+			pos + Vector2(-12, -9),
+			pos + Vector2(-6, -6),
+			pos + Vector2(1, -8)
+		]), crack_color, 2.0)
+
+
+# Gebaeude-Lebensanzeige
+func draw_health_bar(
+	pos: Vector2,
+	health_ratio: float,
+	support: float,
+	bar_width: float = 60.0,
+	bar_y: float = -5.0
+):
+
+	var bar_pos = pos + Vector2(-bar_width / 2.0, bar_y)
+
+	var bar_color = Color("#4CAF50")
+
+	if health_ratio <= 0.25:
+		bar_color = Color("#D9534F")
+
+	elif health_ratio <= 0.60:
+		bar_color = Color("#E3AD40")
+
+	draw_rect(
+		Rect2(bar_pos, Vector2(bar_width, 4)),
+		Color("#333333")
+	)
+
+	draw_rect(
+		Rect2(
+			bar_pos,
+			Vector2(bar_width * health_ratio, 4)
+		),
+		bar_color
+	)
+
+	if support < MIN_SUPPORT:
+
+		draw_string(
+			ThemeDB.fallback_font,
+			pos + Vector2(-29, 10),
+			"Fundament fehlt!",
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			7,
+			Color("#FF5555")
+		)

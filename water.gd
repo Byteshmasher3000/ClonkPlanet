@@ -1,0 +1,406 @@
+extends Node2D
+
+const CHUNK_SIZE = 128
+const SIMULATION_INTERVAL = 0.04
+const MAX_WATER_PIXELS = 30000
+const MAX_MOVES_PER_STEP = 6000
+const TEST_RADIUS = 12
+
+const WATER_LIGHT = Color("#4299D9")
+const WATER_DARK = Color("#287FC3")
+
+# Wasser kann aus genau diesen fuenf Nachbarpositionen
+# in einen gerade frei gewordenen Pixel fliessen.
+const INCOMING_OFFSETS = [
+	Vector2i(-1, -1),
+	Vector2i(0, -1),
+	Vector2i(1, -1),
+	Vector2i(-1, 0),
+	Vector2i(1, 0)
+]
+
+# Alle Wasserpixel bleiben fuer Spieler, Items, Lore und Generator erhalten.
+var water_pixels: Dictionary = {}
+
+# Nur Wasserpixel, deren Umgebung sich geaendert hat
+# oder die sich gerade bewegen, werden erneut simuliert.
+var active_pixels: Dictionary = {}
+
+var chunk_images: Dictionary = {}
+var chunk_textures: Dictionary = {}
+var dirty_chunks: Dictionary = {}
+
+var simulation_timer := 0.0
+var flow_direction := 1
+
+@onready var terrain = $"../Terrain"
+
+
+func _ready():
+	z_index = -1
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	terrain.solidity_changed.connect(_on_terrain_solidity_changed)
+
+
+func _physics_process(delta):
+	simulation_timer += delta
+
+	if simulation_timer >= SIMULATION_INTERVAL:
+		simulation_timer = 0.0
+
+		if not active_pixels.is_empty():
+			simulate_water()
+
+	# Auch beim Bauen oder Entfernen von ruhendem Wasser
+	# muessen geaenderte Texturen aktualisiert werden.
+	if not dirty_chunks.is_empty():
+		update_chunks()
+
+
+# Pruefen, ob Wasser vorhanden ist
+func has_water(x: int, y: int) -> bool:
+	return water_pixels.has(Vector2i(x, y))
+
+
+# Wasserbelegung zuerst pruefen: gefuellte Pixel brauchen keine Terrain-Abfrage.
+func can_flow_to(pos: Vector2i) -> bool:
+	if water_pixels.has(pos):
+		return false
+
+	return terrain.is_water_passable(pos.x, pos.y)
+
+
+# Einen vorhandenen Wasserpixel fuer die Simulation vormerken.
+func activate_water(pos: Vector2i):
+	if water_pixels.has(pos):
+		active_pixels[pos] = true
+
+
+# Nur die Nachbarn aktivieren, die in diese Position fliessen koennen.
+func activate_incoming(pos: Vector2i):
+	for offset in INCOMING_OFFSETS:
+		activate_water(pos + offset)
+
+
+# Reaktion auf Graben, Bauen und andere Terrain-Aenderungen.
+func _on_terrain_solidity_changed(pos: Vector2i, solid: bool):
+	if water_pixels.is_empty():
+		return
+
+	if solid:
+		# Neu gebautes Terrain verdraengt ueberlappendes Wasser,
+		# wie in der bisherigen Simulation.
+		remove_water(pos.x, pos.y)
+	else:
+		# Freier Raum kann ruhendes Wasser in Bewegung versetzen.
+		activate_incoming(pos)
+
+
+# Wasser hinzufuegen
+func add_water(x: int, y: int) -> bool:
+	if water_pixels.size() >= MAX_WATER_PIXELS:
+		return false
+
+	var pos := Vector2i(x, y)
+
+	if not can_flow_to(pos):
+		return false
+
+	water_pixels[pos] = true
+	active_pixels[pos] = true
+	draw_water_pixel(pos, true)
+
+	return true
+
+
+# Wasser entfernen
+func remove_water(x: int, y: int):
+	var pos := Vector2i(x, y)
+
+	if not water_pixels.has(pos):
+		return
+
+	water_pixels.erase(pos)
+	active_pixels.erase(pos)
+	draw_water_pixel(pos, false)
+
+	# Nachbarwasser kann in die freie Position nachruecken.
+	activate_incoming(pos)
+
+
+# Wasser verschieben. Das Ziel muss vorher mit can_flow_to geprueft werden.
+func move_water(from: Vector2i, to: Vector2i):
+	water_pixels.erase(from)
+	active_pixels.erase(from)
+
+	water_pixels[to] = true
+	active_pixels[to] = true
+
+	draw_water_pixel(from, false)
+	draw_water_pixel(to, true)
+
+	# Nur die frei gewordene Position kann neue Fliesswege oeffnen.
+	activate_incoming(from)
+
+
+# Die bisherigen fuenf Fliessrichtungen ohne temporaeres Array pruefen.
+func get_flow_target(pos: Vector2i) -> Vector2i:
+	var direction := flow_direction
+
+	if (pos.x + pos.y) % 2 == 0:
+		direction *= -1
+
+	var target := pos + Vector2i(0, 1)
+	if can_flow_to(target):
+		return target
+
+	target = pos + Vector2i(direction, 1)
+	if can_flow_to(target):
+		return target
+
+	target = pos + Vector2i(-direction, 1)
+	if can_flow_to(target):
+		return target
+
+	target = pos + Vector2i(direction, 0)
+	if can_flow_to(target):
+		return target
+
+	target = pos + Vector2i(-direction, 0)
+	if can_flow_to(target):
+		return target
+
+	# Kein freier Nachbar: dieser Wasserpixel darf schlafen.
+	return pos
+
+
+# Nur aktive Wasserpixel simulieren.
+func simulate_water():
+	if active_pixels.is_empty():
+		return
+
+	# Snapshot nur der aktiven Menge, nicht aller Wasserpixel.
+	# Nicht bearbeitete Eintraege bleiben fuer den naechsten Schritt erhalten.
+	var positions := active_pixels.keys()
+	var count := mini(positions.size(), MAX_MOVES_PER_STEP)
+
+	flow_direction *= -1
+
+	for i in range(count):
+		var pos: Vector2i = positions[i]
+
+		# Danach wird der Pixel nur bei Bewegung oder einer
+		# relevanten Aenderung wieder eingetragen.
+		active_pixels.erase(pos)
+
+		if not water_pixels.has(pos):
+			continue
+
+		var target := get_flow_target(pos)
+
+		if target != pos:
+			move_water(pos, target)
+
+
+# Grafik-Chunk erstellen
+func create_chunk(key: Vector2i):
+
+	if chunk_images.has(key):
+		return
+
+	var image = Image.create(
+		CHUNK_SIZE,
+		CHUNK_SIZE,
+		false,
+		Image.FORMAT_RGBA8
+	)
+
+	image.fill(Color.TRANSPARENT)
+
+	var tex = ImageTexture.create_from_image(
+		image
+	)
+
+	var sprite = Sprite2D.new()
+
+	sprite.centered = false
+	sprite.texture = tex
+
+	sprite.texture_filter = (
+		CanvasItem.TEXTURE_FILTER_NEAREST
+	)
+
+	sprite.position = Vector2(
+		key.x * CHUNK_SIZE,
+		key.y * CHUNK_SIZE
+	)
+
+	add_child(sprite)
+
+	chunk_images[key] = image
+	chunk_textures[key] = tex
+
+
+# Einzelnen Wasserpixel zeichnen
+func draw_water_pixel(
+	pos: Vector2i,
+	visible_pixel: bool
+):
+
+	var key = Vector2i(
+		floori(float(pos.x) / CHUNK_SIZE),
+		floori(float(pos.y) / CHUNK_SIZE)
+	)
+
+	if not chunk_images.has(key):
+
+		if not visible_pixel:
+			return
+
+		create_chunk(key)
+
+	var image: Image = chunk_images[key]
+
+	var local_x = pos.x % CHUNK_SIZE
+	var local_y = pos.y % CHUNK_SIZE
+
+	var color = Color.TRANSPARENT
+
+	if visible_pixel:
+
+		if (pos.x + pos.y) % 7 == 0:
+
+			color = WATER_LIGHT
+
+		else:
+
+			color = WATER_DARK
+
+	image.set_pixel(
+		local_x,
+		local_y,
+		color
+	)
+
+	dirty_chunks[key] = true
+
+
+# Nur veraenderte Chunks aktualisieren
+func update_chunks():
+
+	for key in dirty_chunks:
+
+		var tex: ImageTexture = chunk_textures[key]
+		var image: Image = chunk_images[key]
+
+		tex.update(image)
+
+	dirty_chunks.clear()
+
+
+# Wasser in einem Kreis erzeugen
+func create_water_circle(
+	center: Vector2i,
+	radius: int
+):
+
+	for x in range(
+		center.x - radius,
+		center.x + radius + 1
+	):
+
+		for y in range(
+			center.y - radius,
+			center.y + radius + 1
+		):
+
+			var pos = Vector2i(x, y)
+
+			if pos.distance_to(center) <= radius:
+
+				add_water(x, y)
+
+
+# Wasser in einem Kreis entfernen
+func remove_water_circle(
+	center: Vector2i,
+	radius: int
+):
+
+	for x in range(
+		center.x - radius,
+		center.x + radius + 1
+	):
+
+		for y in range(
+			center.y - radius,
+			center.y + radius + 1
+		):
+
+			var pos = Vector2i(x, y)
+
+			if pos.distance_to(center) <= radius:
+
+				remove_water(x, y)
+
+
+# Teststeuerung
+func _input(event):
+
+	if not event is InputEventKey:
+		return
+
+	if not event.pressed or event.echo:
+		return
+
+	var mouse_pos = terrain.to_local(
+		get_global_mouse_position()
+	)
+
+	var center = Vector2i(
+		floori(mouse_pos.x),
+		floori(mouse_pos.y)
+	)
+
+	match event.keycode:
+
+		KEY_F7:
+
+			create_water_circle(
+				center,
+				TEST_RADIUS
+			)
+
+		KEY_DELETE:
+
+			remove_water_circle(
+				center,
+				TEST_RADIUS
+			)
+
+
+# Erst alle Positionen pruefen, dann die Belegung austauschen.
+func restore_water_positions(positions: Array[Vector2i]) -> bool:
+	if positions.size() > MAX_WATER_PIXELS:
+		return false
+	var target: Dictionary = {}
+	for pos in positions:
+		if target.has(pos) or not terrain.is_water_passable(pos.x, pos.y):
+			return false
+		target[pos] = true
+
+	# Nur geaenderte Pixel zeichnen; bestehende Chunks wiederverwenden.
+	for pos in water_pixels:
+		if not target.has(pos):
+			draw_water_pixel(pos, false)
+	for pos in target:
+		if not water_pixels.has(pos):
+			draw_water_pixel(pos, true)
+
+	water_pixels = target
+	active_pixels = target.duplicate()
+	simulation_timer = 0.0
+	flow_direction = 1
+	update_chunks()
+	return true

@@ -1,0 +1,485 @@
+
+extends Node2D
+
+const MAX_CABLE_LENGTH = 300.0
+const INTERACTION_REACH = 40.0
+const CONNECTION_RADIUS = 18.0
+const CABLE_SLOT = 5
+
+var cables: Array[Dictionary] = []
+
+var selected_connection: Node2D = null
+
+var status_text := ""
+var status_timer := 0.0
+
+var network_timer := 0.0
+
+@onready var world = get_parent()
+@onready var player = $"../Player"
+@onready var power = $"../PowerManager"
+
+
+func _ready():
+
+	z_index = 1
+
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _process(delta):
+
+	status_timer = maxf(
+		0.0,
+		status_timer - delta
+	)
+
+	if player.is_dead or player.selected_slot != CABLE_SLOT:
+
+		selected_connection = null
+
+	network_timer += delta
+
+	if network_timer >= 0.2:
+
+		network_timer = 0.0
+
+		remove_invalid_cables()
+		update_networks()
+
+	queue_redraw()
+
+
+# Alle Stromanschluesse finden
+func get_connections() -> Array:
+
+	var connections: Array = []
+
+	for node in get_tree().get_nodes_in_group(
+		"power_producers"
+	):
+
+		if is_instance_valid(node):
+			if not node.is_queued_for_deletion():
+				connections.append(node)
+
+	for node in get_tree().get_nodes_in_group(
+		"power_consumers"
+	):
+
+		if is_instance_valid(node):
+			if not node.is_queued_for_deletion():
+				if node not in connections:
+					connections.append(node)
+
+	for node in get_tree().get_nodes_in_group(
+		"power_storages"
+	):
+
+		if is_instance_valid(node):
+			if not node.is_queued_for_deletion():
+				if node not in connections:
+					connections.append(node)
+
+	return connections
+
+
+# Position eines Stromanschlusses
+func get_connection_position(node: Node2D) -> Vector2:
+
+	return node.global_position + Vector2(0, -16)
+
+
+# Anschluss unter der Maus finden
+func find_connection() -> Node2D:
+
+	var mouse_pos = get_global_mouse_position()
+
+	var nearest: Node2D = null
+	var nearest_distance = CONNECTION_RADIUS
+
+	for node in get_connections():
+
+		var pos = get_connection_position(node)
+
+		var distance = mouse_pos.distance_to(pos)
+
+		if distance < nearest_distance:
+
+			nearest = node
+			nearest_distance = distance
+
+	return nearest
+
+
+# Eingaben
+func _input(event):
+
+	if player.is_dead:
+		return
+
+	if player.selected_slot != CABLE_SLOT:
+		return
+
+	if is_instance_valid(player.carried_item):
+		return
+
+	if not event is InputEventMouseButton:
+		return
+
+	if not event.pressed:
+		return
+
+	if event.button_index == MOUSE_BUTTON_LEFT:
+
+		connect_cable()
+
+	elif event.button_index == MOUSE_BUTTON_RIGHT:
+
+		if is_instance_valid(selected_connection):
+
+			selected_connection = null
+			show_status("Abgebrochen")
+
+		else:
+
+			remove_nearest_cable()
+
+
+# Kabel verlegen
+func connect_cable():
+
+	var target = find_connection()
+
+	if target == null:
+
+		show_status("Kein Stromanschluss")
+		return
+
+	var target_pos = get_connection_position(target)
+
+	var player_pos = (
+		player.global_position + Vector2(0, -12)
+	)
+
+	if player_pos.distance_to(target_pos) > INTERACTION_REACH:
+
+		show_status("Anschluss zu weit entfernt")
+		return
+
+	if not is_instance_valid(selected_connection):
+
+		selected_connection = target
+
+		show_status("Ersten Anschluss gewaehlt")
+		return
+
+	if selected_connection == target:
+
+		selected_connection = null
+		return
+
+	var start_pos = get_connection_position(
+		selected_connection
+	)
+
+	if start_pos.distance_to(target_pos) > MAX_CABLE_LENGTH:
+
+		show_status("Kabel zu kurz")
+		return
+
+	for cable in cables:
+
+		if (
+			cable["a"] == selected_connection
+			and cable["b"] == target
+		) or (
+			cable["b"] == selected_connection
+			and cable["a"] == target
+		):
+
+			show_status("Bereits verbunden")
+			return
+
+	cables.append({
+		"a": selected_connection,
+		"b": target
+	})
+
+	selected_connection = null
+
+	update_networks()
+
+	show_status("Kabel verbunden")
+
+
+# Beschaedigte oder ungueltige Kabel entfernen
+func remove_invalid_cables():
+
+	for i in range(cables.size() - 1, -1, -1):
+
+		var cable = cables[i]
+
+		if not is_instance_valid(cable["a"]):
+
+			cables.remove_at(i)
+			continue
+
+		if not is_instance_valid(cable["b"]):
+
+			cables.remove_at(i)
+			continue
+
+		if (
+			cable["a"].is_queued_for_deletion()
+			or cable["b"].is_queued_for_deletion()
+		):
+
+			cables.remove_at(i)
+
+
+# Kabelkurve berechnen
+func get_cable_points(
+	start: Vector2,
+	end: Vector2
+) -> PackedVector2Array:
+
+	var points := PackedVector2Array()
+
+	var sag = minf(
+		start.distance_to(end) * 0.15,
+		30.0
+	)
+
+	for i in range(25):
+
+		var t = float(i) / 24.0
+
+		var pos = start.lerp(end, t)
+
+		pos.y += sin(t * PI) * sag
+
+		points.append(pos)
+
+	return points
+
+
+# Kabel mit rechter Maustaste entfernen
+func remove_nearest_cable():
+
+	var mouse_pos = get_global_mouse_position()
+
+	var player_pos = (
+		player.global_position + Vector2(0, -12)
+	)
+
+	if player_pos.distance_to(mouse_pos) > INTERACTION_REACH:
+
+		show_status("Kabel zu weit entfernt")
+		return
+
+	var nearest_index := -1
+	var nearest_distance := 8.0
+
+	for i in range(cables.size()):
+
+		var cable = cables[i]
+
+		if not is_instance_valid(cable["a"]):
+			continue
+
+		if not is_instance_valid(cable["b"]):
+			continue
+
+		var points = get_cable_points(
+			get_connection_position(cable["a"]),
+			get_connection_position(cable["b"])
+		)
+
+		for j in range(points.size() - 1):
+
+			var closest = Geometry2D.get_closest_point_to_segment(
+				mouse_pos,
+				points[j],
+				points[j + 1]
+			)
+
+			var distance = mouse_pos.distance_to(closest)
+
+			if distance < nearest_distance:
+
+				nearest_index = i
+				nearest_distance = distance
+
+	if nearest_index >= 0:
+
+		cables.remove_at(nearest_index)
+
+		update_networks()
+
+		show_status("Kabel entfernt")
+
+
+# Zusammenhaengende Stromnetze berechnen
+func update_networks():
+
+	var connections = get_connections()
+
+	var visited: Dictionary = {}
+
+	var network_id := 0
+
+	for node in connections:
+
+		if visited.has(node):
+			continue
+
+		network_id += 1
+
+		var pending: Array = [node]
+
+		visited[node] = true
+
+		while not pending.is_empty():
+
+			var current = pending.pop_back()
+
+			power.set_network(
+				current,
+				network_id
+			)
+
+			for cable in cables:
+
+				var neighbor = null
+
+				if cable["a"] == current:
+
+					neighbor = cable["b"]
+
+				elif cable["b"] == current:
+
+					neighbor = cable["a"]
+
+				if not is_instance_valid(neighbor):
+					continue
+
+				if visited.has(neighbor):
+					continue
+
+				visited[neighbor] = true
+
+				pending.append(neighbor)
+
+	power.update_power_networks()
+
+
+func show_status(content: String):
+
+	status_text = content
+	status_timer = 2.0
+
+
+# Kabel und Anschluesse zeichnen
+func _draw():
+
+	for cable in cables:
+
+		if not is_instance_valid(cable["a"]):
+			continue
+
+		if not is_instance_valid(cable["b"]):
+			continue
+
+		var points = get_cable_points(
+			get_connection_position(cable["a"]),
+			get_connection_position(cable["b"])
+		)
+
+		var local_points := PackedVector2Array()
+
+		for point in points:
+
+			local_points.append(to_local(point))
+
+		draw_polyline(
+			local_points,
+			Color("#34383E"),
+			3.0
+		)
+
+		draw_polyline(
+			local_points,
+			Color("#D5AD45"),
+			1.0
+		)
+
+	if player.selected_slot != CABLE_SLOT:
+		return
+
+	# Anschlusspunkte anzeigen
+	for node in get_connections():
+
+		var pos = to_local(
+			get_connection_position(node)
+		)
+
+		draw_circle(
+			pos,
+			5.0,
+			Color("#34383E")
+		)
+
+		draw_circle(
+			pos,
+			3.0,
+			Color("#E7C56D")
+		)
+
+	# Kabelvorschau
+	if is_instance_valid(selected_connection):
+
+		var start = get_connection_position(
+			selected_connection
+		)
+
+		var end = get_global_mouse_position()
+
+		var color = Color("#4CAF50")
+
+		if start.distance_to(end) > MAX_CABLE_LENGTH:
+
+			color = Color("#D9534F")
+
+		var points = get_cable_points(
+			start,
+			end
+		)
+
+		var local_points := PackedVector2Array()
+
+		for point in points:
+
+			local_points.append(to_local(point))
+
+		draw_polyline(
+			local_points,
+			color,
+			1.5
+		)
+
+	# Statusmeldung
+	if status_timer > 0.0:
+
+		draw_string(
+			ThemeDB.fallback_font,
+			to_local(
+				player.global_position
+				+ Vector2(-60, -40)
+			),
+			status_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			10,
+			Color.WHITE
+		)

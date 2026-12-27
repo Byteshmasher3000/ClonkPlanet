@@ -1,0 +1,740 @@
+extends Node2D
+
+const CAPACITY = 15
+const SPEED = 75.0
+const GRAVITY = 600.0
+const MAX_FALL_SPEED = 500.0
+
+const HALF_WIDTH = 18
+const BODY_HEIGHT = 18
+const STEP_HEIGHT = 6
+
+const INTERACTION_REACH = 36.0
+const MAX_HANDLE_DISTANCE = 42.0
+
+const ITEM_NAMES = [
+	"Stein",
+	"Gold",
+	"Holz",
+	"Brett",
+	"Ziegel",
+	"Goldbarren",
+	"Kohle"
+]
+
+const ITEM_COLORS = [
+	Color("#777B80"),
+	Color("#DCB74A"),
+	Color("#98663C"),
+	Color("#D6A579"),
+	Color("#B75E43"),
+	Color("#FFE394"),
+	Color("#303238")
+]
+
+var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0]
+
+var selected_cargo := 0
+
+var velocity := Vector2.ZERO
+var grounded := false
+
+var wheel_rotation := 0.0
+
+var grabbed := false
+var player_nearby := false
+
+var status_text := ""
+var status_timer := 0.0
+
+@onready var world = get_parent()
+@onready var player = world.get_node("Player")
+@onready var terrain = world.get_node("Terrain")
+
+
+func _ready():
+
+	add_to_group("vehicles")
+	add_to_group("carts")
+
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	queue_redraw()
+
+
+
+func _physics_process(delta):
+
+	status_timer = maxf(
+		0.0,
+		status_timer - delta
+	)
+
+	player_nearby = is_active_cart()
+
+	if grabbed:
+
+		if player.is_dead:
+
+			grabbed = false
+
+		elif player.global_position.distance_to(
+			global_position
+		) > MAX_HANDLE_DISTANCE:
+
+			grabbed = false
+
+	var water_fraction = get_water_fraction()
+
+	var direction := 0
+
+	if grabbed:
+
+		if Input.is_physical_key_pressed(KEY_A):
+			direction -= 1
+
+		if Input.is_physical_key_pressed(KEY_D):
+			direction += 1
+
+		var movement_speed = lerpf(
+			SPEED,
+			40.0,
+			water_fraction
+		)
+
+		velocity.x = direction * movement_speed
+
+	else:
+
+		velocity.x = move_toward(
+			velocity.x,
+			0.0,
+			200.0 * delta
+		)
+
+	# Schwerkraft
+	velocity.y += GRAVITY * delta
+
+	# Auftrieb
+	if water_fraction > 0.0:
+
+		velocity.y -= (
+			get_buoyancy()
+			* water_fraction
+			* delta
+		)
+
+		velocity.y *= exp(
+			-4.0 * water_fraction * delta
+		)
+
+		if not grabbed:
+
+			velocity.x *= exp(
+				-4.0 * water_fraction * delta
+			)
+
+	velocity.y = clampf(
+		velocity.y,
+		-80.0,
+		MAX_FALL_SPEED
+	)
+
+	var old_x = global_position.x
+
+	move_axis(velocity.x * delta, true)
+	move_axis(velocity.y * delta, false)
+
+	grounded = collides(
+		global_position + Vector2(0, 1)
+	)
+
+	wheel_rotation += (
+		global_position.x - old_x
+	) / 5.0 * (1.0 - water_fraction)
+
+	global_position.x = clampf(
+		global_position.x,
+		HALF_WIDTH,
+		terrain.WIDTH - HALF_WIDTH - 1
+	)
+
+	if global_position.y > terrain.HEIGHT + 50:
+
+		queue_free()
+		return
+
+	queue_redraw()
+
+
+
+# Nur die naechste Lore reagiert
+func is_active_cart() -> bool:
+
+	if player.is_dead:
+		return false
+
+	var nearest: Node2D = null
+	var nearest_distance := INTERACTION_REACH
+
+	for cart in get_tree().get_nodes_in_group("carts"):
+
+		if cart.is_queued_for_deletion():
+			continue
+
+		var distance = player.global_position.distance_to(
+			cart.global_position
+		)
+
+		if distance <= INTERACTION_REACH:
+
+			if nearest == null or distance < nearest_distance:
+
+				nearest = cart
+				nearest_distance = distance
+
+	return nearest == self
+
+
+func _input(event):
+
+	if player.is_dead:
+		return
+
+	if not event is InputEventKey:
+		return
+
+	if not event.pressed or event.echo:
+		return
+
+	# Bereits gegriffene Lore loslassen
+	if event.keycode == KEY_L and grabbed:
+
+		grabbed = false
+		show_status("Losgelassen")
+		return
+
+	if not is_active_cart():
+		return
+
+	match event.keycode:
+
+		KEY_L:
+			toggle_grab()
+
+		KEY_P:
+			load_item()
+
+	# Deutsche Sondertasten
+	if event.unicode == 246 or event.unicode == 214:
+
+		unload_item()
+
+	elif event.unicode == 228 or event.unicode == 196:
+
+		selected_cargo = (
+			selected_cargo + 1
+		) % ITEM_NAMES.size()
+
+
+func toggle_grab():
+
+	if grabbed:
+
+		grabbed = false
+		show_status("Losgelassen")
+		return
+
+	if is_instance_valid(player.carried_item):
+
+		show_status("Haende nicht frei")
+		return
+
+	for cart in get_tree().get_nodes_in_group("carts"):
+
+		cart.grabbed = false
+
+	grabbed = true
+
+	show_status("Lore gegriffen")
+
+
+# Terrain-Kollision
+func collides(pos: Vector2) -> bool:
+
+	var local_pos = terrain.to_local(pos)
+
+	var px = floori(local_pos.x)
+	var py = floori(local_pos.y)
+
+	for x in range(
+		px - HALF_WIDTH,
+		px + HALF_WIDTH
+	):
+
+		for y in range(
+			py - BODY_HEIGHT,
+			py
+		):
+
+			if terrain.is_solid(x, y):
+				return true
+
+	return false
+
+
+func move_axis(amount: float, horizontal: bool):
+
+	if is_zero_approx(amount):
+		return
+
+	var steps = ceili(absf(amount))
+	var step = amount / steps
+
+	for i in range(steps):
+
+		var next_pos = global_position
+
+		if horizontal:
+			next_pos.x += step
+		else:
+			next_pos.y += step
+
+		if collides(next_pos):
+
+			if horizontal:
+
+				if velocity.y >= 0.0:
+
+					if collides(
+						global_position + Vector2(0, 1)
+					):
+
+						if try_step_up(step):
+							continue
+
+				velocity.x = 0.0
+
+			else:
+
+				velocity.y = 0.0
+
+			return
+
+		global_position = next_pos
+
+
+func try_step_up(horizontal_step: float) -> bool:
+
+	for height in range(1, STEP_HEIGHT + 1):
+
+		var up_pos = global_position + Vector2(
+			0,
+			-height
+		)
+
+		if collides(up_pos):
+			return false
+
+		var next_pos = up_pos + Vector2(
+			horizontal_step,
+			0
+		)
+
+		if not collides(next_pos):
+
+			global_position = next_pos
+			return true
+
+	return false
+
+
+# Ladekapazitaet
+func get_total_cargo() -> int:
+
+	var total := 0
+
+	for amount in cargo:
+		total += amount
+
+	return total
+
+
+# Gegenstand einladen
+func load_item():
+
+	if not is_instance_valid(player.carried_item):
+
+		show_status("Kein Gegenstand")
+		return
+
+	if get_total_cargo() >= CAPACITY:
+
+		show_status("Lore voll")
+		return
+
+	var item = player.carried_item
+	var type = item.item_type
+
+	if type < 0 or type >= cargo.size():
+		return
+
+	cargo[type] += 1
+
+	player.carried_item = null
+
+	item.carrier = null
+	item.queue_free()
+
+	show_status(ITEM_NAMES[type] + " eingeladen")
+
+
+# Gegenstand ausladen
+func unload_item():
+
+	if is_instance_valid(player.carried_item):
+
+		show_status("Haende nicht frei")
+		return
+
+	if cargo[selected_cargo] <= 0:
+
+		show_status("Material nicht vorhanden")
+		return
+
+	var spawn_pos = player.global_position + Vector2(
+		player.facing * 12,
+		-14
+	)
+
+	var item = world.spawn_item(
+		selected_cargo,
+		spawn_pos
+	)
+
+	if not is_instance_valid(item):
+		return
+
+	item.pick_up(player)
+	player.carried_item = item
+
+	cargo[selected_cargo] -= 1
+
+	show_status(
+		ITEM_NAMES[selected_cargo] + " ausgeladen"
+	)
+
+
+func show_status(content: String):
+
+	status_text = content
+	status_timer = 2.0
+
+
+# Lore zeichnen
+func _draw():
+
+	# Ladung sichtbar darstellen
+	draw_cargo()
+
+	# Holzkasten
+	draw_colored_polygon(
+		PackedVector2Array([
+			Vector2(-18, -23),
+			Vector2(18, -23),
+			Vector2(13, -7),
+			Vector2(-13, -7)
+		]),
+		Color("#98663C")
+	)
+
+	# Holzbretter
+	draw_line(
+		Vector2(-17, -18),
+		Vector2(17, -18),
+		Color("#67462F"),
+		1.0
+	)
+
+	draw_line(
+		Vector2(-15, -12),
+		Vector2(15, -12),
+		Color("#67462F"),
+		1.0
+	)
+
+	# Oberkante
+	draw_rect(
+		Rect2(-19, -24, 38, 3),
+		Color("#D6A579")
+	)
+
+	# Metallverstaerkungen
+	draw_line(
+		Vector2(-12, -23),
+		Vector2(-9, -7),
+		Color("#50555B"),
+		3.0
+	)
+
+	draw_line(
+		Vector2(12, -23),
+		Vector2(9, -7),
+		Color("#50555B"),
+		3.0
+	)
+
+	# Fahrgestell
+	draw_rect(
+		Rect2(-15, -9, 30, 4),
+		Color("#50555B")
+	)
+
+	# Griffe
+	draw_line(
+		Vector2(-17, -16),
+		Vector2(-24, -16),
+		Color("#777B80"),
+		2.0
+	)
+
+	draw_line(
+		Vector2(17, -16),
+		Vector2(24, -16),
+		Color("#777B80"),
+		2.0
+	)
+
+	# Raeder
+	draw_wheel(Vector2(-11, -5))
+	draw_wheel(Vector2(11, -5))
+
+	# Verbindung zum Spieler
+	if grabbed:
+
+		var hand = to_local(
+			player.global_position
+			+ Vector2(0, -13)
+		)
+
+		var handle_x := -24.0
+
+		if hand.x > 0.0:
+			handle_x = 24.0
+
+		draw_line(
+			Vector2(handle_x, -16),
+			hand,
+			Color("#98663C"),
+			1.5
+		)
+
+	if player_nearby or grabbed:
+
+		draw_cargo_display()
+
+
+func draw_wheel(pos: Vector2):
+
+	draw_circle(
+		pos,
+		5.0,
+		Color("#292B30")
+	)
+
+	draw_arc(
+		pos,
+		4.0,
+		0.0,
+		TAU,
+		16,
+		Color("#777B80"),
+		1.0
+	)
+
+	for i in range(4):
+
+		var angle = wheel_rotation + i * PI / 2.0
+
+		var endpoint = pos + Vector2(
+			cos(angle),
+			sin(angle)
+		) * 4.0
+
+		draw_line(
+			pos,
+			endpoint,
+			Color("#777B80"),
+			1.0
+		)
+
+	draw_circle(
+		pos,
+		1.5,
+		Color("#BFC3C9")
+	)
+
+
+# Ladung im Kasten zeichnen
+func draw_cargo():
+
+	var index := 0
+
+	for type in range(cargo.size()):
+
+		for i in range(cargo[type]):
+
+			var px = -12 + (index % 5) * 6
+			var py = -26 - floori(
+				float(index) / 5.0
+			) * 4
+
+			draw_rect(
+				Rect2(px, py, 6, 5),
+				ITEM_COLORS[type]
+			)
+
+			index += 1
+
+
+# Fahrzeugmenue
+func draw_cargo_display():
+
+	draw_rect(
+		Rect2(-67, -160, 134, 122),
+		Color("#202830EE")
+	)
+
+	draw_rect(
+		Rect2(-67, -160, 134, 122),
+		Color("#E7C56D"),
+		false,
+		1.0
+	)
+
+	draw_info_line(
+		"Lore: " + str(get_total_cargo())
+		+ "/" + str(CAPACITY),
+		-148,
+		Color.WHITE
+	)
+
+	for i in range(cargo.size()):
+
+		var prefix := "  "
+
+		if i == selected_cargo:
+			prefix = "> "
+
+		draw_info_line(
+			prefix + ITEM_NAMES[i]
+			+ ": " + str(cargo[i]),
+			-136 + i * 10,
+			Color("#A0A4AC") if i == 6 else ITEM_COLORS[i]
+		)
+
+	var grab_text := "L: Greifen"
+
+	if grabbed:
+		grab_text = "L: Loslassen"
+
+	draw_info_line(
+		grab_text,
+		-64,
+		Color.WHITE
+	)
+
+	draw_info_line(
+		"P: Laden / Ö: Entladen",
+		-53,
+		Color.WHITE
+	)
+
+	draw_info_line(
+		"Ä: Material wechseln",
+		-42,
+		Color.WHITE
+	)
+
+	if status_timer > 0.0:
+
+		draw_info_line(
+			status_text,
+			-167,
+			Color.WHITE
+		)
+
+
+func draw_info_line(
+	content: String,
+	y: float,
+	color: Color
+):
+
+	draw_string(
+		ThemeDB.fallback_font,
+		Vector2(-62, y),
+		content,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		8,
+		color
+	)
+
+
+func get_cargo_weight() -> float:
+
+	var weights = [
+		3.0,  # Stein
+		5.0,  # Gold
+		1.0,  # Holz
+		0.5,  # Brett
+		2.0,  # Ziegel
+		6.0,  # Goldbarren
+		1.5   # Kohle
+	]
+
+	var total := 0.0
+
+	for i in range(cargo.size()):
+
+		total += cargo[i] * weights[i]
+
+	return total
+
+
+func get_buoyancy() -> float:
+
+	return 1200.0 / (
+		1.0 + get_cargo_weight() / 20.0
+	)
+
+
+func get_water_fraction() -> float:
+
+	var water = world.get_node_or_null("Water")
+
+	if water == null:
+		return 0.0
+
+	var wet_pixels := 0
+	var total_pixels := 0
+
+	for x in range(-16, 17, 4):
+
+		for y in range(-18, 1, 3):
+
+			var pos = terrain.to_local(
+				global_position + Vector2(x, y)
+			)
+
+			total_pixels += 1
+
+			if water.has_water(
+				floori(pos.x),
+				floori(pos.y)
+			):
+
+				wet_pixels += 1
+
+	return float(wet_pixels) / float(total_pixels)
