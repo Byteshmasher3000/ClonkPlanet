@@ -9,6 +9,14 @@ mit dem Renderer GL Compatibility.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
 
+## Gelände und Wasser speichern
+
+**F1** pausiert das Spiel und öffnet das Speichermenü. **Esc** schließt
+den aktuellen Dialog oder setzt das Spiel fort. Das Menü nutzt denselben
+Speicherplatz wie Strg+F11 und Strg+F12 (`user://saves/world_test.save`).
+Beim Laden werden nur Gelände und Wasser wiederhergestellt. Spieler,
+Gebäude und Gegenstände behalten ihren aktuellen Zustand.
+
 ## Orientierung im Projekt
 
 [world.tscn](world.tscn) und [world.gd](world.gd) bilden den Einstieg im

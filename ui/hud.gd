@@ -17,6 +17,11 @@ var selected_slot := -1
 var slots: Array[Panel] = []
 
 @onready var player = $"../Player"
+var save_menu := CanvasLayer.new()
+var save_status := Label.new()
+var load_button := Button.new()
+var confirmation := ConfirmationDialog.new()
+var pending_save := false
 
 
 func _ready():
@@ -24,7 +29,98 @@ func _ready():
 	create_resource_display()
 	create_hotbar()
 	create_carried_display()
+	create_save_menu()
 	update_hotbar()
+
+
+func create_save_menu() -> void:
+	save_menu.layer = 100
+	save_menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	save_menu.hide()
+	add_child(save_menu)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.04, 0.08, 0.72)
+	save_menu.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	panel.add_child(margin)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 22)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var title := Label.new()
+	title.text = "Gelände und Wasser"
+	title.add_theme_font_size_override("font_size", 24)
+	column.add_child(title)
+	var hint := Label.new()
+	hint.text = "Spieler, Gebäude und Gegenstände bleiben\nbeim Laden auf ihrem aktuellen Stand."
+	column.add_child(hint)
+	var save_button := Button.new()
+	save_button.text = "Speichern"
+	save_button.pressed.connect(request_layer_save)
+	column.add_child(save_button)
+	load_button.text = "Laden"
+	load_button.pressed.connect(show_save_confirmation.bind(false))
+	column.add_child(load_button)
+	column.add_child(save_status)
+	var resume := Button.new()
+	resume.text = "Weiterspielen (Esc)"
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	resume.shortcut = Shortcut.new()
+	resume.shortcut.events = [escape]
+	resume.pressed.connect(close_save_menu)
+	column.add_child(resume)
+	save_menu.add_child(confirmation)
+	confirmation.cancel_button_text = "Abbrechen"
+	confirmation.confirmed.connect(func(): apply_layer_action(pending_save))
+
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_F1 and not get_tree().paused:
+		get_viewport().set_input_as_handled()
+		get_tree().paused = true
+		save_menu.show()
+		load_button.disabled = not FileAccess.file_exists(SaveManager.WORLD_TEST_PATH)
+		save_status.text = "Noch kein Speicherstand." if load_button.disabled else "Speicherstand vorhanden."
+
+
+func close_save_menu() -> void:
+	save_menu.hide()
+	get_tree().paused = false
+
+
+func request_layer_save() -> void:
+	if FileAccess.file_exists(SaveManager.WORLD_TEST_PATH):
+		show_save_confirmation(true)
+	else:
+		apply_layer_action(true)
+
+
+func show_save_confirmation(saving: bool) -> void:
+	confirmation.title = "Speichern" if saving else "Laden"
+	confirmation.dialog_text = "Speicherstand überschreiben?" if saving else "Aktuelles Gelände und Wasser ersetzen?"
+	confirmation.ok_button_text = "Überschreiben" if saving else "Laden"
+	pending_save = saving
+	confirmation.popup_centered()
+
+
+func apply_layer_action(saving: bool) -> void:
+	var terrain = $"../Terrain"
+	var water = $"../Water"
+	if saving:
+		save_status.text = "Gespeichert." if SaveManager.save_world_layers(terrain, water) else "Speichern fehlgeschlagen."
+	else:
+		save_status.text = "Geladen." if SaveManager.load_world_layers(terrain, water) else "Laden fehlgeschlagen."
+	load_button.disabled = not FileAccess.file_exists(SaveManager.WORLD_TEST_PATH)
 
 
 func _process(_delta):
