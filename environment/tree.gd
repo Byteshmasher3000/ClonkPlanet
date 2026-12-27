@@ -18,6 +18,16 @@ var fall_direction := 1
 
 var regrow_timer := 0.0
 var hit_timer := 0.0
+var breeze_time := 4.0
+var breeze_variant := 0.0
+var wind_rng := RandomNumberGenerator.new()
+var sway_phase := wind_rng.randf_range(0.0, TAU)
+var sway_rate := wind_rng.randf_range(0.85, 1.25)
+var breeze_rate := 1.0
+var breeze_strength := 1.0
+var leaf_delay := 0.0
+var show_streaks := false
+@onready var streaks = $Streaks
 
 @onready var world = get_parent()
 
@@ -30,7 +40,30 @@ func _ready():
 	queue_redraw()
 
 
+func schedule_breeze(delay: float, strength: float):
+	if breeze_time < 4.0 or is_cut or is_falling or growth < 1.0:
+		return
+	breeze_time = -delay
+	breeze_variant = wind_rng.randf()
+	breeze_rate = sway_rate * wind_rng.randf_range(0.85, 1.15)
+	breeze_strength = strength * wind_rng.randf_range(0.75, 1.2)
+	leaf_delay = wind_rng.randf_range(0.12, 0.62)
+	show_streaks = wind_rng.randf() < 0.5 * breeze_strength
+
+
 func _process(delta):
+	sway_phase = fmod(sway_phase + delta * sway_rate, TAU)
+	if breeze_time < 4.0:
+		if breeze_time < 0.0:
+			breeze_time += delta
+		else:
+			breeze_time += delta * breeze_rate
+		if is_cut or is_falling or growth < 1.0:
+			breeze_time = 4.0
+		streaks.visible = show_streaks and breeze_time >= 0.0 and breeze_time < 1.8
+		if streaks.visible:
+			streaks.material.set_shader_parameter("phase", breeze_time / 1.8)
+
 	hit_timer = maxf(0.0, hit_timer - delta)
 
 	# Baum faellt um
@@ -144,6 +177,11 @@ func _draw():
 
 	elif hit_timer > 0.0:
 		angle = sin(hit_timer * 80.0) * 0.04
+	else:
+		angle = 0.006 * sin(sway_phase * 2.0) + 0.003 * sin(sway_phase * 3.0)
+		if breeze_time > 0.0 and breeze_time < 2.2:
+			var phase := breeze_time / 2.2
+			angle += 0.042 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
 
 	draw_set_transform(
 		Vector2.ZERO,
@@ -235,6 +273,12 @@ func _draw():
 
 	draw_set_transform(Vector2.ZERO)
 
+	if not is_falling and breeze_time > 0.0 and breeze_time < 4.0:
+		if breeze_variant < 0.85 * breeze_strength:
+			draw_leaf(breeze_time - leaf_delay, breeze_variant, Color("#83B94B"))
+		if breeze_variant < 0.24 * breeze_strength:
+			draw_leaf(breeze_time - 0.65, breeze_variant + 0.6, Color("#B7CB59"))
+
 	# Lebensanzeige des Baumes
 	if health < MAX_HEALTH and not is_falling:
 		draw_rect(
@@ -251,3 +295,17 @@ func _draw():
 			),
 			Color("#4CAF50")
 		)
+
+
+func draw_leaf(age: float, variant: float, tint: Color):
+	if age <= 0.0 or age >= 3.3:
+		return
+	var t := age / 3.3
+	var flutter := age * 5.0 + variant * TAU
+	var x := 12.0 + (70.0 + 34.0 * variant) * (1.0 - exp(-2.2 * t)) + 6.0 * sin(flutter)
+	var y := -55.0 + 13.0 * variant + 39.0 * t * t + 3.0 * cos(flutter)
+	tint.a = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.68, 1.0, t))
+	draw_set_transform(Vector2(x, y).round(), sin(flutter) * 0.85)
+	draw_rect(Rect2(-2, -1, 4, 1), tint)
+	draw_rect(Rect2(-1, 0, 2, 1), tint.darkened(0.2))
+	draw_set_transform(Vector2.ZERO)

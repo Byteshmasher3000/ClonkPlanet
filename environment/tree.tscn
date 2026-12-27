@@ -2,5 +2,20 @@
 
 [ext_resource type="Script" uid="uid://2qh6ri8q0v32" path="res://environment/tree.gd" id="1_brfkd"]
 
+[ext_resource type="Shader" path="res://environment/breeze.gdshader" id="2_breeze"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_breeze"]
+resource_local_to_scene = true
+shader = ExtResource("2_breeze")
+
 [node name="Tree" type="Node2D" unique_id=1040855031]
 script = ExtResource("1_brfkd")
+
+[node name="Streaks" type="ColorRect" parent="."]
+visible = false
+material = SubResource("ShaderMaterial_breeze")
+offset_left = -44.0
+offset_top = -83.0
+offset_right = 108.0
+offset_bottom = -47.0
+mouse_filter = 2

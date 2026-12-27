@@ -11,6 +11,29 @@ const BATTERY_SCENE = preload("res://power/battery.tscn")
 const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 
 @onready var terrain = $Terrain
+var breeze_rng := RandomNumberGenerator.new()
+var next_breeze := 0.0
+
+func _process(delta):
+	next_breeze -= delta
+	if next_breeze > 0.0:
+		return
+	# Lokale Böen können gleichzeitig an verschiedenen Stellen vorbeiziehen.
+	next_breeze = breeze_rng.randf_range(0.35, 1.25)
+	var center := breeze_rng.randf_range(0.0, terrain.WIDTH)
+	var radius := breeze_rng.randf_range(160.0, 360.0)
+	var speed := breeze_rng.randf_range(190.0, 440.0)
+	var strength := breeze_rng.randf_range(0.55, 1.1)
+	for tree in get_tree().get_nodes_in_group("trees"):
+		if tree.get_parent() != self:
+			continue
+		var offset: float = tree.position.x - center
+		if absf(offset) >= radius:
+			continue
+		var weight := 1.0 - smoothstep(0.15, 1.0, absf(offset) / radius)
+		if breeze_rng.randf() < weight:
+			var delay := (offset + radius) / speed + breeze_rng.randf_range(0.0, 0.5)
+			tree.schedule_breeze(delay, strength * weight)
 
 func _ready():
 	spawn_item(0, Vector2(130, 450))
