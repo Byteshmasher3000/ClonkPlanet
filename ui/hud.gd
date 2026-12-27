@@ -1,14 +1,38 @@
 extends CanvasLayer
 
 const PIXELS_PER_RESOURCE = 100
-const SURFACE := Color("#14252ff5")
-const EDGE := Color("#49616b")
+const SURFACE := Color("#10212df5")
+const EDGE := Color("#456070")
 const GOLD := Color("#ffd079")
 const INK := Color("#f1f4ec")
 const MUTED := Color("#b4c9cf")
 const MINT := Color("#68d6a5")
 const CORAL := Color("#ff8077")
 const TRACK := Color("#091820")
+
+# Small pixel motifs share the same grid as the terrain artwork.
+const BADGES := {
+	"heart": ["0110110", "1211111", "1111111", "0111110", "0011100", "0001000"],
+	"air": ["0001000", "0011100", "0111110", "1211111", "1211111", "0111110", "0011100"],
+	"power": ["0001110", "0011100", "0111000", "1111111", "0001100", "0011000", "0110000"],
+	"ore": ["0011100", "0122210", "1221111", "1111111", "0111110", "0011100", "0001000"],
+	"bag": ["0011100", "0100010", "1111111", "1222221", "1112111", "1111111", "0111110"]
+}
+
+
+func badge(panel: Panel, label: Label, motif: String, tint: Color) -> void:
+	label.position.x = 37
+	panel.draw.connect(func():
+		var origin := Vector2(12, label.position.y + 5)
+		var pattern: Array = BADGES[motif]
+		for y in pattern.size():
+			for x in pattern[y].length():
+				var pixel: String = pattern[y][x]
+				if pixel != "0":
+					var color := INK if pixel == "2" else tint
+					panel.draw_rect(Rect2(origin + Vector2(x, y) * 2.4, Vector2(2.5, 2.5)), color)
+	)
+
 
 var earth_label: Label
 var stone_label: Label
@@ -378,7 +402,7 @@ func _process(_delta):
 	gold_label.text = "Gold: physisch"
 
 	update_carried_display()
-	carried_label.get_parent().visible = not info.visible or is_instance_valid(player.carried_item)
+	carried_label.get_parent().visible = is_instance_valid(player.carried_item)
 
 	if selected_slot != player.selected_slot:
 		update_hotbar()
@@ -426,8 +450,9 @@ func create_health_display():
 		Vector2(12, 6)
 	)
 
+	badge(panel, health_label, "heart", CORAL)
 	health_bar = ProgressBar.new()
-	health_bar.position = Vector2(12, 36)
+	health_bar.position = Vector2(12, 39)
 	health_bar.size = Vector2(196, 14)
 	style_track(health_bar)
 
@@ -447,6 +472,10 @@ func create_health_display():
 	)
 
 	panel.add_child(health_bar)
+	health_bar.draw.connect(func():
+		for i in range(1, 10):
+			health_bar.draw_rect(Rect2(roundf(i * 19.6), 0, 2, 14), SURFACE)
+	)
 
 
 # Rohstoffanzeige erstellen
@@ -463,6 +492,7 @@ func create_resource_display():
 	)
 
 	heading.add_theme_color_override("font_color", GOLD)
+	badge(panel, heading, "ore", GOLD)
 	earth_label = create_label(
 		panel,
 		"Erde: 0",
@@ -533,6 +563,10 @@ func create_hotbar():
 
 # Die Werkzeuge teilen sich Griff und Materialfarben.
 func draw_tool(panel: Panel, index: int) -> void:
+	if index == selected_slot:
+		var center := panel.size.x / 2
+		panel.draw_rect(Rect2(center - 10, 0, 20, 3), GOLD)
+		panel.draw_circle(Vector2(center + 2, 22), 17, Color("#ffd07919"), true, -1, true)
 	var steel := Color("#bcdbe2")
 	var wood := Color("#d99660")
 	panel.draw_set_transform(Vector2(panel.size.x / 2 + 2, 22), 0.72)
@@ -569,6 +603,7 @@ func update_hotbar():
 	for i in slots.size():
 		var active := i == selected_slot
 		slots[i].add_theme_stylebox_override("panel", surface(active))
+		slots[i].queue_redraw()
 		slots[i].get_node("Caption").add_theme_color_override("font_color", GOLD if active else INK)
 
 
@@ -577,7 +612,9 @@ func surface(active := false) -> StyleBoxFlat:
 	style.bg_color = Color("#41372a") if active else SURFACE
 	style.border_color = GOLD if active else EDGE
 	style.set_border_width_all(2 if active else 1)
-	style.set_corner_radius_all(9)
+	style.set_corner_radius_all(7)
+	style.corner_radius_bottom_right = 13
+	style.border_width_bottom = 3 if active else 2
 	style.shadow_color = Color("#030b1255")
 	style.shadow_offset = Vector2(0, 2)
 	style.shadow_size = 3
@@ -621,6 +658,7 @@ func create_carried_display():
 		16
 	)
 
+	badge(panel, heading, "bag", GOLD)
 	carried_label = create_label(
 		panel,
 		"Leer",
@@ -741,6 +779,7 @@ func update_oxygen_display():
 			Vector2(12, 4)
 		)
 
+		badge(panel, label, "air", Color("#64caff"))
 		label.name = "OxygenLabel"
 
 		var bar = ProgressBar.new()
@@ -814,6 +853,7 @@ func update_power_display():
 			GOLD
 		)
 
+		badge(panel, heading, "power", GOLD)
 		var production = create_label(
 			panel,
 			"Erzeugung: 0 E",

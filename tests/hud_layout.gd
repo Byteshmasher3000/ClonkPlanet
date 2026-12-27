@@ -55,5 +55,18 @@ func run() -> void:
 	finger.pressed = false
 	hud._input(finger)
 	assert(hud.player.touch_keys.is_empty())
+	var display = preload("res://ui/building_display.gd")
+	var building := Node2D.new()
+	add_child(building)
+	for group in ["warehouses", "workshops", "water_pumps", "batteries", "coal_power_plants", "wind_turbines"]:
+		building.add_to_group(group)
+		building.global_position = hud.player.global_position
+		assert(display.in_front(building, hud.player))
+		building.position.x += 45
+		assert(not display.in_front(building, hud.player))
+		building.global_position = hud.player.global_position + Vector2(0, 25)
+		assert(not display.in_front(building, hud.player))
+		building.remove_from_group(group)
+	building.queue_free()
 	print("PASS hud_layout")
 	get_tree().quit()

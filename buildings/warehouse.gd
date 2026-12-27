@@ -142,7 +142,7 @@ func _draw():
 	draw_window(Vector2(15, -25))
 	draw_rect(Rect2(-16, -35, 32, 9), Color("#D6A579"))
 	draw_string(ThemeDB.fallback_font, Vector2(-12, -28), "LAGER", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#44352A"))
-	if player_nearby:
+	if player_nearby and preload("res://ui/building_display.gd").in_front(self, player):
 		draw_storage_display()
 
 func draw_window(pos: Vector2):
@@ -155,9 +155,6 @@ func draw_storage_display():
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -165, 130, 103)):
 		return
 	var font = ThemeDB.fallback_font
-	var panel = Rect2(-65, -165, 130, 103)
-	draw_rect(panel, Color("#202830EE"))
-	draw_rect(panel, Color("#E7C56D"), false, 1.0)
 	draw_string(font, Vector2(-59, -154), "Lager: " + str(get_total_stock()) + "/" + str(CAPACITY), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 	for i in range(ITEM_NAMES.size()):
 		var content = ITEM_KEYS[i] + " " + ITEM_NAMES[i] + ": " + str(get_stock(i))

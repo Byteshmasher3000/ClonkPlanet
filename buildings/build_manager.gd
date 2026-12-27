@@ -603,14 +603,6 @@ func _draw():
 
 	if not preload("res://ui/building_display.gd").place(self, Rect2(info_pos + Vector2(-panel_half_width, -123), Vector2(panel_half_width * 2, 55)), pos):
 		return
-	draw_rect(
-		Rect2(
-			info_pos + Vector2(-panel_half_width, -123),
-			Vector2(panel_half_width * 2.0, 55)
-		),
-		Color("#202830EE")
-	)
-
 	var font = ThemeDB.fallback_font
 
 	draw_string(

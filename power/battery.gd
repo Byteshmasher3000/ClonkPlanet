@@ -79,7 +79,8 @@ func _draw():
 	# Beschriftung
 	draw_string(ThemeDB.fallback_font, Vector2(-14, -6), "AKKU", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#E5E7EB"))
 
-	draw_storage_display(stored, charging, discharging, ratio, charge_color)
+	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
+		draw_storage_display(stored, charging, discharging, ratio, charge_color)
 
 
 func draw_storage_display(
@@ -106,9 +107,6 @@ func draw_storage_display(
 
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-58, -89, 116, 44)):
 		return
-	draw_rect(Rect2(-58, -89, 116, 44), Color("#202830EE"))
-	draw_rect(Rect2(-58, -89, 116, 44), Color("#E7C56D"), false, 1.0)
-
 	var font = ThemeDB.fallback_font
 	draw_string(font, Vector2(-52, -78), "Batterie", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 	draw_string(font, Vector2(-52, -67), str(roundi(stored)) + " / " + str(roundi(CAPACITY)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)

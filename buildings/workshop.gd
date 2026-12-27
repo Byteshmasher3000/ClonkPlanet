@@ -520,7 +520,7 @@ func _draw():
 
 		draw_smoke()
 
-	if player_nearby:
+	if player_nearby and preload("res://ui/building_display.gd").in_front(self, player):
 
 		draw_production_display()
 
@@ -591,19 +591,6 @@ func draw_smoke():
 func draw_production_display():
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-90, -218, 180, 154)):
 		return
-
-	draw_rect(
-		Rect2(-90, -218, 180, 154),
-		Color("#202830EE")
-	)
-
-	draw_rect(
-		Rect2(-90, -218, 180, 154),
-		Color("#E7C56D"),
-		false,
-		1.0
-	)
-
 	var power_text = "Strom: Leerlauf (0 E)"
 	var power_color = Color("#BFC3C9")
 	if production_active:

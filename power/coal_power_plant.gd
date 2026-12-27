@@ -127,13 +127,12 @@ func _draw():
 	# Kohlevorrat
 	for i in range(stored_coal):
 		draw_rect(Rect2(23 + (i % 3) * 5, -6 - floori(float(i)/3.0)*4, 5, 4), Color("#303238"))
-	draw_display()
+	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
+		draw_display()
 
 func draw_display():
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -132, 130, 54)):
 		return
-	draw_rect(Rect2(-65,-132,130,54), Color("#202830EE"))
-	draw_rect(Rect2(-65,-132,130,54), Color("#E7C56D"), false, 1.0)
 	var font = ThemeDB.fallback_font
 	draw_string(font, Vector2(-59,-121), "Kohlekraftwerk", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 	draw_string(font, Vector2(-59,-110), "Leistung: " + str(roundi(current_power)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#E7C56D"))

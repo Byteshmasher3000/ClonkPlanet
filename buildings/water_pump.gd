@@ -477,7 +477,7 @@ func _draw():
 	draw_circle(inlet, 3.0, Color("#4299D9"))
 	draw_circle(outlet, 3.0, Color("#287FC3"))
 
-	if player_nearby:
+	if player_nearby and preload("res://ui/building_display.gd").in_front(self, player):
 
 		draw_arc(inlet, float(INTAKE_RADIUS), 0.0, TAU, 28, Color("#4299D9"), 1.0)
 		draw_arc(outlet, float(OUTLET_RADIUS + 2), 0.0, TAU, 18, Color("#7EC8FF"), 1.0)
@@ -506,9 +506,6 @@ func draw_pump_display():
 	# Links neben der Pumpe, im sichtbaren Bereich bei der bisherigen Kamera.
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-108, -126, 116, 70)):
 		return
-	draw_rect(Rect2(-108, -126, 116, 70), Color("#202830EE"))
-	draw_rect(Rect2(-108, -126, 116, 70), Color("#E7C56D"), false, 1.0)
-
 	draw_string(font, Vector2(-102, -115), "Wasserpumpe", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 	draw_string(font, Vector2(-102, -104), display_status, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
 	draw_string(font, Vector2(-102, -93), "Bedarf: " + str(roundi(requested_power)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#E7C56D"))

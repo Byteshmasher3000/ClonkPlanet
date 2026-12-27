@@ -566,13 +566,7 @@ func _draw():
 		else:
 			draw_damage(pos, health_ratio)
 
-		var nearby = (
-			player.global_position.distance_to(
-				building.global_position
-			) <= 70.0
-		)
-
-		if nearby or health_ratio < 1.0:
+		if preload("res://ui/building_display.gd").in_front(building, player):
 
 			if building.is_in_group("batteries"):
 				# Oberhalb des kleinen Gehaeuses, getrennt von der Ladeanzeige.

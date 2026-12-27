@@ -99,7 +99,8 @@ func _draw():
 	draw_tower()
 	draw_generator()
 	draw_rotor()
-	draw_power_display()
+	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
+		draw_power_display()
 
 
 # Fundament
@@ -228,19 +229,6 @@ func draw_rotor():
 func draw_power_display():
 	if not preload("res://ui/building_display.gd").place(self, Rect2(-48, -123, 96, 29)):
 		return
-
-	draw_rect(
-		Rect2(-48, -123, 96, 29),
-		Color("#202830EE")
-	)
-
-	draw_rect(
-		Rect2(-48, -123, 96, 29),
-		Color("#E7C56D"),
-		false,
-		1.0
-	)
-
 	draw_string(
 		ThemeDB.fallback_font,
 		Vector2(-40, -112),
