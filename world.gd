@@ -1,14 +1,14 @@
 extends Node2D
 
-const ITEM_SCENE = preload("res://item.tscn")
-const WAREHOUSE_SCENE = preload("res://warehouse.tscn")
-const TREE_SCENE = preload("res://tree.tscn")
-const WORKSHOP_SCENE = preload("res://workshop.tscn")
-const CART_SCENE = preload("res://cart.tscn")
-const WIND_TURBINE_SCENE = preload("res://wind_turbine.tscn")
-const COAL_POWER_PLANT_SCENE = preload("res://coal_power_plant.tscn")
-const BATTERY_SCENE = preload("res://battery.tscn")
-const WATER_PUMP_SCENE = preload("res://water_pump.tscn")
+const ITEM_SCENE = preload("res://gameplay/item.tscn")
+const WAREHOUSE_SCENE = preload("res://buildings/warehouse.tscn")
+const TREE_SCENE = preload("res://environment/tree.tscn")
+const WORKSHOP_SCENE = preload("res://buildings/workshop.tscn")
+const CART_SCENE = preload("res://gameplay/cart.tscn")
+const WIND_TURBINE_SCENE = preload("res://power/wind_turbine.tscn")
+const COAL_POWER_PLANT_SCENE = preload("res://power/coal_power_plant.tscn")
+const BATTERY_SCENE = preload("res://power/battery.tscn")
+const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 
 @onready var terrain = $Terrain
 

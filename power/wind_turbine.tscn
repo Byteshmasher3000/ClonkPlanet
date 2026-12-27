@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bf5jroj5dvg2v"]
 
-[ext_resource type="Script" uid="uid://cmicd1sih7dwg" path="res://wind_turbine.gd" id="1_fhhuf"]
+[ext_resource type="Script" uid="uid://cmicd1sih7dwg" path="res://power/wind_turbine.gd" id="1_fhhuf"]
 
 [node name="WindTurbine" type="Node2D" unique_id=81046113]
 script = ExtResource("1_fhhuf")

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b101bqdeico5f"]
 
-[ext_resource type="Script" uid="uid://bjnm52r3g3x1" path="res://water_pump.gd" id="1_1arlv"]
+[ext_resource type="Script" uid="uid://bjnm52r3g3x1" path="res://buildings/water_pump.gd" id="1_1arlv"]
 
 [node name="water_pump" type="Node2D" unique_id=1323858386]
 script = ExtResource("1_1arlv")
