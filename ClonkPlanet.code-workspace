@@ -1,0 +1,16 @@
+{
+  "folders": [{ "path": "." }],
+  "settings": {
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+      "*.tscn": "${capture}.gd, ${capture}.gd.uid",
+      "*.gd": "${capture}.gd.uid",
+      "*.svg": "${capture}.svg.import"
+    },
+    "files.exclude": {
+      "**/.godot": true,
+      "**/*.tmp": true
+    }
+  }
+}
