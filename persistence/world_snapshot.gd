@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"transport": preload("res://gameplay/transport.tscn"),
 	"item": preload("res://gameplay/item.tscn"),
 	"cart": preload("res://gameplay/cart.tscn"),
 	"tree": preload("res://environment/tree.tscn"),
@@ -22,10 +23,11 @@ const FIELDS = {
 	"Water": "simulation_timer flow_direction",
 	"PowerManager": "update_timer storage_step",
 	"CableManager": "network_timer",
-	"item": "item_type stack_count velocity grounded pickup_timer",
-	"cart": "cargo selected_cargo velocity grounded wheel_rotation grabbed",
+	"item": "charge item_type stack_count velocity grounded pickup_timer",
+	"transport": "mode depth direction",
+	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "charges pumps stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "model production_active job production_timer production_duration status_text stock",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
@@ -35,7 +37,7 @@ const FIELDS = {
 	"battery": "",
 }
 const FIXED = ["Player", "TerrainBuilder", "BuildManager", "BuildingManager", "Water", "PowerManager", "CableManager"]
-const PORTS = ["factory", "hydro", "battery", "wind_turbine", "coal_power_plant", "workshop", "water_pump"]
+const PORTS = ["transport", "factory", "hydro", "battery", "wind_turbine", "coal_power_plant", "workshop", "water_pump"]
 
 
 static func kind_of(node) -> String:
@@ -102,6 +104,9 @@ static func capture(world) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind == "cart" and not values.has("model"):
+		values.model = 0
+		values.automatic = false
 	# Spielstaende vor der Einfuehrung physischer Erde.
 	if kind == "item" and not values.has("stack_count"):
 		values.stack_count = 1
@@ -112,7 +117,12 @@ static func valid_fields(node, kind, values) -> bool:
 		values.jump_buffer = 0.0
 	if kind == "Player" and not values.has("iron_buffer"):
 		values.iron_buffer = 0
+	if kind == "item" and not values.has("charge"):
+		values.charge = 0.0
 	if kind == "warehouse":
+		if not values.has("charges"):
+			values.charges = node.charges.duplicate()
+			values.pumps = 0
 		for field in ["ingots", "tools", "parts"]:
 			if not values.has(field):
 				values[field] = 0
@@ -162,7 +172,7 @@ static func validate(world, state: Dictionary) -> bool:
 		sample.free()
 		if not valid:
 			return false
-		var types := preload("res://gameplay/item.gd").ItemType.size()
+		var types := preload("res://gameplay/cart.gd").ITEM_NAMES.size()
 		if record.kind == "factory":
 			var data = record.values
 			var recipes = preload("res://buildings/factory.gd").RECIPES
@@ -170,14 +180,29 @@ static func validate(world, state: Dictionary) -> bool:
 				return false
 			if data.stock.size() != 2 or not data.stock.all(func(n): return n is int and n >= 0):
 				return false
+		if record.kind == "transport":
+			if record.values.mode not in range(3) or record.values.direction not in [-1, 1]:
+				return false
+			if not is_finite(record.values.depth) or record.values.depth < 0 or record.values.depth > terrain.HEIGHT:
+				return false
+			if record.values.mode == 0 and not record.get("demand") is float:
+				return false
 		if record.kind == "cart":
+			if record.values.model not in range(3):
+				return false
 			if record.values.cargo.size() in [7, 8, 9, 10]:
 				while record.values.cargo.size() < types:
 					record.values.cargo.append(0)
 			if record.values.cargo.size() != types or record.values.selected_cargo not in range(types):
 				return false
-		if record.kind == "item" and (record.values.item_type not in range(types) or record.values.stack_count not in range(1, 48)):
+		if record.kind == "item" and (record.values.item_type not in range(preload("res://gameplay/item.gd").ItemType.size()) or record.values.stack_count not in range(1, 48)):
 			return false
+		if record.kind == "warehouse":
+			if record.values.pumps < 0 or not record.values.charges.all(func(v): return v is float and v >= 0 and v <= 1000):
+				return false
+		if record.kind == "item" and record.values.item_type == 13:
+			if record.values.stack_count != 1 or not (record.values.charge >= 0 and record.values.charge <= 1000):
+				return false
 		if record.kind == "battery" and not record.get("energy") is float:
 			return false
 		if record.kind in ["factory", "workshop", "water_pump"] and not record.get("demand") is float:
@@ -207,6 +232,8 @@ static func validate(world, state: Dictionary) -> bool:
 			return false
 		for index in [edge.x, edge.y]:
 			if index < 0 or index >= state.objects.size() or state.objects[index].kind not in PORTS:
+				return false
+			if state.objects[index].kind == "transport" and state.objects[index].values.mode != 0:
 				return false
 	return true
 
@@ -253,12 +280,14 @@ static func restore(world, state: Dictionary) -> bool:
 	var nodes := []
 	for record in state.objects:
 		var node = SCENES[record.kind].instantiate()
+		if record.kind == "transport":
+			node.mode = record.values.mode
 		world.add_child(node)
 		nodes.append(node)
 		apply_fields(node, record.kind, record.values)
 		if record.kind == "tree" and node.is_cut:
 			node.queue_free()
-		if record.has("damage"):
+		if record.has("damage") and node.is_in_group("buildings"):
 			buildings.building_states[node] = record.damage.duplicate()
 		if record.kind == "battery":
 			power.storages[node].energy = record.energy

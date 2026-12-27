@@ -14,10 +14,12 @@ const ITEM_EARTH = 7
 const ITEM_COAL = 6
 const ITEM_SAPLING = 8
 const ITEM_IRON = 9
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil"]
-const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M"]
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe"]
+const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M", "B", "P"]
 const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 
+var charges: Array[float] = []
+var pumps := 0
 var stored_stone := 0
 var stored_gold := 0
 var stored_wood := 0
@@ -43,7 +45,7 @@ func _ready():
 	queue_redraw()
 
 func get_total_stock() -> int:
-	return stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
+	return charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
 
 func get_stock(type: int) -> int:
 	match type:
@@ -58,6 +60,8 @@ func get_stock(type: int) -> int:
 		10: return ingots
 		11: return tools
 		12: return parts
+		13: return charges.size()
+		14: return pumps
 		ITEM_IRON: return stored_iron
 		ITEM_SAPLING: return stored_saplings
 	return 0
@@ -80,19 +84,31 @@ func change_stock(type: int, amount: int) -> bool:
 		10: ingots = next_stock
 		11: tools = next_stock
 		12: parts = next_stock
+		13: charges.resize(next_stock)
+		14: pumps = next_stock
 		ITEM_IRON: stored_iron = next_stock
 		ITEM_SAPLING: stored_saplings = next_stock
 	queue_redraw()
 	return true
 
 func deposit_item():
-	if not is_instance_valid(player.carried_item):
-		return
+	if player.carried_item:
+		deposit_type(player.carried_item.item_type)
+
+
+func deposit_type(type: int):
 	var item = player.carried_item
-	if not change_stock(item.item_type, 1):
+	if not item or item.item_type != type:
+		item = null
+		for stack in player.inventory:
+			if stack and stack.item_type == type:
+				item = stack
+				break
+	if not item or not change_stock(type, 1):
 		return
-	player.consume_slot(player.hand)
-	queue_redraw()
+	if type == player.BATTERY:
+		charges[-1] = item.charge
+	player.consume_slot(player.inventory.find(item))
 
 func withdraw_item(type: int):
 	if player.slot_for(type) < 0 or get_stock(type) <= 0:
@@ -101,6 +117,8 @@ func withdraw_item(type: int):
 	var item = world.spawn_item(type, spawn_pos)
 	if not is_instance_valid(item):
 		return
+	if type == player.BATTERY:
+		item.charge = charges.back()
 	if not change_stock(type, -1):
 		item.queue_free()
 		return

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gameplay/transport.gd" id="1"]
+
+[node name="Transport" type="Node2D"]
+script = ExtResource("1")

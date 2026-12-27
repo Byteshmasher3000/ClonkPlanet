@@ -6,7 +6,11 @@ const TYPES := {
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
-const ITEMS := ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Barren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil"]
+const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
+const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P]
+var exchange := HBoxContainer.new()
+var deposits := []
+var empty_labels := []
 
 @onready var hud = get_parent()
 @onready var player = hud.player
@@ -80,9 +84,10 @@ func _ready():
 	status.add_theme_color_override("font_color", hud.MUTED)
 	column.add_child(status)
 	grid.columns = 2
+	column.add_child(exchange)
 	column.add_child(grid)
 	room_pack = button(column, "", toggle_pack)
-	button(column, "Verlassen   ·   Esc", leave)
+	button(column, "Schließen   ·   Esc", leave)
 	add_child(preview)
 	preview.hide()
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -163,6 +168,8 @@ func choose_slot(index: int):
 
 func pack_caption() -> String:
 	var held = player.carried_item
+	if held and held.item_type in [player.BATTERY, player.PUMP]:
+		return "E · %s aufstellen" % ITEMS[held.item_type]
 	if held and held.item_type == player.ITEM_SAPLING:
 		return "Setzling - Rechtsklick"
 	if held:
@@ -216,7 +223,8 @@ func enter():
 		return
 	active = true
 	player.inside = target
-	player.hide()
+	if not target.is_in_group("devices"):
+		player.hide()
 	player.select_hand(player.hand)
 	player.velocity = Vector2.ZERO
 	player.is_digging = false
@@ -226,16 +234,16 @@ func enter():
 	door.hide()
 	pickup.hide()
 	title.text = target.NAMES[target.model] if kind == "factories" else TYPES[kind]
-	grid.columns = 3 if kind == "warehouses" else 2
+	grid.columns = 2
+	exchange.visible = kind == "warehouses"
+	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
 	keys.clear()
 	for child in grid.get_children():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
 		"warehouses":
-			option(KEY_F, "Einlagern", target.deposit_item)
-			for i in target.ITEM_NAMES.size():
-				option([KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M][i], ITEMS[i], target.withdraw_item.bind(i))
+			create_exchange(target)
 		"factories":
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
@@ -253,10 +261,85 @@ func enter():
 			option(KEY_F10, "Pumpe", target.toggle_pump)
 		"coal_power_plants":
 			option(KEY_F, "Kohle nachlegen", target.supply_coal)
+	if target.is_in_group("devices"):
+		option(KEY_E, "Einpacken", pack_device)
 	if manager.building_states.has(target):
 		option(KEY_R, "Reparieren · 1 Werkzeug" if kind == "wind_turbines" else "Reparieren", manager.repair_nearest_building.bind(target))
 	shade.show()
 	refresh(target)
+
+
+func pack_device():
+	var device = player.inside
+	var type = player.BATTERY if kind == "batteries" else player.PUMP
+	if player.slot_for(type) < 0:
+		return
+	var item = world.spawn_item(type, player.global_position)
+	if type == player.BATTERY:
+		item.charge = device.power_manager.get_storage_state(device).energy
+	player.store_item(item, true)
+	leave()
+	device.queue_free()
+	var cables = world.get_node("CableManager")
+	if cables.selected_connection == device:
+		cables.selected_connection = null
+	cables.remove_invalid_cables()
+	cables.update_networks()
+
+
+func create_exchange(depot):
+	for child in exchange.get_children():
+		exchange.remove_child(child)
+		child.queue_free()
+	deposits.clear()
+	empty_labels.clear()
+	for side in 2:
+		var column := VBoxContainer.new()
+		column.custom_minimum_size.x = 202
+		exchange.add_child(column)
+		var heading := Label.new()
+		heading.text = "Inventar  →" if side == 0 else "←  Lager"
+		heading.add_theme_color_override("font_color", hud.GOLD)
+		column.add_child(heading)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size.y = 200
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		column.add_child(scroll)
+		var rows := VBoxContainer.new()
+		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(rows)
+		var empty := Label.new()
+		empty.text = "Leer"
+		empty.add_theme_color_override("font_color", hud.MUTED)
+		rows.add_child(empty)
+		empty_labels.append(empty)
+		for i in ITEMS.size():
+			var action = depot.deposit_type if side == 0 else depot.withdraw_item
+			var row := button(rows, "", action.bind(i))
+			row.custom_minimum_size.y = 36
+			row.add_theme_font_size_override("font_size", 14)
+			row.draw.connect(draw_stock_icon.bind(row, i))
+			if side == 0:
+				deposits.append(row)
+			else:
+				keys[STOCK_KEYS[i]] = row
+	option(KEY_F, "Einlagern", deposit_first.bind(depot))
+
+
+func draw_stock_icon(row: Button, id: int):
+	row.draw_set_transform(Vector2(15, row.size.y / 2), 0, Vector2(1.4,1.4))
+	Item.draw_icon(row, id)
+	row.draw_set_transform(Vector2.ZERO)
+
+
+func deposit_first(depot):
+	if player.carried_item:
+		depot.deposit_item()
+	else:
+		for stack in player.inventory:
+			if stack:
+				depot.deposit_type(stack.item_type)
+				return
 
 
 func option(key: int, text: String, action: Callable):
@@ -296,7 +379,7 @@ func _input(event):
 			leave()
 	elif hose < 0 and keys.has(key) and not keys[key].disabled:
 		keys[key].pressed.emit()
-		if hose < 0:
+		if active and hose < 0:
 			refresh(player.inside)
 	else:
 		return
@@ -313,7 +396,7 @@ func _process(_delta):
 		var target = nearby()
 		door.visible = target != null
 		if target:
-			door.text = "W · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + " betreten"
+			door.text = "W · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
 		return
 	var b = player.inside
 	if not is_instance_valid(b) or b.is_queued_for_deletion() or player.is_dead:
@@ -329,19 +412,32 @@ func refresh(b):
 	var held = player.carried_item
 	if is_instance_valid(held):
 		held.hide()
+	if b.is_in_group("devices"):
+		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
+		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else "E · Einpacken"
 	match kind:
 		"warehouses":
 			var count = b.get_total_stock()
-			status.text = "%d / %d belegt   ·   Ware zum Entnehmen wählen" % [count, b.CAPACITY]
-			keys[KEY_F].disabled = not held or held.item_type >= b.ITEM_NAMES.size() or count >= b.CAPACITY
-			for i in b.ITEM_NAMES.size():
-				var key = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M][i]
-				keys[key].text = "%s · %s  × %d" % [b.ITEM_KEYS[i], ITEMS[i], b.get_stock(i)]
-				keys[key].disabled = player.slot_for(i) < 0 or b.get_stock(i) == 0
+			status.text = "%d / %d Plätze belegt · Klick verschiebt ein Stück" % [count, b.CAPACITY]
+			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
+			empty_labels[0].visible = empty
+			empty_labels[1].visible = count == 0
+			keys[KEY_F].disabled = empty or count >= b.CAPACITY
+			for i in ITEMS.size():
+				var amount = player.count_items(i)
+				var row = deposits[i]
+				row.visible = amount > 0
+				row.text = "    %s  × %d" % [ITEMS[i], amount]
+				row.disabled = count >= b.CAPACITY
+				var stock = keys[STOCK_KEYS[i]]
+				stock.visible = b.get_stock(i) > 0
+				stock.text = "    %s  × %d" % [ITEMS[i], b.get_stock(i)]
+				stock.tooltip_text = b.ITEM_KEYS[i] + " · Entnehmen"
+				stock.disabled = player.slot_for(i) < 0
 		"hydro":
 			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
 		"factories":
-			status.text = b.status_text + " · Zutaten aus einem Lager"
+			status.text = b.status_text + " · Inventar oder Lager"
 			if b.production_active:
 				status.text = "%d %% · %d E · %s" % [100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Strom fehlt"]
 			for i in b.RECIPES[b.model].size():
@@ -368,7 +464,8 @@ func refresh(b):
 			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else "F4 wechselt zur Bewässerung")
 		"coal_power_plants":
 			status.text = "%d E   ·   Kohle %d / %d   ·   %d s Restzeit" % [b.current_power, b.stored_coal, b.CAPACITY, b.burn_remaining]
-			keys[KEY_F].disabled = not held or held.item_type != 6 or b.stored_coal >= b.CAPACITY
+			keys[KEY_F].text = "F · Nachlegen (%d)" % player.count_items(6)
+			keys[KEY_F].disabled = player.count_items(6) == 0 or b.stored_coal >= b.CAPACITY
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)
 			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, b.CAPACITY, state.charge_power, state.discharge_power]

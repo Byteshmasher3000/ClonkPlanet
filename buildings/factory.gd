@@ -26,24 +26,14 @@ func start_production(index: int):
 	if production_active:
 		return
 	var recipe = RECIPES[model][index]
-	for depot in get_tree().get_nodes_in_group("warehouses"):
-		if depot.is_queued_for_deletion():
-			continue
-		var ready := true
-		for id in recipe.inputs:
-			if depot.get_stock(id) < recipe.inputs[id]:
-				ready = false
-		if not ready:
-			continue
-		for id in recipe.inputs:
-			depot.change_stock(id, -recipe.inputs[id])
-		job = index
-		production_duration = recipe.seconds
-		production_timer = production_duration
-		production_active = true
-		refresh_power()
+	if not consume_recipe(recipe.inputs):
+		status_text = "Material fehlt"
 		return
-	status_text = "Material fehlt im Lager"
+	job = index
+	production_duration = recipe.seconds
+	production_timer = production_duration
+	production_active = true
+	refresh_power()
 
 
 func finish_production():

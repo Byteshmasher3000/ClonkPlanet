@@ -34,6 +34,38 @@ const ITEM_COLORS = [
 
 var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
+enum Model { HAND, MOTOR, BOAT }
+var model := 0
+var automatic := false
+var transfer_timer := 0.0
+
+func riding() -> bool:
+	return grabbed and model != Model.HAND
+
+func transfer():
+	for depot in get_tree().get_nodes_in_group("warehouses"):
+		if depot.is_queued_for_deletion() or global_position.distance_to(depot.global_position) > 48:
+			continue
+		for i in cargo.size():
+			if cargo[i] > 0 and depot.change_stock(i, 1):
+				cargo[i] -= 1
+				depot.queue_redraw()
+				return
+		return
+	for item in get_tree().get_nodes_in_group("items"):
+		if item.is_queued_for_deletion() or is_instance_valid(item.carrier):
+			continue
+		if global_position.distance_to(item.global_position) > 26:
+			continue
+		if item.item_type >= cargo.size():
+			continue
+		var amount := mini(CAPACITY - get_total_cargo(), item.stack_count)
+		cargo[item.item_type] += amount
+		item.stack_count -= amount
+		if item.stack_count == 0:
+			item.queue_free()
+		return
+
 var selected_cargo := 0
 
 var velocity := Vector2.ZERO
@@ -71,6 +103,10 @@ func _physics_process(delta):
 	)
 
 	player_nearby = is_active_cart()
+	transfer_timer -= delta
+	if automatic and transfer_timer <= 0:
+		transfer_timer = 0.25
+		transfer()
 
 	if grabbed:
 
@@ -102,6 +138,10 @@ func _physics_process(delta):
 			water_fraction
 		)
 
+		if model == Model.MOTOR:
+			movement_speed = 145.0
+		elif model == Model.BOAT:
+			movement_speed = 105.0 if water_fraction > 0 else 0.0
 		velocity.x = direction * movement_speed
 
 	else:
@@ -159,6 +199,14 @@ func _physics_process(delta):
 		terrain.WIDTH - HALF_WIDTH - 1
 	)
 
+	if riding():
+		var seat := position - Vector2(0, 9)
+		if player.collides(seat):
+			grabbed = false
+		else:
+			player.position = seat
+			player.velocity = Vector2.ZERO
+
 	if global_position.y > terrain.HEIGHT + 50:
 
 		queue_free()
@@ -174,6 +222,9 @@ func is_active_cart() -> bool:
 	if player.is_dead or is_instance_valid(player.inside):
 		return false
 
+	for vehicle in get_tree().get_nodes_in_group("carts"):
+		if vehicle.grabbed:
+			return vehicle == self
 	var nearest: Node2D = null
 	var nearest_distance := INTERACTION_REACH
 
@@ -224,6 +275,8 @@ func _input(event):
 		KEY_L:
 			toggle_grab()
 
+		KEY_M:
+			automatic = not automatic
 		KEY_P:
 			load_item()
 
@@ -258,7 +311,7 @@ func toggle_grab():
 
 	grabbed = true
 
-	show_status("Lore gegriffen")
+	show_status("Eingestiegen" if riding() else "Lore gegriffen")
 
 
 # Terrain-Kollision
@@ -504,11 +557,19 @@ func _draw():
 	)
 
 	# Raeder
-	draw_wheel(Vector2(-11, -5))
-	draw_wheel(Vector2(11, -5))
+	if model == Model.BOAT:
+		draw_colored_polygon(PackedVector2Array([Vector2(-24,-15), Vector2(24,-15), Vector2(13,0), Vector2(-13,0)]), Color("#2e6577"))
+		draw_line(Vector2(-24,-15), Vector2(24,-15), Color("#ffd179"), 3)
+	else:
+		draw_wheel(Vector2(-11, -5))
+		draw_wheel(Vector2(11, -5))
+		if model == Model.MOTOR:
+			draw_rect(Rect2(-10,-21,20,13), Color("#354754"))
+			for x in [-6,0,6]:
+				draw_rect(Rect2(x-1,-18,2,7), Color("#efad52"))
 
 	# Verbindung zum Spieler
-	if grabbed:
+	if grabbed and not riding():
 
 		var hand = to_local(
 			player.global_position
@@ -611,7 +672,7 @@ func draw_cargo_display():
 	)
 
 	draw_info_line(
-		"Lore: " + str(get_total_cargo())
+		["Lore", "Motorlore", "Boot"][model] + ": " + str(get_total_cargo())
 		+ "/" + str(CAPACITY),
 		-208,
 		Color.WHITE
@@ -633,8 +694,11 @@ func draw_cargo_display():
 
 	var grab_text := "L: Greifen"
 
-	if grabbed:
+	if model != Model.HAND:
+		grab_text = "L: Aussteigen" if grabbed else "L: Einsteigen"
+	elif grabbed:
 		grab_text = "L: Loslassen"
+	grab_text += "  M: " + ("Auto" if automatic else "Manuell")
 
 	draw_info_line(
 		grab_text,
@@ -692,7 +756,7 @@ func get_cargo_weight() -> float:
 		1.5,  # Kohle
 		1.0,  # Erde
 		0.5,  # Setzling
-		4.0   # Eisen
+		4.0, 3.0, 2.0, 2.0  # Erz, Barren, Werkzeug, Bauteil
 	]
 
 	var total := 0.0
@@ -706,6 +770,8 @@ func get_cargo_weight() -> float:
 
 func get_buoyancy() -> float:
 
+	if model == Model.BOAT:
+		return 1800.0 - get_cargo_weight() * 8.0
 	return 1200.0 / (
 		1.0 + get_cargo_weight() / 20.0
 	)

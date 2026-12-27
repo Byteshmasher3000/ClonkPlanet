@@ -89,7 +89,12 @@ func select_hand(index: int):
 			inventory[i].visible = i == hand and visible
 
 
+const BATTERY = preload("res://gameplay/item.gd").ItemType.BATTERIE
+const PUMP = preload("res://gameplay/item.gd").ItemType.WASSERPUMPE
+
 func slot_for(type: int) -> int:
+	if type == BATTERY:
+		return inventory.find(null)
 	for i in inventory.size():
 		var stack = inventory[i]
 		if stack and stack.item_type == type and stack.stack_count < STACK_LIMIT:
@@ -152,10 +157,30 @@ func consume_items(type: int, amount: int) -> bool:
 func use_hand():
 	if is_dead or is_instance_valid(inside):
 		return
-	if carried_item:
+	if carried_item and carried_item.item_type in [BATTERY, PUMP]:
+		deploy_device()
+	elif carried_item:
 		drop_item()
 	else:
 		pickup_item()
+
+
+func deploy_device():
+	var base := Vector2i(terrain.to_local(global_position))
+	for device in get_tree().get_nodes_in_group("devices"):
+		if not device.is_queued_for_deletion() and device.global_position.distance_to(global_position) < 20:
+			return
+	for x in range(base.x - 8, base.x + 8):
+		for y in range(base.y - 16, base.y):
+			if not terrain.is_inside(x,y) or terrain.is_solid(x,y):
+				return
+	var battery = carried_item.item_type == BATTERY
+	var device = (world.BATTERY_SCENE if battery else world.WATER_PUMP_SCENE).instantiate()
+	device.position = position
+	world.add_child(device)
+	if battery:
+		device.power_manager.storages[device].energy = carried_item.charge
+	consume_slot(hand)
 
 
 const PIXELS_PER_ITEM = 100
@@ -264,6 +289,12 @@ func _physics_process(delta):
 		0.0,
 		invulnerable_timer - delta
 	)
+
+	for vehicle in get_tree().get_nodes_in_group("carts"):
+		if vehicle.riding():
+			update_water_state(delta)
+			queue_redraw()
+			return
 
 	var direction = 0
 

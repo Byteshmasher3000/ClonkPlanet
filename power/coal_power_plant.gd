@@ -33,13 +33,9 @@ func _exit_tree():
 		power_manager.unregister_object(self)
 
 func supply_coal():
-	if not is_instance_valid(player.carried_item):
-		return
-	var item = player.carried_item
-	if item.item_type != ITEM_COAL or stored_coal >= CAPACITY:
-		return
-	stored_coal += 1
-	player.consume_slot(player.hand)
+	if stored_coal < CAPACITY and player.consume_items(ITEM_COAL, 1):
+		stored_coal += 1
+
 
 func _physics_process(delta):
 	if burn_remaining > 0.0:

@@ -53,6 +53,8 @@ func run():
 	player.fall_jump_used = true
 	world.spawn_item(player.ITEM_IRON, Vector2(63, 24))
 	var warehouse = get_tree().get_first_node_in_group("warehouses")
+	warehouse.charges.append(214.5)
+	warehouse.pumps = 2
 	warehouse.stored_earth = 3
 	warehouse.stored_iron = 5
 	warehouse.stored_wood = 14

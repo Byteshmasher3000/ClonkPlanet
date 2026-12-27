@@ -359,7 +359,9 @@ func destroy_building(building: Node2D):
 			var amount = building.get_stock(type)
 
 			for i in range(amount):
-				spawn_salvage(type, origin)
+				var item = spawn_salvage(type, origin)
+				if type == 13:
+					item.charge = building.charges[i]
 
 		# Baumaterial zurueckgewinnen
 		spawn_salvage(2, origin)
@@ -488,7 +490,7 @@ func spawn_salvage(type: int, origin: Vector2):
 
 	spawn_pos = terrain.to_global(local_pos)
 
-	world.spawn_item(
+	return world.spawn_item(
 		type,
 		spawn_pos,
 		Vector2(

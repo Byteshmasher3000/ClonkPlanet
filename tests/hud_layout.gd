@@ -83,7 +83,7 @@ func run() -> void:
 		player.global_position = target.global_position
 		event.keycode = KEY_W
 		get_viewport().push_input(event)
-		assert(rooms.active and player.inside == target and not player.visible, group)
+		assert(rooms.active and player.inside == target and player.visible == target.is_in_group("devices"), group)
 		assert(rooms.card.get_combined_minimum_size().x <= 520, group)
 		assert(rooms.card.get_combined_minimum_size().y <= 520, group)
 		if group == "warehouses":
@@ -97,6 +97,13 @@ func run() -> void:
 			rooms.refresh(target)
 			rooms.keys[KEY_F].pressed.emit()
 			assert(target.stored_wood == 1 and player.carried_item.stack_count == 2)
+			player.select_hand(-1)
+			rooms.refresh(target)
+			assert(rooms.deposits[2].visible)
+			rooms.deposits[2].pressed.emit()
+			assert(target.stored_wood == 2 and player.count_items(2) == 1)
+			rooms.keys[KEY_C].pressed.emit()
+			assert(target.stored_wood == 1 and player.count_items(2) == 2)
 		if group == "water_pumps":
 			var zoom = rooms.camera.zoom
 			rooms.keys[KEY_F2].pressed.emit()
@@ -113,8 +120,37 @@ func run() -> void:
 			rooms.place_hose(click)
 			assert(target.intake_position == point and rooms.hose == -1)
 			assert(rooms.camera.zoom == zoom)
+		if target.is_in_group("devices"):
+			assert(not target.is_in_group("buildings"))
+			var id = player.BATTERY if group == "batteries" else player.PUMP
+			if id == player.BATTERY:
+				target.power_manager.storages[target].energy = 375.0
+			rooms.keys[KEY_E].pressed.emit()
+			assert(not rooms.active and player.carried_item.item_type == id)
+			var depot = get_tree().get_first_node_in_group("warehouses")
+			depot.deposit_type(id)
+			assert(depot.get_stock(id) == 1)
+			depot.withdraw_item(id)
+			player.use_hand()
+			assert(player.count_items(id) == 0)
+			var placed = get_tree().get_nodes_in_group(group).back()
+			assert(placed != target and placed.position == player.position)
+			if id == player.BATTERY:
+				assert(placed.power_manager.get_storage_state(placed).energy == 375.0)
+			continue
 		event.keycode = KEY_ESCAPE
 		get_viewport().push_input(event)
 		assert(not rooms.active and player.visible)
+	var builder = get_parent().get_node("BuildManager")
+	var store = get_tree().get_first_node_in_group("warehouses")
+	for plan in [builder.BuildingType.BATTERIE, builder.BuildingType.WASSERPUMPE]:
+		player.select_hand(-1)
+		builder.selected_building = plan
+		for id in builder.costs():
+			assert(store.change_stock(id, builder.costs()[id]))
+		builder.update_preview()
+		assert(builder.can_build and builder.grade.is_empty())
+		builder.place_building()
+		assert(player.carried_item.item_type == (player.BATTERY if plan == builder.BuildingType.BATTERIE else player.PUMP))
 	print("PASS hud_layout")
 	get_tree().quit()

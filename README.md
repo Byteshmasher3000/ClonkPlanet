@@ -33,6 +33,29 @@ mit dem Renderer GL Compatibility.
   Lochs entlangziehen. Die Erde schliesst an festen Boden an.
   Pro Klumpen lassen sich 300 Pixel platzieren. Reste bleiben erhalten.
 
+## Fahrzeuge und Transport
+
+Mit freier Hand **B** drücken, per Mausrad auswählen und mit Linksklick
+platzieren. Das Material kommt aus einem Lager. Die Unterkante der Vorschau
+bestimmt die Höhe, auch über einem Schacht oder im Wasser.
+
+- **Elektroaufzug** über dem offenen Schacht bauen und per Kabel mit Strom
+  versorgen. Er benötigt dauerhaft 15 Leistungseinheiten. Auf der Plattform
+  oder am oberen Antrieb **↑/↓** halten. Mit **A/D** aussteigen.
+- **Seilwinde** über einer abgestellten Lore anbringen. Am Antrieb mit
+  **↓** den Haken zur Lore ablassen und mit **↑** hochziehen. Zum Lösen
+  die Lore mit **L** greifen.
+- **Förderband** direkt auf den Boden setzen. Lose Waren laufen nach
+  rechts. **J** kehrt das nächstgelegene Band um. Für längere Strecken
+  die Mittelpunkte der Segmente 48 Pixel auseinander setzen.
+- **Motorlore** an Land oder **Boot** auf dem Wasser mit **L** betreten
+  und verlassen. **A/D** steuert die Fahrt. Beide fassen 15 Waren.
+- **M** schaltet die Automatik der nächsten Lore oder des Boots um.
+  Außerhalb des Lagerbereichs nimmt das Fahrzeug lose Waren im Umkreis
+  von 26 Pixeln auf. Innerhalb von 48 Pixeln um ein Lager entlädt es
+  vier Stück pro Sekunde, solange Platz ist. Manuell mit **P** einladen,
+  mit **Ä** die Ware wählen und mit **Ö** entladen.
+
 ## Gebäude und Inventar
 
 - **B** öffnet den Baumodus. Die gelbe Linie zeigt die Fundamenthöhe.
@@ -48,7 +71,15 @@ mit dem Renderer GL Compatibility.
   je maximal 47 gleichen Gegenständen. Klicke einen Stapel an, um ihn
   auszuwählen. **E** legt ein Stück ab, **Q** wirft es zum Mauszeiger.
   Eine Werkzeugtaste legt den Stapel zurück ins Inventar.
-- In der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
+- Im Lager stehen links deine Waren und rechts die Lagerbestände.
+  Ein Klick auf eine Zeile verschiebt ein Stück auf die andere Seite.
+  **F** lagert die Handware oder das erste verfügbare Stück ein.
+- Batterie und Wasserpumpe kommen beim Herstellen mit **B** ins Inventar.
+  Wähle das Gerät mit **Tab** und stelle es mit **E** an deinen Füßen auf.
+  Jede Batterie belegt einen eigenen Platz. **W** öffnet die Bedienung,
+  **E** im Gerätemenü packt das Gerät wieder ein. Die Ladung bleibt erhalten.
+  Nach dem Aufstellen müssen Kabel und Schläuche neu angeschlossen werden.
+- An der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
   Grün zeigt ein gültiges Leitungsziel. Klicken oder tippen setzt den Punkt.
   **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
   Beide Schläuche reichen je 400 Pixel weit. Verbinde die Pumpe per
@@ -63,8 +94,10 @@ mit dem Renderer GL Compatibility.
 ## Produktionsketten und Strom
 
 Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe
-per Kabel mit einem Stromerzeuger. Lege alle Zutaten eines Auftrags ins
-selbe Lager. Starte im Gebäude mit **U** oder **I** und nimm die Ware
+per Kabel mit einem Stromerzeuger. Werkstätten und Fabriken nutzen zuerst
+Zutaten aus deinem Inventar, dann aus den nächstgelegenen Lagern.
+Mit **F** legst du im Kraftwerk Kohle aus dem Inventar nach.
+Starte im Betrieb mit **U** oder **I** und nimm die Ware
 mit **J** bzw. **N** heraus. Bei Stromausfall pausiert der Auftrag.
 
 | Betrieb | Zutaten | Ergebnis | Leistung |

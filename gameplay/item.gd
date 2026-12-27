@@ -11,7 +11,7 @@ enum ItemType {
 	KOHLE,
 	ERDE,
 	SETZLING,
-	EISEN, EISENBARREN, WERKZEUG, BAUTEIL
+	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE
 }
 
 const GRAVITY = 600.0
@@ -24,6 +24,7 @@ const FRICTION = 220.0
 
 var velocity := Vector2.ZERO
 var grounded := false
+var charge := 0.0
 var stack_count := 1
 var carrier: Node2D = null
 var pickup_timer := 0.0
@@ -187,6 +188,14 @@ func _draw():
 
 static func draw_icon(canvas: CanvasItem, kind: int):
 	match kind:
+		ItemType.BATTERIE:
+			canvas.draw_rect(Rect2(-5,-5,10,10), Color("#697f91"))
+			canvas.draw_rect(Rect2(-3,-3,6,6), Color("#90d97c"))
+			canvas.draw_rect(Rect2(-2,-7,4,2), Color("#efbf67"))
+		ItemType.WASSERPUMPE:
+			canvas.draw_rect(Rect2(-6,-4,12,8), Color("#63899f"))
+			canvas.draw_circle(Vector2.ZERO, 4, Color("#243445"))
+			canvas.draw_line(Vector2(-2,2),Vector2(2,-2),Color("#77defa"),2)
 
 		ItemType.STEIN:
 

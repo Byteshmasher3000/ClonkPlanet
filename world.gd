@@ -163,7 +163,7 @@ func spawn_coal_power_plant(x: int):
 	return plant
 
 func spawn_battery(x: int):
-	var surface_y = prepare_ground(x, 22)
+	var surface_y = prepare_ground(x, 8)
 	if surface_y < 0:
 		return null
 	var battery = BATTERY_SCENE.instantiate()
@@ -174,7 +174,7 @@ func spawn_battery(x: int):
 	return battery
 
 func spawn_water_pump(x: int):
-	var surface_y = prepare_ground(x, 18)
+	var surface_y = prepare_ground(x, 8)
 	if surface_y < 0:
 		return null
 	var pump = WATER_PUMP_SCENE.instantiate()

@@ -87,6 +87,8 @@ func get_connections() -> Array:
 # Position eines Stromanschlusses
 func get_connection_position(node: Node2D) -> Vector2:
 
+	if node.is_in_group("devices"):
+		return node.global_position + Vector2(0, -9 if node.is_in_group("batteries") else -8)
 	return node.global_position + Vector2(0, -16)
 
 

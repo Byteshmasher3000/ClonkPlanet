@@ -17,8 +17,8 @@ const OUTLET_RADIUS = 4
 const INTAKE_OFFSET = Vector2(-34, -7)
 const OUTLET_OFFSET = Vector2(30, -44)
 
-const INTAKE_PORT = Vector2(-14, -14)
-const OUTLET_PORT = Vector2(14, -24)
+const INTAKE_PORT = Vector2(-7, -7)
+const OUTLET_PORT = Vector2(7, -12)
 
 var enabled := false
 var pumping := false
@@ -48,7 +48,7 @@ var outlet_offsets: Array[Vector2i] = []
 
 
 func _ready():
-	add_to_group("buildings")
+	add_to_group("devices")
 	add_to_group("water_pumps")
 	add_to_group("power_consumers")
 
@@ -468,6 +468,7 @@ func _draw():
 	if irrigating and player_nearby:
 		draw_arc(outlet, SPRAY_RADIUS, 0, TAU, 48, Color("#8aecc3"), 1.0)
 
+	draw_set_transform(Vector2.ZERO, 0, Vector2(0.5, 0.5))
 	# Sockel und Pumpengehaeuse
 	draw_rect(Rect2(-16, -4, 32, 4), Color("#777B80"))
 	draw_rect(Rect2(-14, -28, 28, 24), Color("#50555B"))
@@ -495,6 +496,7 @@ func _draw():
 
 	draw_circle(Vector2(8, -24), 2.5, lamp)
 
+	draw_set_transform(Vector2.ZERO)
 	# Endpunkte bleiben sichtbar, auch wenn die Pumpe aus ist.
 	draw_circle(inlet, 3.0, Color("#4299D9"))
 	draw_circle(outlet, 3.0, Color("#287FC3"))

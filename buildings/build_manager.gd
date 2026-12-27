@@ -6,10 +6,15 @@ enum BuildingType {
 	KOHLEKRAFTWERK,
 	BATTERIE,
 	WASSERPUMPE,
-	WINDRAD, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT
+	WINDRAD, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT
 }
 
 const PLANS = {
+	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, 12: 1}],
+	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
+	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
+	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
+	BuildingType.BOOT: ["Boot", {3: 4}],
 	BuildingType.WINDRAD: ["Windrad", {0: 3, 3: 4, 10: 1}],
 	BuildingType.OFEN: ["Schmelzofen", {0: 4, 4: 5}],
 	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
@@ -180,6 +185,8 @@ func get_building_name() -> String:
 
 
 func get_half_width() -> int:
+	if selected_building >= BuildingType.AUFZUG:
+		return 24 if selected_building == BuildingType.BAND else 18
 	if selected_building == BuildingType.WINDRAD:
 		return 25
 
@@ -309,6 +316,16 @@ func update_preview():
 	preview_x = roundi(local_mouse.x)
 	preview_position = mouse_pos
 
+	if selected_building in [BuildingType.BATTERIE, BuildingType.WASSERPUMPE]:
+		preview_position = player.global_position
+		source_warehouse = find_material_warehouse()
+		var type = player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP
+		status_text = "Baumaterial fehlt"
+		if is_instance_valid(source_warehouse):
+			can_build = player.slot_for(type) >= 0
+			status_text = "Klick: Ins Inventar" if can_build else "Inventar voll"
+		return
+
 	var half_width = get_half_width()
 
 	if preview_x < half_width:
@@ -317,6 +334,29 @@ func update_preview():
 
 	if preview_x >= terrain.WIDTH - half_width:
 		status_text = "Zu nah am Weltrand"
+		return
+
+	if selected_building >= BuildingType.AUFZUG:
+		preview_position = mouse_pos.round()
+		var base := Vector2i(terrain.to_local(preview_position))
+		status_text = "Zu weit entfernt"
+		if player.global_position.distance_to(preview_position) > BUILD_REACH:
+			return
+		status_text = "Hände nicht frei"
+		if is_instance_valid(player.carried_item):
+			return
+		status_text = "Platz freihalten"
+		var height := 4 if selected_building == BuildingType.BAND else 24
+		for x in range(base.x - half_width, base.x + half_width):
+			for y in range(base.y - height, base.y):
+				if not terrain.is_inside(x, y) or terrain.is_solid(x, y):
+					return
+		for rig in get_tree().get_nodes_in_group("transport"):
+			if rig.global_position.distance_to(preview_position) < 16:
+				return
+		source_warehouse = find_material_warehouse()
+		can_build = is_instance_valid(source_warehouse)
+		status_text = "Linksklick: Bauen" if can_build else "Baumaterial fehlt"
 		return
 
 	var surface_y = world.find_surface(preview_x)
@@ -445,7 +485,7 @@ func check_building_distance() -> bool:
 	# mehreren Gruppen registriert sind.
 	var checked: Dictionary = {}
 
-	for group_name in ["buildings", "coal_power_plants", "wind_turbines", "batteries", "water_pumps"]:
+	for group_name in ["buildings", "coal_power_plants", "wind_turbines"]:
 
 		for building in get_tree().get_nodes_in_group(group_name):
 
@@ -547,6 +587,12 @@ func place_building():
 
 	match selected_building:
 
+		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:
+			building = preload("res://gameplay/transport.tscn").instantiate()
+			building.mode = selected_building - BuildingType.AUFZUG
+		BuildingType.MOTORLORE, BuildingType.BOOT:
+			building = preload("res://gameplay/cart.tscn").instantiate()
+			building.model = 1 if selected_building == BuildingType.MOTORLORE else 2
 		BuildingType.LAGERHAUS:
 			building = world.spawn_warehouse(preview_x)
 
@@ -556,11 +602,12 @@ func place_building():
 		BuildingType.KOHLEKRAFTWERK:
 			building = world.spawn_coal_power_plant(preview_x)
 
-		BuildingType.BATTERIE:
-			building = world.spawn_battery(preview_x)
-
-		BuildingType.WASSERPUMPE:
-			building = world.spawn_water_pump(preview_x)
+		BuildingType.BATTERIE, BuildingType.WASSERPUMPE:
+			var type = player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP
+			if player.slot_for(type) < 0:
+				return
+			building = world.spawn_item(type, player.global_position)
+			player.store_item(building, true)
 		BuildingType.WINDRAD:
 			building = world.spawn_wind_turbine(preview_x)
 		BuildingType.WASSERKRAFT:
@@ -605,15 +652,20 @@ func _draw():
 		preview_color = Color(0.3, 1.0, 0.3, 0.4)
 		outline_color = Color("#55FF55")
 
-	if selected_building == BuildingType.KOHLEKRAFTWERK:
+	if selected_building >= BuildingType.AUFZUG:
+		var height := 4 if selected_building == BuildingType.BAND else 24
+		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
+		draw_rect(bounds, preview_color)
+		draw_rect(bounds, outline_color, false)
+	elif selected_building == BuildingType.KOHLEKRAFTWERK:
 		draw_coal_preview(pos, preview_color, outline_color)
 	elif selected_building == BuildingType.WINDRAD:
 		draw_rect(Rect2(pos + Vector2(-4,-64), Vector2(8,64)), preview_color)
 		draw_arc(pos + Vector2(0,-64), 25, 0, TAU, 40, outline_color)
-	elif selected_building == BuildingType.BATTERIE:
-		draw_battery_preview(pos, preview_color, outline_color)
-	elif selected_building == BuildingType.WASSERPUMPE:
-		draw_pump_preview(pos, preview_color, outline_color)
+	elif selected_building in [BuildingType.BATTERIE, BuildingType.WASSERPUMPE]:
+		draw_set_transform(pos + Vector2(12,-14))
+		preload("res://gameplay/item.gd").draw_icon(self, player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP)
+		draw_set_transform(Vector2.ZERO)
 	else:
 		# Wand
 		draw_rect(
@@ -766,29 +818,3 @@ func draw_coal_preview(pos: Vector2, preview_color: Color, outline_color: Color)
 
 
 # Vorschau passend zum Batterie-Sockel, Gehaeuse und Kabelanschluss.
-func draw_battery_preview(pos: Vector2, preview_color: Color, outline_color: Color):
-
-	draw_rect(Rect2(pos + Vector2(-20, -4), Vector2(40, 4)), preview_color)
-	draw_rect(Rect2(pos + Vector2(-18, -32), Vector2(36, 28)), preview_color)
-	draw_rect(Rect2(pos + Vector2(-12, -36), Vector2(7, 4)), preview_color)
-	draw_rect(Rect2(pos + Vector2(5, -36), Vector2(7, 4)), preview_color)
-
-	draw_rect(Rect2(pos + Vector2(-14, -29), Vector2(28, 8)), outline_color, false, 1.0)
-	draw_circle(pos + Vector2(0, -16), 3.0, outline_color)
-
-	draw_rect(Rect2(pos + Vector2(-22, -38), Vector2(44, 38)), outline_color, false, 1.0)
-
-
-# Pumpengehaeuse in Originalgroesse; die Leitungen werden nach dem Bau gesetzt.
-func draw_pump_preview(pos: Vector2, preview_color: Color, outline_color: Color):
-
-	draw_rect(Rect2(pos + Vector2(-16, -4), Vector2(32, 4)), preview_color)
-	draw_rect(Rect2(pos + Vector2(-14, -28), Vector2(28, 24)), preview_color)
-
-	draw_line(pos + Vector2(-14, -14), pos + Vector2(-18, -14), outline_color, 2.0)
-	draw_line(pos + Vector2(14, -24), pos + Vector2(18, -24), outline_color, 2.0)
-
-	draw_arc(pos + Vector2(-6, -15), 6.0, 0.0, TAU, 18, outline_color, 1.0)
-	draw_circle(pos + Vector2(0, -16), 2.0, outline_color)
-
-	draw_rect(Rect2(pos + Vector2(-18, -31), Vector2(36, 31)), outline_color, false, 1.0)

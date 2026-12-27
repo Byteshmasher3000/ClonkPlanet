@@ -89,42 +89,25 @@ func start_production(type: int):
 	match type:
 
 		Product.BRETTER:
-
-			var warehouse = find_warehouse(1, 0)
-
-			if not is_instance_valid(warehouse):
-
+			if not consume_recipe({2: 1}):
 				status_text = "Holz fehlt"
 				return
-
-			warehouse.stored_wood -= 1
-			warehouse.queue_redraw()
 
 			production_duration = 3.0
 			status_text = "Bretter werden hergestellt"
 
 		Product.ZIEGEL:
-
-			if not player.consume_items(player.ITEM_EARTH, 2):
-
+			if not consume_recipe({7: 2}):
 				status_text = "Erde fehlt"
 				return
-
 
 			production_duration = 4.0
 			status_text = "Ziegel werden hergestellt"
 
 		Product.GOLDBARREN:
-
-			var warehouse = find_warehouse(0, 2)
-
-			if not is_instance_valid(warehouse):
-
+			if not consume_recipe({1: 2}):
 				status_text = "Gold fehlt"
 				return
-
-			warehouse.stored_gold -= 2
-			warehouse.queue_redraw()
 
 			production_duration = 6.0
 			status_text = "Gold wird verarbeitet"
@@ -138,36 +121,27 @@ func start_production(type: int):
 	refresh_power()
 
 
-# Lagerhaus mit Rohstoffen suchen
-func find_warehouse(
-	wood_cost: int,
-	gold_cost: int
-) -> Node2D:
-
-	var nearest: Node2D = null
-	var nearest_distance := INF
-
-	for warehouse in get_tree().get_nodes_in_group("warehouses"):
-
-		if warehouse.is_queued_for_deletion():
-			continue
-
-		if warehouse.stored_wood < wood_cost:
-			continue
-
-		if warehouse.stored_gold < gold_cost:
-			continue
-
-		var distance = global_position.distance_to(
-			warehouse.global_position
-		)
-
-		if distance < nearest_distance:
-
-			nearest = warehouse
-			nearest_distance = distance
-
-	return nearest
+# Erst alle Zutaten prüfen, dann aus Inventar und Lagern abbuchen.
+func consume_recipe(inputs: Dictionary) -> bool:
+	var depots = get_tree().get_nodes_in_group("warehouses").filter(func(d): return not d.is_queued_for_deletion())
+	depots.sort_custom(func(a,b): return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+	for id in inputs:
+		var available = player.count_items(id)
+		for depot in depots:
+			available += depot.get_stock(id)
+		if available < inputs[id]:
+			return false
+	for id in inputs:
+		var amount := mini(inputs[id], player.count_items(id))
+		player.consume_items(id, amount)
+		var remaining = inputs[id] - amount
+		for depot in depots:
+			if remaining == 0:
+				break
+			amount = mini(remaining, depot.get_stock(id))
+			depot.change_stock(id, -amount)
+			remaining -= amount
+	return true
 
 
 # Produktion abschliessen
@@ -269,38 +243,9 @@ func start_cart_production():
 	if production_active:
 		return
 
-	var nearest: Node2D = null
-	var nearest_distance := INF
-
-	for warehouse in get_tree().get_nodes_in_group("warehouses"):
-
-		if warehouse.is_queued_for_deletion():
-			continue
-
-		if warehouse.stored_planks < 4:
-			continue
-
-		if warehouse.stored_stone < 2:
-			continue
-
-		var distance = global_position.distance_to(
-			warehouse.global_position
-		)
-
-		if distance < nearest_distance:
-
-			nearest = warehouse
-			nearest_distance = distance
-
-	if not is_instance_valid(nearest):
-
+	if not consume_recipe({3: 4, 0: 2}):
 		status_text = "4 Bretter / 2 Stein fehlen"
 		return
-
-	nearest.stored_planks -= 4
-	nearest.stored_stone -= 2
-
-	nearest.queue_redraw()
 
 	production_type = Product.LORE
 	production_duration = 8.0

@@ -3,12 +3,13 @@ extends Node2D
 const CAPACITY = 1000.0
 const MAX_CHARGE_POWER = 60.0
 const MAX_DISCHARGE_POWER = 60.0
-const WIDTH = 36
-const HEIGHT = 32
+const WIDTH = 16
+const HEIGHT = 15
 
 var power_manager: Node2D
 
 func _ready():
+	add_to_group("devices")
 	add_to_group("batteries")
 	add_to_group("power_storages")
 	z_index = -1
@@ -54,23 +55,11 @@ func _draw():
 	elif ratio <= 0.45:
 		charge_color = Color("#E7C56D")
 
-	# Sockel und Metallgehaeuse
-	draw_rect(Rect2(-20, -4, 40, 4), Color("#777B80"))
-	draw_rect(Rect2(-18, -32, 36, 28), Color("#50555B"))
-	draw_rect(Rect2(-18, -32, 36, 3), Color("#AEB3B8"))
-	draw_rect(Rect2(-18, -32, 36, 28), Color("#303238"), false, 1.0)
-
-	# Zwei Anschlusskappen auf dem Gehaeuse
-	draw_rect(Rect2(-12, -36, 7, 4), Color("#D9534F"))
-	draw_rect(Rect2(5, -36, 7, 4), Color("#34383E"))
-
-	# Ladeanzeige am Gehaeuse
-	draw_rect(Rect2(-14, -29, 28, 8), Color("#202830"))
-	draw_rect(Rect2(-13, -28, 26 * ratio, 6), charge_color)
-
-	# Gemeinsamer Kabelanschluss auf Hoehe der anderen Gebaeude
-	draw_circle(Vector2(0, -16), 5, Color("#34383E"))
-	draw_circle(Vector2(0, -16), 3, Color("#E7C56D"))
-
-	# Beschriftung
-	draw_string(ThemeDB.fallback_font, Vector2(-14, -6), "AKKU", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#E5E7EB"))
+	draw_rect(Rect2(-8,-14,16,14), Color("#263746"))
+	draw_rect(Rect2(-7,-13,14,12), Color("#667989"))
+	draw_rect(Rect2(-6,-16,4,2), Color("#e75c4d"))
+	draw_rect(Rect2(2,-16,4,2), Color("#303238"))
+	draw_rect(Rect2(-6,-5,12,3), Color("#172431"))
+	draw_rect(Rect2(-6,-5,12*ratio,3), charge_color)
+	draw_circle(Vector2(0,-9), 3, Color("#243241"))
+	draw_circle(Vector2(0,-9), 1.6, Color("#ffcf66"))
