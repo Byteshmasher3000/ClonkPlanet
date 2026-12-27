@@ -9,13 +9,30 @@ mit dem Renderer GL Compatibility.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
 
-## Gelände und Wasser speichern
+## Spielstände
 
-**F1** pausiert das Spiel und öffnet das Speichermenü. **Esc** schließt
-den aktuellen Dialog oder setzt das Spiel fort. Das Menü nutzt denselben
-Speicherplatz wie Strg+F11 und Strg+F12 (`user://saves/world_test.save`).
-Beim Laden werden nur Gelände und Wasser wiederhergestellt. Spieler,
-Gebäude und Gegenstände behalten ihren aktuellen Zustand.
+**F1** pausiert das Spiel und öffnet das Menü. Wähle einen von fünf
+Spielständen zum Speichern oder Laden. **Esc** schließt den Dialog oder
+setzt das Spiel fort. **Strg+F11** und **Strg+F12** öffnen die Speicher-
+und Ladefunktion für den zuletzt ausgewählten Platz.
+
+Alle fünf Minuten laufender Spielzeit aktualisiert das Spiel einen
+separaten automatischen Speicherstand. Du kannst ihn im Menü laden.
+Beim Laden gehen ungesicherte Änderungen verloren.
+
+Unter `user://saves/` liegen `slot_1.save` bis `slot_5.save` und `auto.save`.
+Sie enthalten Gelände, Wasser, Spieler, Rohstoffe, Gegenstände, Bäume,
+Loren, Gebäude, Produktion, Pumpenleitungen und Stromnetz. Die alten
+Testdateien für einzelne Teile der Welt bleiben separat und können
+im neuen Menü nicht geladen werden.
+
+## Speichern und Laden testen
+
+Öffne [save_roundtrip.tscn](tests/save_roundtrip.tscn) und starte die
+Testszene mit **F6**. Alternativ nach dem Projektimport im Projektordner
+`godot --headless res://tests/save_roundtrip.tscn --quit-after 30` ausführen.
+Der Test schreibt ausschließlich in `user://save_tests/`. Bei Erfolg
+erscheint `PASS save_roundtrip` ohne Skriptfehler in der Ausgabe.
 
 ## Orientierung im Projekt
 

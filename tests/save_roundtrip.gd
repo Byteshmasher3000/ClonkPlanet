@@ -1,0 +1,106 @@
+extends Node
+
+# Testdaten bleiben von den echten Spielständen getrennt.
+func _ready():
+	call_deferred("run")
+
+
+func run():
+	SaveManager.slot_directory = "user://save_tests/%d/" % Time.get_ticks_usec()
+	if DirAccess.make_dir_recursive_absolute(SaveManager.slot_directory) != OK:
+		get_tree().quit(2)
+		return
+	var world = get_parent()
+	var hud = world.get_node("HUD")
+	var event := InputEventKey.new()
+	event.keycode = KEY_F1
+	event.pressed = true
+	world.get_viewport().push_input(event)
+	assert(get_tree().paused and hud.slot_picker.item_count == 6)
+	var player = world.get_node("Player")
+	var power = world.get_node("PowerManager")
+	var buildings = world.get_node("BuildingManager")
+	var cables = world.get_node("CableManager")
+	buildings.register_buildings()
+	player.health = 42
+	player.oxygen = 9.5
+	player.collected_earth = 413
+	player.coal_buffer = 38
+	player.carried_item = world.spawn_item(6, Vector2(63, 24))
+	player.carried_item.carrier = player
+	var tree = get_tree().get_first_node_in_group("trees")
+	tree.is_cut = true
+	tree.regrow_timer = 23.0
+	var cart = get_tree().get_first_node_in_group("carts")
+	cart.cargo[4] = 7
+	var warehouse = get_tree().get_first_node_in_group("warehouses")
+	warehouse.stored_wood = 14
+	buildings.building_states[warehouse].health = 28.0
+	var workshop = get_tree().get_first_node_in_group("workshops")
+	workshop.production_active = true
+	workshop.production_timer = 0.75
+	power.set_demand(workshop, workshop.get_power_demand())
+	var pump = get_tree().get_first_node_in_group("water_pumps")
+	pump.enabled = true
+	pump.intake_position += Vector2i(1, 2)
+	pump.outlet_position += Vector2i(3, 4)
+	var battery = get_tree().get_first_node_in_group("batteries")
+	power.storages[battery].energy = 368.0
+	var wind = get_tree().get_first_node_in_group("wind_turbines")
+	wind.wind_timer = 3.0
+	var coal = get_tree().get_first_node_in_group("coal_power_plants")
+	coal.burn_remaining = 12.0
+	cables.cables.append({"a": wind, "b": battery})
+	cables.cables.append({"a": wind, "b": workshop})
+	cables.update_networks()
+	var original = SaveManager.Snapshot.capture(world)
+	hud.save_button.pressed.emit()
+	assert(not hud.load_button.disabled)
+	hud.save_button.pressed.emit()
+	assert(hud.confirmation.visible)
+	hud.confirmation.hide()
+	player.health = 11
+	world.spawn_item(3, Vector2.ZERO)
+	world.get_node("Terrain").set_terrain_material(0, 0, 1)
+	var empty_water: Array[Vector2i] = []
+	world.get_node("Water").restore_water_positions(empty_water)
+	warehouse.free()
+	assert(SaveManager.save_game(world, 2))
+	SaveManager.elapsed = 299.0
+	SaveManager._process(2.0)
+	assert(FileAccess.file_exists(SaveManager.slot_path(0)))
+	hud.load_button.pressed.emit()
+	assert(hud.confirmation.visible)
+	hud.confirmation.confirmed.emit()
+	hud.confirmation.hide()
+	assert(player.health == 42 and player.carried_item.carrier == player)
+	var restored = SaveManager.Snapshot.capture(world)
+	for key in original:
+		if original[key] != restored[key]:
+			print("DIFFERENCE ", key)
+			if key == "objects":
+				for i in original.objects.size():
+					if original.objects[i] != restored.objects[i]:
+						print(original.objects[i], restored.objects[i])
+		assert(original[key] == restored[key])
+	assert(power.producers[cables.cables[0].a].network == power.storages[cables.cables[0].b].network)
+	assert(SaveManager.load_game(world, 0))
+	assert(player.health == 11 and get_tree().get_nodes_in_group("warehouses").is_empty())
+	assert(SaveManager.save_game(world, 2))
+	var file = FileAccess.open(SaveManager.slot_path(2), FileAccess.READ_WRITE)
+	file.seek_end(-1)
+	var byte = file.get_8()
+	file.seek_end(-1)
+	file.store_8(byte ^ 1)
+	file.close()
+	assert(not SaveManager.load_game(world, 2) and player.health == 11)
+	assert(SaveManager.load_game(world, 1))
+	assert(player.health == 42 and get_tree().get_nodes_in_group("warehouses").size() == 1)
+	event.keycode = KEY_ESCAPE
+	world.get_viewport().push_input(event)
+	await get_tree().process_frame
+	assert(not get_tree().paused)
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	print("PASS save_roundtrip")
+	get_tree().quit()

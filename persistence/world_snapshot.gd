@@ -1,0 +1,217 @@
+extends RefCounted
+
+# Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
+const SCENES = {
+	"item": preload("res://gameplay/item.tscn"),
+	"cart": preload("res://gameplay/cart.tscn"),
+	"tree": preload("res://environment/tree.tscn"),
+	"warehouse": preload("res://buildings/warehouse.tscn"),
+	"workshop": preload("res://buildings/workshop.tscn"),
+	"water_pump": preload("res://buildings/water_pump.tscn"),
+	"coal_power_plant": preload("res://power/coal_power_plant.tscn"),
+	"wind_turbine": preload("res://power/wind_turbine.tscn"),
+	"battery": preload("res://power/battery.tscn"),
+}
+const FIELDS = {
+	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius collected_earth collected_stone collected_gold stone_buffer gold_buffer coal_buffer brick_mining_buffer",
+	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
+	"BuildManager": "selected_building build_mode",
+	"BuildingManager": "check_timer",
+	"Water": "simulation_timer flow_direction",
+	"PowerManager": "update_timer storage_step",
+	"CableManager": "network_timer",
+	"item": "item_type velocity grounded pickup_timer",
+	"cart": "cargo selected_cargo velocity grounded wheel_rotation grabbed",
+	"tree": "health growth is_cut is_falling fall_progress fall_direction regrow_timer hit_timer",
+	"warehouse": "stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal",
+	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
+	"water_pump": "enabled pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
+	"coal_power_plant": "stored_coal burn_remaining current_power smoke_timer flame_time",
+	"wind_turbine": "wind_strength target_wind wind_timer rotor_angle current_power",
+	"battery": "",
+}
+const FIXED = ["Player", "TerrainBuilder", "BuildManager", "BuildingManager", "Water", "PowerManager", "CableManager"]
+const PORTS = ["battery", "wind_turbine", "coal_power_plant", "workshop", "water_pump"]
+
+
+static func kind_of(node) -> String:
+	var kind = node.scene_file_path.get_file().get_basename()
+	if SCENES.has(kind) and SCENES[kind].resource_path == node.scene_file_path:
+		return kind
+	return ""
+
+
+static func fields(kind: String) -> PackedStringArray:
+	var names = FIELDS[kind].split(" ", false)
+	if SCENES.has(kind):
+		names.append("position")
+		names.append("z_index")
+	return names
+
+
+static func capture_fields(node, kind: String) -> Dictionary:
+	var values := {}
+	for key in fields(kind):
+		values[key] = node.get(key)
+	return values.duplicate(true)
+
+
+static func capture(world) -> Dictionary:
+	var buildings = world.get_node("BuildingManager")
+	var power = world.get_node("PowerManager")
+	var water = world.get_node("Water")
+	buildings.register_buildings()
+	var state = {
+		"terrain": world.get_node("Terrain").materials.duplicate(),
+		"water": water.water_pixels.keys(),
+		"active": water.active_pixels.keys(),
+		"objects": [], "cables": [],
+	}
+	for key in FIXED:
+		state[key] = capture_fields(world.get_node(key), key)
+	var ids := {}
+	for node in world.get_children():
+		var kind := kind_of(node)
+		if kind.is_empty() or node.is_queued_for_deletion():
+			continue
+		ids[node] = state.objects.size()
+		var record = {"kind": kind, "values": capture_fields(node, kind)}
+		if buildings.building_states.has(node):
+			record.damage = buildings.building_states[node].duplicate()
+		if power.storages.has(node):
+			record.energy = power.storages[node].energy
+		if power.consumers.has(node):
+			record.demand = power.consumers[node].demand
+		state.objects.append(record)
+	state.carried = ids.get(world.get_node("Player").carried_item, -1)
+	for cable in world.get_node("CableManager").cables:
+		if ids.has(cable.a) and ids.has(cable.b):
+			state.cables.append(Vector2i(ids[cable.a], ids[cable.b]))
+	return state
+
+
+static func valid_fields(node, kind, values) -> bool:
+	if not values is Dictionary:
+		return false
+	for key in fields(kind):
+		if not values.has(key) or typeof(values[key]) != typeof(node.get(key)):
+			return false
+	return true
+
+
+static func validate(world, state: Dictionary) -> bool:
+	var terrain = world.get_node("Terrain")
+	if not state.get("terrain") is PackedByteArray or state.terrain.size() != terrain.WIDTH * terrain.HEIGHT:
+		return false
+	for key in ["water", "active", "objects", "cables"]:
+		if not state.get(key) is Array:
+			return false
+	if state.water.size() > world.get_node("Water").MAX_WATER_PIXELS:
+		return false
+	var seen := {}
+	for pos in state.water:
+		if not pos is Vector2i or not terrain.is_inside(pos.x, pos.y) or seen.has(pos):
+			return false
+		if state.terrain[pos.y * terrain.WIDTH + pos.x] != terrain.MaterialType.LUFT:
+			return false
+		seen[pos] = true
+	for pos in state.active:
+		if not seen.has(pos):
+			return false
+	for key in FIXED:
+		if not valid_fields(world.get_node(key), key, state.get(key)):
+			return false
+	for record in state.objects:
+		if not record is Dictionary or not SCENES.has(record.get("kind")):
+			return false
+		var sample = SCENES[record.kind].instantiate()
+		var valid := valid_fields(sample, record.kind, record.get("values"))
+		sample.free()
+		if not valid:
+			return false
+		if record.kind == "cart" and (record.values.cargo.size() != 7 or record.values.selected_cargo not in range(7)):
+			return false
+		if record.kind == "item" and record.values.item_type not in range(7):
+			return false
+		if record.kind == "battery" and not record.get("energy") is float:
+			return false
+		if record.kind in ["workshop", "water_pump"] and not record.get("demand") is float:
+			return false
+		if record.has("damage"):
+			if not record.damage is Dictionary:
+				return false
+			for key in ["health", "max_health", "support"]:
+				if typeof(record.damage.get(key)) not in [TYPE_FLOAT, TYPE_INT]:
+					return false
+	if not state.get("carried") is int or state.carried < -1 or state.carried >= state.objects.size():
+		return false
+	if state.carried >= 0 and state.objects[state.carried].kind != "item":
+		return false
+	for edge in state.cables:
+		if not edge is Vector2i or edge.x == edge.y:
+			return false
+		for index in [edge.x, edge.y]:
+			if index < 0 or index >= state.objects.size() or state.objects[index].kind not in PORTS:
+				return false
+	return true
+
+
+static func apply_fields(node, kind, values) -> void:
+	for key in fields(kind):
+		node.set(key, values[key])
+	node.queue_redraw()
+
+
+static func restore(world, state: Dictionary) -> bool:
+	if not validate(world, state):
+		return false
+	var water = world.get_node("Water")
+	var positions: Array[Vector2i] = []
+	positions.assign(state.water)
+	if world.get_node("Terrain").restore_materials(state.terrain) < 0:
+		return false
+	if not water.restore_water_positions(positions):
+		return false
+	water.active_pixels.clear()
+	for pos in state.active:
+		water.active_pixels[pos] = true
+	var player = world.get_node("Player")
+	var buildings = world.get_node("BuildingManager")
+	var cables = world.get_node("CableManager")
+	var power = world.get_node("PowerManager")
+	player.carried_item = null
+	cables.selected_connection = null
+	cables.cables.clear()
+	buildings.building_states.clear()
+	buildings.particles.clear()
+	world.get_node("BuildManager").source_warehouse = null
+	for node in world.get_children():
+		if not kind_of(node).is_empty():
+			world.remove_child(node)
+			node.queue_free()
+	for key in FIXED:
+		apply_fields(world.get_node(key), key, state[key])
+	# _ready registriert Stromanschlüsse und setzt Pumpenpositionen zurück.
+	# Daher erst danach die gespeicherten Werte und Verbindungen einsetzen.
+	var nodes := []
+	for record in state.objects:
+		var node = SCENES[record.kind].instantiate()
+		world.add_child(node)
+		nodes.append(node)
+		apply_fields(node, record.kind, record.values)
+		if record.has("damage"):
+			buildings.building_states[node] = record.damage.duplicate()
+		if record.kind == "battery":
+			power.storages[node].energy = record.energy
+		if power.producers.has(node):
+			power.set_production(node, node.current_power)
+		if power.consumers.has(node):
+			power.set_demand(node, record.demand)
+	if state.carried >= 0:
+		player.carried_item = nodes[state.carried]
+		player.carried_item.carrier = player
+	for edge in state.cables:
+		cables.cables.append({"a": nodes[edge.x], "b": nodes[edge.y]})
+	cables.update_networks()
+	player.get_node("Camera2D").reset_smoothing()
+	return true

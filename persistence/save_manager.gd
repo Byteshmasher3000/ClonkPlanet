@@ -30,47 +30,103 @@ func create_save_directory() -> bool:
 	return true
 
 
-# Vorlaeufige Testtaste, bis das Speichermenue existiert.
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.ctrl_pressed and event.keycode in [KEY_F11, KEY_F12]:
-			var world = get_tree().current_scene
-			if is_instance_valid(world):
-				var terrain = world.get_node_or_null("Terrain")
-				var water = world.get_node_or_null("Water")
-				if is_instance_valid(terrain) and is_instance_valid(water):
-					if event.keycode == KEY_F11:
-						save_world_layers(terrain, water)
-					else:
-						load_world_layers(terrain, water)
-					get_viewport().set_input_as_handled()
-			return
-		if event.keycode in [KEY_F4, KEY_F11, KEY_F12] and event.shift_pressed:
-			var world = get_tree().current_scene
-			if is_instance_valid(world):
-				var water = world.get_node_or_null("Water")
-				var terrain = world.get_node_or_null("Terrain")
-				if is_instance_valid(water) and is_instance_valid(terrain):
-					if event.keycode == KEY_F4:
-						save_water(water, terrain)
-					elif event.keycode == KEY_F11:
-						read_water(water, terrain)
-					else:
-						load_water(water, terrain)
-					get_viewport().set_input_as_handled()
-			return
-		if event.keycode in [KEY_F4, KEY_F11, KEY_F12]:
-			var world = get_tree().current_scene
-			if is_instance_valid(world):
-				var terrain = world.get_node_or_null("Terrain")
-				if is_instance_valid(terrain):
-					if event.keycode == KEY_F4:
-						save_terrain(terrain)
-					elif event.keycode == KEY_F11:
-						read_terrain(terrain)
-					else:
-						load_terrain(terrain)
-					get_viewport().set_input_as_handled()
+const Snapshot = preload("res://persistence/world_snapshot.gd")
+const SLOT_COUNT = 5
+const AUTO_SLOT = 0
+const AUTO_INTERVAL = 300.0
+const FORMAT_VERSION = 2
+const MAX_BYTES = 67108864
+var elapsed := 0.0
+var slot_directory := SAVE_DIRECTORY
+signal autosaved(success: bool)
+
+
+func _process(delta: float) -> void:
+	var world = get_tree().current_scene
+	if world == null or not world.has_node("Terrain") or not world.has_node("Player"):
+		return
+	elapsed += delta
+	if elapsed >= AUTO_INTERVAL:
+		elapsed = 0.0
+		autosaved.emit(save_game(world, AUTO_SLOT))
+
+
+func slot_path(slot: int) -> String:
+	return slot_directory + ("auto.save" if slot == AUTO_SLOT else "slot_%d.save" % slot)
+
+
+func digest(data: PackedByteArray) -> PackedByteArray:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(data)
+	return context.finish()
+
+
+func save_game(world, slot: int) -> bool:
+	if is_saving or is_loading or slot < 0 or slot > SLOT_COUNT or not create_save_directory():
+		return false
+	is_saving = true
+	var state := Snapshot.capture(world)
+	var success := Snapshot.validate(world, state) and write_slot(slot_path(slot), state)
+	is_saving = false
+	return success
+
+
+func write_slot(path: String, state: Dictionary) -> bool:
+	var raw := var_to_bytes(state)
+	if raw.size() > MAX_BYTES:
+		return false
+	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
+	if packed.is_empty():
+		return false
+	var temp := path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_32(WORLD_MAGIC)
+	file.store_32(FORMAT_VERSION)
+	file.store_32(raw.size())
+	file.store_buffer(digest(packed))
+	file.store_buffer(packed)
+	file.flush()
+	var ok := file.get_error() == OK and file.get_length() == packed.size() + 44
+	file.close()
+	if not ok:
+		return false
+	var dir := DirAccess.open(path.get_base_dir())
+	return dir != null and dir.rename(temp.get_file(), path.get_file()) == OK
+
+
+func read_slot(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() <= 44 or file.get_length() > MAX_BYTES + 44:
+		return {}
+	if file.get_32() != WORLD_MAGIC or file.get_32() != FORMAT_VERSION:
+		return {}
+	var size := file.get_32()
+	if size <= 0 or size > MAX_BYTES:
+		return {}
+	var checksum := file.get_buffer(32)
+	var packed := file.get_buffer(file.get_length() - 44)
+	if packed.is_empty() or checksum != digest(packed):
+		return {}
+	var raw := packed.decompress(size, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != size:
+		return {}
+	var state = bytes_to_var(raw)
+	return state if state is Dictionary else {}
+
+
+func load_game(world, slot: int) -> bool:
+	if is_loading or is_saving or slot < 0 or slot > SLOT_COUNT:
+		return false
+	is_loading = true
+	var state := read_slot(slot_path(slot))
+	var success := not state.is_empty() and Snapshot.restore(world, state)
+	is_loading = false
+	if success:
+		elapsed = 0.0
+	return success
 
 
 func save_terrain(terrain) -> bool:

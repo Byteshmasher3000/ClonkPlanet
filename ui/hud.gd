@@ -22,6 +22,10 @@ var save_status := Label.new()
 var load_button := Button.new()
 var confirmation := ConfirmationDialog.new()
 var pending_save := false
+var slot_picker := OptionButton.new()
+var save_button := Button.new()
+var notification := Label.new()
+var notification_time := 0.0
 
 
 func _ready():
@@ -55,15 +59,20 @@ func create_save_menu() -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	var title := Label.new()
-	title.text = "Gelände und Wasser"
+	title.text = "Spielstände"
 	title.add_theme_font_size_override("font_size", 24)
 	column.add_child(title)
 	var hint := Label.new()
-	hint.text = "Spieler, Gebäude und Gegenstände bleiben\nbeim Laden auf ihrem aktuellen Stand."
+	hint.text = "Automatische Sicherung alle 5 Spielminuten"
 	column.add_child(hint)
-	var save_button := Button.new()
+	column.add_child(slot_picker)
+	slot_picker.item_selected.connect(select_slot)
+	notification.position = Vector2(16, 480)
+	notification.add_theme_constant_override("outline_size", 4)
+	add_child(notification)
+	SaveManager.autosaved.connect(show_autosave)
 	save_button.text = "Speichern"
-	save_button.pressed.connect(request_layer_save)
+	save_button.pressed.connect(request_save)
 	column.add_child(save_button)
 	load_button.text = "Laden"
 	load_button.pressed.connect(show_save_confirmation.bind(false))
@@ -79,18 +88,46 @@ func create_save_menu() -> void:
 	column.add_child(resume)
 	save_menu.add_child(confirmation)
 	confirmation.cancel_button_text = "Abbrechen"
-	confirmation.confirmed.connect(func(): apply_layer_action(pending_save))
+	confirmation.confirmed.connect(func(): apply_slot_action(pending_save))
 
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_F1 and not get_tree().paused:
-		get_viewport().set_input_as_handled()
-		get_tree().paused = true
-		save_menu.show()
-		load_button.disabled = not FileAccess.file_exists(SaveManager.WORLD_TEST_PATH)
-		save_status.text = "Noch kein Speicherstand." if load_button.disabled else "Speicherstand vorhanden."
+	var quick: bool = event.ctrl_pressed and event.keycode in [KEY_F11, KEY_F12]
+	if get_tree().paused or (event.keycode != KEY_F1 and not quick):
+		return
+	get_viewport().set_input_as_handled()
+	get_tree().paused = true
+	refresh_slots(maxi(0, slot_picker.selected))
+	save_menu.show()
+	if quick:
+		if event.keycode == KEY_F11:
+			request_save()
+		elif not load_button.disabled:
+			show_save_confirmation(false)
+
+
+func refresh_slots(index: int) -> void:
+	slot_picker.clear()
+	for i in range(SaveManager.SLOT_COUNT + 1):
+		var slot := (i + 1) % (SaveManager.SLOT_COUNT + 1)
+		var path := SaveManager.slot_path(slot)
+		var title := "Automatisch" if slot == 0 else "Spielstand %d" % slot
+		var stamp := "Leer"
+		if FileAccess.file_exists(path):
+			var time := FileAccess.get_modified_time(path) + int(Time.get_time_zone_from_system().bias) * 60
+			stamp = Time.get_datetime_string_from_unix_time(time, true)
+		slot_picker.add_item(title + "   ·   " + stamp, slot)
+	slot_picker.select(index)
+	select_slot(index)
+
+
+func select_slot(index: int) -> void:
+	var slot := slot_picker.get_item_id(index)
+	save_button.disabled = slot == SaveManager.AUTO_SLOT
+	load_button.disabled = not FileAccess.file_exists(SaveManager.slot_path(slot))
+	save_status.text = "Nur zum Laden" if save_button.disabled else "Spiel pausiert"
 
 
 func close_save_menu() -> void:
@@ -98,32 +135,41 @@ func close_save_menu() -> void:
 	get_tree().paused = false
 
 
-func request_layer_save() -> void:
-	if FileAccess.file_exists(SaveManager.WORLD_TEST_PATH):
-		show_save_confirmation(true)
+func request_save() -> void:
+	if save_button.disabled:
+		return
+	if load_button.disabled:
+		apply_slot_action(true)
 	else:
-		apply_layer_action(true)
+		show_save_confirmation(true)
 
 
 func show_save_confirmation(saving: bool) -> void:
 	confirmation.title = "Speichern" if saving else "Laden"
-	confirmation.dialog_text = "Speicherstand überschreiben?" if saving else "Aktuelles Gelände und Wasser ersetzen?"
+	confirmation.dialog_text = "Spielstand überschreiben?" if saving else "Aktuelle Welt ersetzen? Ungesicherte Änderungen gehen verloren."
 	confirmation.ok_button_text = "Überschreiben" if saving else "Laden"
 	pending_save = saving
 	confirmation.popup_centered()
 
 
-func apply_layer_action(saving: bool) -> void:
-	var terrain = $"../Terrain"
-	var water = $"../Water"
+func apply_slot_action(saving: bool) -> void:
+	var slot := slot_picker.get_selected_id()
+	var ok := SaveManager.save_game(get_parent(), slot) if saving else SaveManager.load_game(get_parent(), slot)
+	refresh_slots(slot_picker.selected)
 	if saving:
-		save_status.text = "Gespeichert." if SaveManager.save_world_layers(terrain, water) else "Speichern fehlgeschlagen."
+		save_status.text = "Spiel gespeichert." if ok else "Speichern fehlgeschlagen."
 	else:
-		save_status.text = "Geladen." if SaveManager.load_world_layers(terrain, water) else "Laden fehlgeschlagen."
-	load_button.disabled = not FileAccess.file_exists(SaveManager.WORLD_TEST_PATH)
+		save_status.text = "Spiel geladen." if ok else "Spielstand fehlt oder ist beschädigt."
+
+
+func show_autosave(success: bool) -> void:
+	notification.text = "Automatisch gespeichert" if success else "Automatisches Speichern fehlgeschlagen"
+	notification_time = 4.0
 
 
 func _process(_delta):
+	notification_time = maxf(0.0, notification_time - _delta)
+	notification.visible = notification_time > 0.0
 	update_oxygen_display()
 	update_power_display()
 	var earth_amount = floori(
