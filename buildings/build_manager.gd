@@ -4,13 +4,21 @@ enum BuildingType {
 	LAGERHAUS,
 	WERKSTATT,
 	KOHLEKRAFTWERK,
-	BATTERIE,
-	WASSERPUMPE,
-	WINDRAD, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT
+	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT
 }
 
+const Materials = preload("res://gameplay/materials.gd")
+const Item = preload("res://gameplay/item.gd")
+const DEVICES = {
+	Item.ItemType.BATTERIE: {0: 3, 4: 2, 5: 1},
+	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
+}
 const PLANS = {
-	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, 12: 1}],
+	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
+	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
+	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
+	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
 	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
 	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
@@ -23,9 +31,7 @@ const PLANS = {
 }
 
 func costs() -> Dictionary:
-	if selected_building in PLANS:
-		return PLANS[selected_building][1]
-	return {2: get_wood_cost(), 0: get_stone_cost(), 3: get_plank_cost(), 4: get_brick_cost(), 5: get_bar_cost()}
+	return PLANS[selected_building][1]
 
 
 const BUILD_REACH = 100.0
@@ -33,21 +39,6 @@ const MAX_GROUND_DIFFERENCE = 8
 const MAX_GRADING = 38
 const BANK = 8
 var grade: Array[Vector3i] = []
-
-# Baukosten Kohlekraftwerk (vorlaeufige Spielbalance).
-const COAL_STONE_COST = 6
-const COAL_BRICK_COST = 6
-const COAL_BAR_COST = 2
-
-# Baukosten der Batterie.
-const BATTERY_STONE_COST = 3
-const BATTERY_BRICK_COST = 2
-const BATTERY_BAR_COST = 1
-
-# Baukosten der Wasserpumpe.
-const PUMP_STONE_COST = 2
-const PUMP_PLANK_COST = 2
-const PUMP_BAR_COST = 1
 
 var selected_building := BuildingType.LAGERHAUS
 
@@ -59,7 +50,7 @@ var preview_x := 0
 
 var status_text := ""
 
-var source_warehouse: Node2D = null
+var stock: Materials
 
 @onready var world = get_parent()
 @onready var player = world.get_node("Player")
@@ -147,9 +138,7 @@ func toggle_build_mode():
 		build_mode = false
 		return
 
-	if is_instance_valid(player.carried_item):
-		return
-
+	player.select_hand(-1)
 	player.selected_slot = 3
 	build_mode = true
 
@@ -157,31 +146,13 @@ func toggle_build_mode():
 # Mausrad in beide Richtungen durch die Gebaeudetypen schalten.
 func cycle_building(direction: int):
 
-	selected_building = wrapi(selected_building + direction, 0, BuildingType.size()) as BuildingType
+	var plans := BuildingType.values()
+	var index := wrapi(plans.find(selected_building) + direction, 0, plans.size())
+	selected_building = plans[index] as BuildingType
 
 
 func get_building_name() -> String:
-	if selected_building in PLANS:
-		return PLANS[selected_building][0]
-
-	match selected_building:
-
-		BuildingType.LAGERHAUS:
-			return "Lagerhaus"
-
-		BuildingType.WERKSTATT:
-			return "Werkstatt"
-
-		BuildingType.KOHLEKRAFTWERK:
-			return "Kohlekraftwerk"
-
-		BuildingType.BATTERIE:
-			return "Batterie"
-
-		BuildingType.WASSERPUMPE:
-			return "Wasserpumpe"
-
-	return ""
+	return PLANS[selected_building][0]
 
 
 func get_half_width() -> int:
@@ -202,129 +173,39 @@ func get_half_width() -> int:
 			# Entspricht world.spawn_coal_power_plant().
 			return 48
 
-		BuildingType.BATTERIE:
-			# Entspricht world.spawn_battery().
-			return 22
-
-		BuildingType.WASSERPUMPE:
-			# Entspricht world.spawn_water_pump().
-			return 18
-
 	return 40
 
 
-func get_wood_cost() -> int:
-
-	if selected_building == BuildingType.LAGERHAUS:
-		return 5
-
-	return 0
-
-
-func get_stone_cost() -> int:
-
-	match selected_building:
-
-		BuildingType.LAGERHAUS:
-			return 3
-
-		BuildingType.WERKSTATT:
-			return 4
-
-		BuildingType.KOHLEKRAFTWERK:
-			return COAL_STONE_COST
-
-		BuildingType.BATTERIE:
-			return BATTERY_STONE_COST
-
-		BuildingType.WASSERPUMPE:
-			return PUMP_STONE_COST
-
-	return 0
-
-
-func get_plank_cost() -> int:
-
-	if selected_building == BuildingType.WERKSTATT:
-		return 4
-
-	if selected_building == BuildingType.WASSERPUMPE:
-		return PUMP_PLANK_COST
-
-	return 0
-
-
-func get_brick_cost() -> int:
-
-	if selected_building == BuildingType.KOHLEKRAFTWERK:
-		return COAL_BRICK_COST
-
-	if selected_building == BuildingType.BATTERIE:
-		return BATTERY_BRICK_COST
-
-	return 0
-
-
-func get_bar_cost() -> int:
-
-	if selected_building == BuildingType.KOHLEKRAFTWERK:
-		return COAL_BAR_COST
-
-	if selected_building == BuildingType.BATTERIE:
-		return BATTERY_BAR_COST
-
-	if selected_building == BuildingType.WASSERPUMPE:
-		return PUMP_BAR_COST
-
-	return 0
-
-
 func get_cost_text() -> String:
-	if selected_building in PLANS:
-		var labels := PackedStringArray()
-		var materials := costs()
-		for id in materials:
-			labels.append("%d %s" % [materials[id], preload("res://buildings/warehouse.gd").ITEM_NAMES[id]])
-		return " / ".join(labels)
+	var labels := PackedStringArray()
+	var recipe := costs()
+	for id in recipe:
+		labels.append("%s %d/%d" % [preload("res://buildings/warehouse.gd").ITEM_NAMES[id], stock.count(id), recipe[id]])
+	return "  ·  ".join(labels)
 
-	match selected_building:
 
-		BuildingType.LAGERHAUS:
-			return "%d Holz / %d Stein" % [get_wood_cost(), get_stone_cost()]
-
-		BuildingType.WERKSTATT:
-			return "%d Bretter / %d Stein" % [get_plank_cost(), get_stone_cost()]
-
-		BuildingType.KOHLEKRAFTWERK, BuildingType.BATTERIE:
-			return "%d Stein / %d Ziegel / %d Goldbarren" % [get_stone_cost(), get_brick_cost(), get_bar_cost()]
-
-		BuildingType.WASSERPUMPE:
-			return "%d Stein / %d Bretter / %d Goldbarren" % [get_stone_cost(), get_plank_cost(), get_bar_cost()]
-
-	return ""
+func craft_device(id: int) -> bool:
+	if not DEVICES.has(id) or player.is_dead or is_instance_valid(player.inside):
+		return false
+	var supply := Materials.new(player, player.global_position)
+	var recipe: Dictionary = DEVICES[id]
+	if not supply.fits_after_crafting(recipe, id) or not supply.consume(recipe):
+		return false
+	player.store_item(world.spawn_item(id, player.global_position), true)
+	return true
 
 
 func update_preview():
 	grade.clear()
 
 	can_build = false
-	source_warehouse = null
+	stock = Materials.new(player, player.global_position)
 
 	var mouse_pos = get_global_mouse_position()
 	var local_mouse = terrain.to_local(mouse_pos)
 
 	preview_x = roundi(local_mouse.x)
 	preview_position = mouse_pos
-
-	if selected_building in [BuildingType.BATTERIE, BuildingType.WASSERPUMPE]:
-		preview_position = player.global_position
-		source_warehouse = find_material_warehouse()
-		var type = player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP
-		status_text = "Baumaterial fehlt"
-		if is_instance_valid(source_warehouse):
-			can_build = player.slot_for(type) >= 0
-			status_text = "Klick: Ins Inventar" if can_build else "Inventar voll"
-		return
 
 	var half_width = get_half_width()
 
@@ -342,9 +223,6 @@ func update_preview():
 		status_text = "Zu weit entfernt"
 		if player.global_position.distance_to(preview_position) > BUILD_REACH:
 			return
-		status_text = "Hände nicht frei"
-		if is_instance_valid(player.carried_item):
-			return
 		status_text = "Platz freihalten"
 		var height := 4 if selected_building == BuildingType.BAND else 24
 		for x in range(base.x - half_width, base.x + half_width):
@@ -354,8 +232,7 @@ func update_preview():
 		for rig in get_tree().get_nodes_in_group("transport"):
 			if rig.global_position.distance_to(preview_position) < 16:
 				return
-		source_warehouse = find_material_warehouse()
-		can_build = is_instance_valid(source_warehouse)
+		can_build = stock.enough(costs())
 		status_text = "Linksklick: Bauen" if can_build else "Baumaterial fehlt"
 		return
 
@@ -374,10 +251,6 @@ func update_preview():
 	) > BUILD_REACH:
 
 		status_text = "Zu weit entfernt"
-		return
-
-	if is_instance_valid(player.carried_item):
-		status_text = "Haende nicht frei"
 		return
 
 	if not check_building_distance():
@@ -400,9 +273,7 @@ func update_preview():
 			status_text = "Rechtsklick: Boden planieren"
 			return
 
-	source_warehouse = find_material_warehouse()
-
-	if not is_instance_valid(source_warehouse):
+	if not stock.enough(costs()):
 		status_text = "Baumaterial fehlt"
 		return
 
@@ -503,13 +374,6 @@ func check_building_distance() -> bool:
 
 			if building.is_in_group("wind_turbines"):
 				clearance = 35
-			elif building.is_in_group("batteries"):
-				# 22 Pixel Fundament plus 10 Pixel Sicherheitsabstand.
-				clearance = 32
-			elif building.is_in_group("water_pumps"):
-				# 18 Pixel Fundament plus 10 Pixel Sicherheitsabstand.
-				clearance = 28
-
 			if distance_x < get_half_width() + clearance:
 				return false
 
@@ -532,52 +396,13 @@ func check_tree_distance() -> bool:
 	return true
 
 
-# Das gesamte Baumaterial muss aus demselben Lager kommen.
-func warehouse_has_materials(warehouse: Node2D) -> bool:
-
-	if not is_instance_valid(warehouse):
-		return false
-
-	if warehouse.is_queued_for_deletion():
-		return false
-
-	var materials := costs()
-	for id in materials:
-		if warehouse.get_stock(id) < materials[id]:
-			return false
-	return true
-
-
-func find_material_warehouse() -> Node2D:
-
-	var nearest: Node2D = null
-	var nearest_distance := INF
-
-	for warehouse in get_tree().get_nodes_in_group(
-		"warehouses"
-	):
-
-		if not warehouse_has_materials(warehouse):
-			continue
-
-		var distance = preview_position.distance_to(
-			warehouse.global_position
-		)
-
-		if distance < nearest_distance:
-
-			nearest_distance = distance
-			nearest = warehouse
-
-	return nearest
-
-
 func place_building():
 
 	if not can_build:
 		return
 
-	if not warehouse_has_materials(source_warehouse):
+	stock = Materials.new(player, preview_position)
+	if not stock.enough(costs()):
 		can_build = false
 		status_text = "Baumaterial fehlt"
 		return
@@ -602,12 +427,6 @@ func place_building():
 		BuildingType.KOHLEKRAFTWERK:
 			building = world.spawn_coal_power_plant(preview_x)
 
-		BuildingType.BATTERIE, BuildingType.WASSERPUMPE:
-			var type = player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP
-			if player.slot_for(type) < 0:
-				return
-			building = world.spawn_item(type, player.global_position)
-			player.store_item(building, true)
 		BuildingType.WINDRAD:
 			building = world.spawn_wind_turbine(preview_x)
 		BuildingType.WASSERKRAFT:
@@ -623,20 +442,14 @@ func place_building():
 	if not is_instance_valid(building):
 		return
 
-	var materials := costs()
-	for id in materials:
-		if materials[id]:
-			source_warehouse.change_stock(id, -materials[id])
-
-	source_warehouse.queue_redraw()
-
+	stock.consume(costs())
 	build_mode = false
 	can_build = false
 
 
 func _draw():
 
-	if not build_mode:
+	if not build_mode or not stock:
 		return
 
 	var pos = to_local(preview_position)
@@ -662,10 +475,6 @@ func _draw():
 	elif selected_building == BuildingType.WINDRAD:
 		draw_rect(Rect2(pos + Vector2(-4,-64), Vector2(8,64)), preview_color)
 		draw_arc(pos + Vector2(0,-64), 25, 0, TAU, 40, outline_color)
-	elif selected_building in [BuildingType.BATTERIE, BuildingType.WASSERPUMPE]:
-		draw_set_transform(pos + Vector2(12,-14))
-		preload("res://gameplay/item.gd").draw_icon(self, player.BATTERY if selected_building == BuildingType.BATTERIE else player.PUMP)
-		draw_set_transform(Vector2.ZERO)
 	else:
 		# Wand
 		draw_rect(
@@ -728,7 +537,7 @@ func _draw():
 
 	# Informationsfenster
 	var info_pos: Vector2 = pos
-	var panel_half_width := 115.0 if selected_building in PLANS else 90.0
+	var panel_half_width := maxf(115, ThemeDB.fallback_font.get_string_size(get_cost_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x / 2 + 8)
 	if selected_building == BuildingType.WINDRAD:
 		info_pos.y -= 28
 	if selected_building == BuildingType.WASSERKRAFT:
@@ -736,13 +545,6 @@ func _draw():
 
 	if selected_building == BuildingType.KOHLEKRAFTWERK:
 		info_pos.y -= 9.0
-		panel_half_width = 110.0
-	elif selected_building == BuildingType.BATTERIE:
-		info_pos.y += 28.0
-		panel_half_width = 110.0
-	elif selected_building == BuildingType.WASSERPUMPE:
-		info_pos.y += 36.0
-		panel_half_width = 110.0
 
 	if not preload("res://ui/building_display.gd").place(self, Rect2(info_pos + Vector2(-panel_half_width, -123), Vector2(panel_half_width * 2, 55)), pos):
 		return
@@ -781,7 +583,7 @@ func _draw():
 	draw_string(
 		font,
 		info_pos + Vector2(-panel_half_width + 6.0, -75),
-		"Rad: Auswahl  |  Rechts: Planieren" if not grade.is_empty() else "Mausrad: Gebaeude wechseln",
+		"Rad: Auswahl  |  Rechts: Planieren" if not grade.is_empty() else "Rad: Auswahl  |  G: Gegenstände",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		9,

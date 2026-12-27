@@ -104,6 +104,11 @@ static func capture(world) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind == "BuildManager" and values.get("selected_building") in [3, 4]:
+		values.selected_building = 0
+		values.build_mode = false
+	if kind == "BuildManager" and values.get("selected_building") not in node.BuildingType.values():
+		return false
 	if kind == "cart" and not values.has("model"):
 		values.model = 0
 		values.automatic = false
@@ -268,7 +273,7 @@ static func restore(world, state: Dictionary) -> bool:
 	cables.cables.clear()
 	buildings.building_states.clear()
 	buildings.particles.clear()
-	world.get_node("BuildManager").source_warehouse = null
+	world.get_node("BuildManager").stock = null
 	for node in world.get_children():
 		if not kind_of(node).is_empty():
 			world.remove_child(node)

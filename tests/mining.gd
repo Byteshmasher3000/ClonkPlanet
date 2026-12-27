@@ -121,16 +121,16 @@ func check_landscape(world, player, terrain):
 	var coal: int = terrain.materials.count(terrain.MaterialType.KOHLE)
 	var iron: int = terrain.materials.count(terrain.MaterialType.EISEN)
 	print("Erde ", soil, ", Gold ", gold, ", Eisen ", iron, ", Kohle ", coal)
-	assert(iron > 0 and (iron + gold + coal) * 50 < soil)
+	assert(iron > 0 and (iron + gold + coal) * 30 < soil)
 	for x in terrain.WIDTH:
 		assert(absi(terrain.surface_height(x) - 500) <= 72)
-	var deposits := 0
+	var deposits := {}
 	for bounds in terrain.ore_bounds:
 		var center: Vector2i = bounds.get_center()
 		var kind: int = terrain.get_terrain_material(center.x, center.y)
-		if kind not in [terrain.MaterialType.EISEN, terrain.MaterialType.GOLD]:
+		deposits[kind] = deposits.get(kind, 0) + 1
+		if kind == terrain.MaterialType.STEIN:
 			continue
-		deposits += 1
 		var size := 0
 		var previous := Vector2i()
 		for x in range(bounds.position.x, bounds.end.x):
@@ -145,9 +145,12 @@ func check_landscape(world, player, terrain):
 				if previous.y > 0:
 					assert(first <= previous.y and last >= previous.x)
 				previous = Vector2i(first, last)
-		assert(size >= 1100)
-		print("Vorkommen ", kind, " mit ", size, " Pixeln")
-	assert(deposits == 18)
+		assert(size >= 1100 and size <= 2600)
+	print("Vorkommen ", deposits)
+	assert(deposits.get(terrain.MaterialType.EISEN) == 24)
+	assert(deposits.get(terrain.MaterialType.KOHLE) == 24)
+	assert(deposits.get(terrain.MaterialType.GOLD) == 12)
+	assert(deposits.get(terrain.MaterialType.STEIN) == 180)
 	assert(gold > 0 and coal > 0)
 	var event := InputEventMouseButton.new()
 	event.pressed = true

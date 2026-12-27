@@ -123,25 +123,7 @@ func start_production(type: int):
 
 # Erst alle Zutaten prüfen, dann aus Inventar und Lagern abbuchen.
 func consume_recipe(inputs: Dictionary) -> bool:
-	var depots = get_tree().get_nodes_in_group("warehouses").filter(func(d): return not d.is_queued_for_deletion())
-	depots.sort_custom(func(a,b): return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
-	for id in inputs:
-		var available = player.count_items(id)
-		for depot in depots:
-			available += depot.get_stock(id)
-		if available < inputs[id]:
-			return false
-	for id in inputs:
-		var amount := mini(inputs[id], player.count_items(id))
-		player.consume_items(id, amount)
-		var remaining = inputs[id] - amount
-		for depot in depots:
-			if remaining == 0:
-				break
-			amount = mini(remaining, depot.get_stock(id))
-			depot.change_stock(id, -amount)
-			remaining -= amount
-	return true
+	return preload("res://gameplay/materials.gd").new(player, global_position).consume(inputs)
 
 
 # Produktion abschliessen

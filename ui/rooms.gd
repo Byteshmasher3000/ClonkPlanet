@@ -28,6 +28,12 @@ var grid := GridContainer.new()
 var bag := ColorRect.new()
 var cells: Array[Button] = []
 var bag_title := Label.new()
+var slots := GridContainer.new()
+var tools_row := HBoxContainer.new()
+var crafting := VBoxContainer.new()
+var device_rows := {}
+var device_tab: Button
+@onready var builder = world.get_node("BuildManager")
 var room_pack: Button
 var keys := {}
 var hose := -1
@@ -132,7 +138,6 @@ func create_pack():
 	bag_title.add_theme_color_override("font_color", hud.GOLD)
 	bag_title.add_theme_font_size_override("font_size", 18)
 	column.add_child(bag_title)
-	var slots := GridContainer.new()
 	slots.columns = 5
 	column.add_child(slots)
 	for i in player.INVENTORY_SIZE:
@@ -142,10 +147,80 @@ func create_pack():
 		cell.toggle_mode = true
 		cell.draw.connect(draw_stack.bind(cell, i))
 		cells.append(cell)
-	var row := HBoxContainer.new()
-	column.add_child(row)
-	button(row, "Werkzeug", choose_slot.bind(-1))
-	button(row, "Esc   Schliessen", toggle_pack)
+	column.add_child(tools_row)
+	button(tools_row, "Werkzeug", choose_slot.bind(-1))
+	device_tab = button(tools_row, "G · Geräte", show_crafting)
+	button(tools_row, "Esc · Schließen", toggle_pack)
+	column.add_child(crafting)
+	crafting.custom_minimum_size.x = 390
+	crafting.add_theme_constant_override("separation", 10)
+	crafting.hide()
+	var hint_line := Label.new()
+	hint_line.text = "Inventar + Lager  /  Bedarf"
+	hint_line.add_theme_color_override("font_color", hud.MUTED)
+	crafting.add_child(hint_line)
+	for id in builder.DEVICES:
+		var row := button(crafting, "", make_device.bind(id))
+		row.custom_minimum_size.y = 72
+		row.add_theme_font_size_override("font_size", 15)
+		row.draw.connect(draw_device.bind(row, id))
+		device_rows[id] = row
+	var actions := HBoxContainer.new()
+	crafting.add_child(actions)
+	button(actions, "Tab · Inventar", show_inventory)
+	button(actions, "Esc · Schließen", toggle_pack)
+
+
+func draw_device(row: Button, id: int):
+	row.draw_set_transform(Vector2(26, 36), 0, Vector2(2.5, 2.5))
+	Item.draw_icon(row, id)
+	row.draw_set_transform(Vector2.ZERO)
+
+
+func show_inventory():
+	crafting.hide()
+	slots.show()
+	tools_row.show()
+	device_tab.visible = not active
+	refresh_pack()
+
+
+func show_crafting():
+	if active or player.is_dead:
+		return
+	builder.build_mode = false
+	if not bag.visible:
+		toggle_pack()
+	slots.hide()
+	tools_row.hide()
+	crafting.show()
+	refresh_pack()
+
+
+func make_device(id: int):
+	if builder.craft_device(id):
+		toggle_pack()
+	else:
+		refresh_pack()
+
+
+func refresh_crafting():
+	bag_title.text = "Gegenstände herstellen"
+	var supply = builder.Materials.new(player, player.global_position)
+	for id in device_rows:
+		var recipe: Dictionary = builder.DEVICES[id]
+		var row: Button = device_rows[id]
+		var labels := PackedStringArray()
+		for material in recipe:
+			labels.append("%s %d/%d" % [ITEMS[material], supply.count(material), recipe[material]])
+		var enough: bool = supply.enough(recipe)
+		row.disabled = not enough or not supply.fits_after_crafting(recipe, id)
+		var action := "Herstellen"
+		if row.disabled:
+			action = "Inventar voll" if enough else "Material fehlt"
+		row.text = "%s  ·  %s\n%s" % [ITEMS[id], action, "   ".join(labels)]
+		row.add_theme_color_override("font_color", hud.MINT)
+		row.add_theme_color_override("font_disabled_color", hud.MUTED)
 
 
 func draw_stack(cell: Button, index: int):
@@ -185,10 +260,13 @@ func toggle_pack():
 	if bag.visible:
 		hud.fingers.clear()
 		hud.update_movement()
-		refresh_pack()
+		show_inventory()
 
 
 func refresh_pack():
+	if crafting.visible:
+		refresh_crafting()
+		return
 	bag_title.text = "Inventar    %d / 20          max. 47 pro Stapel" % (cells.size() - player.inventory.count(null))
 	for i in cells.size():
 		var stack = player.inventory[i]
@@ -247,7 +325,12 @@ func enter():
 		"factories":
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
-				option([KEY_U, KEY_I][i], recipe.label, target.start_production.bind(i))
+				var key = [KEY_U, KEY_I][i]
+				option(key, ITEMS[recipe.output] + "\n" + recipe.label, target.start_production.bind(i))
+				var row: Button = keys[key]
+				row.custom_minimum_size = Vector2(220, 58)
+				row.add_theme_font_size_override("font_size", 14)
+				row.draw.connect(draw_stock_icon.bind(row, recipe.output))
 				option([KEY_J, KEY_N][i], ITEMS[recipe.output], target.take.bind(i))
 		"workshops":
 			for i in 3:
@@ -363,8 +446,16 @@ func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key = event.keycode if event.keycode else event.physical_keycode
-	if key == KEY_TAB and hose < 0:
-		toggle_pack()
+	if key == KEY_G and not active:
+		if bag.visible and crafting.visible:
+			toggle_pack()
+		else:
+			show_crafting()
+	elif key == KEY_TAB and hose < 0:
+		if bag.visible and crafting.visible:
+			show_inventory()
+		else:
+			toggle_pack()
 	elif bag.visible:
 		if key == KEY_ESCAPE:
 			toggle_pack()
@@ -437,9 +528,12 @@ func refresh(b):
 		"hydro":
 			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
 		"factories":
-			status.text = b.status_text + " · Inventar oder Lager"
+			status.text = b.status_text
 			if b.production_active:
-				status.text = "%d %% · %d E · %s" % [100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Strom fehlt"]
+				var product = ITEMS[b.RECIPES[b.model][b.job].output]
+				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Strom fehlt"]
+			elif b.model == b.SMITHY:
+				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
 				keys[[KEY_U, KEY_I][i]].disabled = b.production_active

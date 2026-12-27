@@ -211,6 +211,7 @@ var coal_buffer := 0
 
 
 func _ready():
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	position = spawn_position
 
 
@@ -696,107 +697,60 @@ func try_step_up(horizontal_step: float) -> bool:
 	return false
 
 
-# Spielfigur zeichnen
+# Einzelteile auf dem Pixelraster. Die Fußposition bleibt der Kollisionsanker.
+const TRAVELER = preload("res://gameplay/miner.png")
+const CAP_AND_FACE := Rect2(0, 0, 18, 15)
+const JACKET := Rect2(0, 16, 18, 8)
+const BOOT := Rect2(20, 0, 7, 7)
+const SLEEVE := Rect2(28, 0, 5, 8)
+const HAND_SPRITE := Rect2(34, 0, 5, 5)
+const SCARF := Rect2(20, 10, 9, 6)
+
+
+func draw_part(region: Rect2, x: int, y: int, tint := Color.WHITE):
+	draw_texture_rect_region(TRAVELER, Rect2(Vector2(x, y), region.size), region, tint)
+
+
 func _draw():
-	# Blinken nach einem Treffer
-	if invulnerable_timer > 0.0 and not is_dead:
-		if int(invulnerable_timer * 12.0) % 2 == 0:
-			return
+	if invulnerable_timer > 0.0 and not is_dead and int(invulnerable_timer * 12.0) % 2 == 0:
+		return
 
-	var leg_offset = 0
-	var arm_offset = 0
-	var leg_height = 6
-	var arm_height = -14
-	var body_offset = 0
-
-	if is_walking:
-		leg_offset = roundi(
-			sin(animation_time) * 4.0
-		)
-
-		arm_offset = -leg_offset
-
-		body_offset = -roundi(
-			absf(sin(animation_time))
-		)
-
-	if not grounded and velocity.y < 0:
-		leg_height = 3
-		arm_height = -18
-		leg_offset = 2
-
-	elif not grounded:
-		arm_height = -19
-		leg_offset = 1
-
-	if swimming and not is_dead:
-		leg_offset = roundi(sin(animation_time) * 3.0)
-		arm_offset = roundi(cos(animation_time) * 4.0)
-		arm_height = -14 + roundi(sin(animation_time) * 4.0)
-		leg_height = 5
-
-	# Tote Figur liegt am Boden
+	var step := 0
+	var bob := 0
+	var arm_y := -11
+	var back_lift := 0
+	var front_lift := 0
+	var swing := 0
 	if is_dead:
-		draw_set_transform(
-			Vector2(0, -6),
-			PI / 2.0,
-			Vector2.ONE
-		)
-
+		draw_set_transform(Vector2(-12, -7), PI / 2.0, Vector2.ONE)
 	else:
-		draw_set_transform(
-			Vector2(0, body_offset),
-			0.0,
-			Vector2(facing, 1)
-		)
+		draw_set_transform(Vector2.ZERO, 0, Vector2(facing, 1))
+		if swimming:
+			step = roundi(sin(animation_time) * 2)
+			swing = roundi(cos(animation_time) * 4)
+			arm_y -= 4 + step
+			front_lift = 2 + step
+			back_lift = 2 - step
+		elif not grounded:
+			step = 2
+			swing = -2
+			arm_y -= 6
+			front_lift = 3 if velocity.y < 0 else 0
+			back_lift = 1 if velocity.y < 0 else 3
+		elif is_walking:
+			step = roundi(sin(animation_time) * 3)
+			swing = step
+			bob = -1 if absi(step) >= 2 else 0
+			front_lift = maxi(0, roundi(cos(animation_time) * 2))
+			back_lift = maxi(0, roundi(-cos(animation_time) * 2))
 
-	# Hinterer Arm
-	draw_rect(
-		Rect2(-8 + arm_offset, arm_height, 3, 8),
-		Color("#C99669")
-	)
-
-	# Beine
-	draw_rect(
-		Rect2(-5 + leg_offset, -6, 4, leg_height),
-		Color("#292B30")
-	)
-
-	draw_rect(
-		Rect2(1 - leg_offset, -6, 4, leg_height),
-		Color("#43464D")
-	)
-
-	# Oberkoerper
-	draw_rect(
-		Rect2(-6, -15, 12, 9),
-		Color("#3D65AD")
-	)
-
-	# Guertel
-	draw_rect(
-		Rect2(-6, -8, 12, 2),
-		Color("#66452D")
-	)
-
-	# Kopf
-	draw_rect(
-		Rect2(-5, -24, 10, 9),
-		Color("#EDBC8E")
-	)
-
-	# Haare
-	draw_rect(
-		Rect2(-6, -25, 12, 4),
-		Color("#66452D")
-	)
-
-	# Auge
-	draw_rect(
-		Rect2(2, -21, 2, 2),
-		Color.BLACK
-	)
-
+	var shadow := Color("#bac1d1")
+	draw_part(SLEEVE, 2 - swing, arm_y - 1 + bob, shadow)
+	draw_part(BOOT, -5 - step, -7 - back_lift, shadow)
+	draw_part(BOOT, step, -7 - front_lift)
+	draw_part(SCARF, -13, -13 + bob * 2)
+	draw_part(CAP_AND_FACE, -9, -26 + bob)
+	draw_part(JACKET, -9, -13 + bob)
 	# Vorderer Arm und Werkzeug
 	if is_digging and not is_dead:
 		var phase := floorf(dig_animation * 16.0) / 16.0
@@ -806,18 +760,21 @@ func _draw():
 			arc = lerpf(-1.15, 0.0, smoothstep(0.4, 0.7, phase))
 		if phase >= 0.7:
 			arc = -0.45 * smoothstep(0.7, 1.0, phase)
-		var shoulder := Vector2(0, -12)
+		var shoulder := Vector2(-2, -10 + bob)
 		var reach := clampf((global_position + Vector2(0, -12)).distance_to(dig_target) - 12, 2, 17)
 		var grip := shoulder + Vector2.from_angle(angle + arc) * lerpf(reach, 5, absf(arc) / 1.15)
-		draw_line(shoulder, grip, Color("#EDBC8E"), 3.0)
+		grip = grip.round()
+		var cuff := shoulder.lerp(grip, 0.6).round()
+		draw_line(shoulder, grip, Color("#211c25"), 5.0)
+		draw_line(shoulder, cuff, Color("#d2b37d"), 3.0)
+		draw_line(cuff, grip, Color("#ffc083"), 3.0)
+		draw_rect(Rect2(cuff - Vector2(2, 1), Vector2(4, 2)), Color("#f8e5bb"))
+		draw_part(HAND_SPRITE, int(grip.x) - 2, int(grip.y) - 2)
 		draw_set_transform(Vector2(grip.x * facing, grip.y), (angle + arc + PI / 4) * facing, Vector2(facing, 1))
 		draw_tool(Vector2.ZERO)
 
 	else:
-		draw_rect(
-			Rect2(5 - arm_offset, arm_height, 3, 8),
-			Color("#EDBC8E")
-		)
+		draw_part(SLEEVE, -5 + swing, arm_y + bob)
 
 	draw_set_transform(Vector2.ZERO)
 

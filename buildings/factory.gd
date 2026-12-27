@@ -1,11 +1,13 @@
 extends "res://buildings/workshop.gd"
 
+const Goods = preload("res://gameplay/item.gd").ItemType
+const SMITHY := 2
 const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede"]
 const RECIPES = [
 	[{label="2 Erz + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0}],
 	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0}],
-	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=11, amount=1, seconds=4.0, demand=35.0},
-	 {label="2 Eisenbarren", inputs={10:2}, output=12, amount=1, seconds=5.0, demand=40.0}]
+	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
+	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0}]
 ]
 var model := 0
 var job := 0
@@ -37,17 +39,29 @@ func start_production(index: int):
 
 
 func finish_production():
-	stock[job] += RECIPES[model][job].amount
+	var recipe = RECIPES[model][job]
+	var product = preload("res://buildings/warehouse.gd").ITEM_NAMES[recipe.output]
+	stock[job] += recipe.amount
 	production_active = false
-	status_text = "Ware fertig"
+	status_text = product + " fertig"
+	if model == SMITHY:
+		if not player.is_dead and take(job, player.inside == self):
+			status_text = product + " im Inventar"
+		else:
+			status_text = product + " liegt in der Schmiede"
 	refresh_power()
 
 
-func take(index: int):
+func take(index: int, equip := true) -> bool:
 	var id = RECIPES[model][index].output
-	if stock[index] > 0 and player.slot_for(id) >= 0:
-		player.store_item(world.spawn_item(id, player.global_position), true)
-		stock[index] -= 1
+	if stock[index] <= 0 or player.slot_for(id) < 0:
+		return false
+	var item = world.spawn_item(id, player.global_position)
+	if not player.store_item(item, equip):
+		item.queue_free()
+		return false
+	stock[index] -= 1
+	return true
 
 
 func _draw():

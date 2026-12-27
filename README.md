@@ -20,8 +20,8 @@ mit dem Renderer GL Compatibility.
   Wähle den Setzling mit **Tab** im Inventar aus.
   Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
   **Rechtsklick** pflanzt genau einen Setzling.
-- Neue Welten haben sanfte Hügel und wenige große, zusammenhängende
-  Vorkommen von Eisenerz, Gold und Kohle. Mit der Spitzhacke gewinnst
+- Neue Welten enthalten 24 Eisenerz-, 24 Kohle-, 12 Gold- und 180 Steinvorkommen.
+  Ein Drittel der Erz- und Kohlevorkommen liegt oberflächennah. Mit der Spitzhacke gewinnst
   du aus 100 Erzpixeln ein Stück Erz. Im Lager holst du Eisenerz mit **I**
   und Setzlinge mit **U** ab. Bestehende Spielstände behalten ihr Gelände.
 - **1** Schaufel, **2** Spitzhacke, **3** Axt. Linke Maustaste halten
@@ -35,8 +35,8 @@ mit dem Renderer GL Compatibility.
 
 ## Fahrzeuge und Transport
 
-Mit freier Hand **B** drücken, per Mausrad auswählen und mit Linksklick
-platzieren. Das Material kommt aus einem Lager. Die Unterkante der Vorschau
+**B** drücken, per Mausrad auswählen und mit Linksklick platzieren.
+Das Material kommt aus deinem Inventar und den Lagern. Die Unterkante der Vorschau
 bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
 - **Elektroaufzug** über dem offenen Schacht bauen und per Kabel mit Strom
@@ -58,7 +58,11 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
 ## Gebäude und Inventar
 
-- **B** öffnet den Baumodus. Die gelbe Linie zeigt die Fundamenthöhe.
+- **B** öffnet den Baumodus und legt den Gegenstand aus der Hand zurück
+  ins Inventar. Die Vorschau zeigt **Bestand / Bedarf**. Bei „Brett 3/4“
+  fehlt ein Brett. Zuerst werden die Materialien aus deinem Inventar
+  verbraucht, dann aus den Lagern in der Nähe des Bauplatzes.
+  Die gelbe Linie zeigt die Fundamenthöhe.
   Orange markiert den Abtrag, Grün die Aufschüttung. Mit **Rechtsklick**
   ebnest du den Bauplatz auch ohne Baumaterial ein. Kleine Unebenheiten
   gleicht das Spiel beim Bauen mit **Linksklick** direkt aus.
@@ -74,7 +78,10 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 - Im Lager stehen links deine Waren und rechts die Lagerbestände.
   Ein Klick auf eine Zeile verschiebt ein Stück auf die andere Seite.
   **F** lagert die Handware oder das erste verfügbare Stück ein.
-- Batterie und Wasserpumpe kommen beim Herstellen mit **B** ins Inventar.
+- **G** öffnet das Gegenstandsmenü für Batterie und Wasserpumpe.
+  Alternativ im Inventar (**Tab**) auf **Geräte** klicken. Beide Rezepte
+  zeigen den Gesamtbestand und den Bedarf. Klicke auf ein verfügbares
+  Rezept, um das Gerät herzustellen und direkt in die Hand zu nehmen.
   Wähle das Gerät mit **Tab** und stelle es mit **E** an deinen Füßen auf.
   Jede Batterie belegt einen eigenen Platz. **W** öffnet die Bedienung,
   **E** im Gerätemenü packt das Gerät wieder ein. Die Ladung bleibt erhalten.
@@ -110,8 +117,11 @@ Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe
 per Kabel mit einem Stromerzeuger. Werkstätten und Fabriken nutzen zuerst
 Zutaten aus deinem Inventar, dann aus den nächstgelegenen Lagern.
 Mit **F** legst du im Kraftwerk Kohle aus dem Inventar nach.
-Starte im Betrieb mit **U** oder **I** und nimm die Ware
-mit **J** bzw. **N** heraus. Bei Stromausfall pausiert der Auftrag.
+Starte im Betrieb mit **U** oder **I**. Bei Stromausfall pausiert der Auftrag.
+In der Schmiede stellt **U** ein Werkzeug (Hammer) her und **I** ein Bauteil
+(Zahnrad). Beide kommen direkt ins Inventar. Bei Platzmangel oder für
+ältere Aufträge holst du Werkzeuge mit **J** und Bauteile mit **N** ab.
+Im Schmelzofen und Sägewerk entnimmst du die Ware mit **J**.
 
 | Betrieb | Zutaten | Ergebnis | Leistung |
 | --- | --- | --- | --- |

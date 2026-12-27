@@ -7,6 +7,8 @@ const WIDTH = 4000
 const HEIGHT = 2000
 const DIG_RADIUS = 9
 const CHUNK_SIZE = 128
+const ORE_COUNT := 60
+const STONE_COUNT := 180
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN }
 
@@ -64,14 +66,14 @@ func generate_terrain():
 				material = MaterialType.STEIN
 			set_terrain_material(x, y, material)
 
-	# Wenige breite Lagerstaetten mit Abstand, auch in erreichbarer Tiefe.
+	# Ein Drittel der Erze liegt in den oberen 330 Pixeln unter der Oberfläche.
 	ore_bounds.clear()
-	for i in 30:
+	for i in ORE_COUNT:
 		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
 			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
-		place_deposit(ore, i < 10)
-	for i in 90:
-		place_deposit(MaterialType.STEIN, i < 26)
+		place_deposit(ore, i < 20)
+	for i in STONE_COUNT:
+		place_deposit(MaterialType.STEIN, i < 52)
 
 
 func place_deposit(material: int, shallow: bool):
@@ -81,10 +83,10 @@ func place_deposit(material: int, shallow: bool):
 	var slope := randf_range(-0.4, 0.4)
 	var phase := randf_range(0, TAU)
 	var padding := Vector2i(rx + 3, ry + ceili(absf(slope) * rx) + 10)
-	for attempt in 100:
+	for attempt in 300:
 		var x := randi_range(60, WIDTH - 60)
 		var surface := surface_height(x)
-		var y := surface + randi_range(100, 330) if shallow else randi_range(surface + 350, HEIGHT - 110)
+		var y := surface + randi_range(100, 330) if shallow and attempt < 150 else randi_range(surface + 350, HEIGHT - 110)
 		var bounds := Rect2i(Vector2i(x, y) - padding, padding * 2 + Vector2i.ONE)
 		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other)):
 			continue

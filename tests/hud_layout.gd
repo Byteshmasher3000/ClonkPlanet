@@ -86,6 +86,30 @@ func run() -> void:
 		assert(rooms.active and player.inside == target and player.visible == target.is_in_group("devices"), group)
 		assert(rooms.card.get_combined_minimum_size().x <= 520, group)
 		assert(rooms.card.get_combined_minimum_size().y <= 520, group)
+		if group == "factories":
+			assert(rooms.keys[KEY_I].text.contains("Bauteil"))
+			assert(rooms.keys[KEY_U].text.contains("Werkzeug"))
+			var depot = get_tree().get_first_node_in_group("warehouses")
+			depot.ingots = 4
+			depot.stored_planks = 3
+			event.keycode = KEY_I
+			get_viewport().push_input(event)
+			assert(target.production_active and target.job == 1)
+			var power = get_parent().get_node("PowerManager")
+			var wind = get_tree().get_first_node_in_group("wind_turbines")
+			power.set_network(wind, 42)
+			power.set_network(target, 42)
+			power.set_production(wind, 100.0)
+			power.update_power_networks()
+			target._process(5.1)
+			assert(player.count_items(12) == 1 and player.count_items(11) == 0)
+			assert(player.carried_item.item_type == 12 and depot.ingots == 2)
+			var build = get_parent().get_node("BuildManager")
+			build.selected_building = build.BuildingType.AUFZUG
+			build.update_preview()
+			assert(build.get_cost_text().contains("Bauteil 1/1"))
+			assert(build.stock.enough(build.costs()))
+			depot.stored_planks = 0
 		if group == "warehouses":
 			target.stored_wood = 3
 			for i in 3:
@@ -143,14 +167,68 @@ func run() -> void:
 		assert(not rooms.active and player.visible)
 	var builder = get_parent().get_node("BuildManager")
 	var store = get_tree().get_first_node_in_group("warehouses")
-	for plan in [builder.BuildingType.BATTERIE, builder.BuildingType.WASSERPUMPE]:
-		player.select_hand(-1)
-		builder.selected_building = plan
-		for id in builder.costs():
-			assert(store.change_stock(id, builder.costs()[id]))
-		builder.update_preview()
-		assert(builder.can_build and builder.grade.is_empty())
-		builder.place_building()
-		assert(player.carried_item.item_type == (player.BATTERY if plan == builder.BuildingType.BATTERIE else player.PUMP))
+	var wood = get_parent().spawn_item(3, player.position)
+	wood.stack_count = 4
+	assert(player.store_item(wood, true))
+	builder.toggle_build_mode()
+	assert(builder.build_mode and not player.carried_item)
+	builder.selected_building = builder.BuildingType.WERKSTATT
+	store.stored_planks = 0
+	store.stored_stone = 4
+	builder.update_preview()
+	assert(builder.get_cost_text().contains("Brett 4/4"))
+	assert(builder.stock.enough(builder.costs()))
+	builder.cycle_building(1)
+	builder.cycle_building(1)
+	assert(builder.selected_building == builder.BuildingType.WINDRAD)
+	builder.cycle_building(-1)
+	assert(builder.selected_building == builder.BuildingType.KOHLEKRAFTWERK)
+	event.keycode = KEY_G
+	get_viewport().push_input(event)
+	assert(rooms.bag.visible and rooms.crafting.visible and not builder.build_mode)
+	assert(rooms.device_rows.size() == 2)
+	store.stored_bars = 0
+	rooms.refresh_pack()
+	assert(rooms.device_rows[player.PUMP].disabled)
+	assert(not builder.craft_device(player.PUMP) and player.count_items(3) == 4)
+	store.stored_bars = 1
+	rooms.refresh_pack()
+	assert(not rooms.device_rows[player.PUMP].disabled)
+	assert(rooms.device_rows[player.PUMP].text.contains("Brett 4/2"))
+	rooms.device_rows[player.PUMP].pressed.emit()
+	assert(player.carried_item.item_type == player.PUMP and not rooms.bag.visible)
+	assert(player.count_items(3) == 2 and store.stored_stone == 2 and store.stored_bars == 0)
+	store.remove_from_group("warehouses")
+	for id in builder.DEVICES[player.BATTERY]:
+		var part = get_parent().spawn_item(id, player.position)
+		part.stack_count = builder.DEVICES[player.BATTERY][id]
+		assert(player.store_item(part))
+	rooms.toggle_pack()
+	rooms.device_tab.pressed.emit()
+	assert(not rooms.device_rows[player.BATTERY].disabled)
+	rooms.device_rows[player.BATTERY].pressed.emit()
+	assert(player.carried_item.item_type == player.BATTERY)
+	store.add_to_group("warehouses")
+	# Die letzten zwei Bretter kommen aus dem Rucksack, der Rest aus dem Lager.
+	store.stored_planks = 2
+	store.stored_stone = 4
+	builder.selected_building = builder.BuildingType.WERKSTATT
+	builder.preview_x = 1000
+	builder.grade.clear()
+	builder.can_build = true
+	var workshops = get_tree().get_nodes_in_group("workshops").size()
+	builder.place_building()
+	assert(get_tree().get_nodes_in_group("workshops").size() == workshops + 1)
+	assert(player.count_items(3) == 0 and store.stored_planks == 0 and store.stored_stone == 0)
+	store.stored_stone = 3
+	store.stored_bricks = 2
+	store.stored_bars = 1
+	while player.inventory.has(null):
+		assert(player.store_item(get_parent().spawn_item(player.BATTERY, player.position)))
+	assert(not builder.craft_device(player.BATTERY) and store.stored_bars == 1)
+	player.consume_items(player.BATTERY, 1)
+	assert(player.store_item(get_parent().spawn_item(5, player.position)))
+	assert(builder.craft_device(player.BATTERY))
+	assert(store.stored_bars == 1 and player.count_items(5) == 0)
 	print("PASS hud_layout")
 	get_tree().quit()
