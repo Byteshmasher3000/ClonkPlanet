@@ -152,6 +152,8 @@ func draw_window(pos: Vector2):
 	draw_line(pos + Vector2(2, 6), pos + Vector2(8, 6), Color("#67462F"), 1.0)
 
 func draw_storage_display():
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -165, 130, 103)):
+		return
 	var font = ThemeDB.fallback_font
 	var panel = Rect2(-65, -165, 130, 103)
 	draw_rect(panel, Color("#202830EE"))

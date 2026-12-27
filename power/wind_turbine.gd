@@ -226,6 +226,8 @@ func draw_rotor():
 
 # Leistungsanzeige
 func draw_power_display():
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-48, -123, 96, 29)):
+		return
 
 	draw_rect(
 		Rect2(-48, -123, 96, 29),

@@ -43,7 +43,13 @@ var fingers := {}
 var touch := DisplayServer.is_touchscreen_available()
 
 
+var safe_bounds: Rect2
+var occupied: Array[Rect2] = []
+var layout_frame := -1
+
+
 func _ready():
+	add_to_group("game_hud")
 	create_health_display()
 	create_resource_display()
 	create_hotbar()
@@ -113,39 +119,43 @@ func layout_hud() -> void:
 
 
 func arrange_controls(area: Rect2) -> void:
-	var bounds := area.grow(-12)
+	var bounds := area.grow(-8)
+	safe_bounds = bounds
+	layout_frame = -1
 	var left := bounds.position.x
 	var top := bounds.position.y
 	var right := bounds.end.x
 	var bottom := bounds.end.y
-	var compact := touch or bounds.size.x < 936 or bounds.size.y < 536
-	health_label.get_parent().position = bounds.position
-	$OxygenPanel.position = Vector2(left, top + 78)
-	menu.size = Vector2(84, 48)
-	menu.position = Vector2(right - 84 if compact else right - 276, top)
+	var compact := touch or bounds.size.x < 800 or bounds.size.y < 460
+	var factor := 0.8
+	var health := health_label.get_parent() as Panel
+	health.scale = Vector2.ONE * factor
+	health.position = bounds.position
+	$OxygenPanel.scale = health.scale
+	$OxygenPanel.position = Vector2(left, top + 62)
+	menu.size = Vector2(70, 44 if touch else 34)
+	menu.position = Vector2(right - 70 if compact else right - 220, top)
 	info.visible = compact
-	info.size = Vector2(90, 48)
-	info.position = Vector2(right - 180, top)
+	info.size = menu.size
+	info.position = Vector2(right - 144, top)
 	var resources := earth_label.get_parent() as Panel
 	resources.visible = not compact or info.button_pressed
-	resources.position = Vector2(right - 180, top + (54 if compact else 0))
+	resources.position = Vector2(right - 144, top + (menu.size.y + 5 if compact else 0))
+	resources.scale = health.scale
 	$PowerPanel.visible = resources.visible
-	var available := bottom - resources.position.y - (140 if touch else 70)
-	var factor := minf(1.0, available / 334.0) if compact else 1.0
-	resources.scale = Vector2.ONE * factor
-	resources.position.x = right - 180 * factor
-	$PowerPanel.scale = resources.scale
-	$PowerPanel.position = resources.position + Vector2(0, 144 * factor)
+	$PowerPanel.scale = health.scale
+	$PowerPanel.position = resources.position + Vector2(0, 115)
 	var carried := carried_label.get_parent() as Panel
-	carried.size.x = 220 if compact else 284
-	carried.position = Vector2(left, top + 149) if compact else Vector2(right - 284, bottom - 146)
-	notification.position = Vector2(left, bottom - (174 if touch else 100))
-	var width := 72 if touch else 66
-	width = mini(width, floori((bounds.size.x + 6) / slots.size()))
-	var start := floorf(bounds.get_center().x - (slots.size() * width - 6) / 2.0)
+	carried.size = Vector2(180, 68)
+	carried.scale = health.scale
+	carried.position = Vector2(left, top + 118) if compact else Vector2(right - 144, bottom - 55)
+	notification.position = Vector2(left, bottom - (174 if touch else 86))
+	var slot_scale := 0.94 if touch else 0.82
+	var width := 62 if touch else 54
+	var start := floorf(bounds.get_center().x - (slots.size() * width - 5) / 2.0)
 	for i in slots.size():
-		slots[i].size = Vector2(width - 6, 62)
-		slots[i].position = Vector2(start + i * width, bottom - 62)
+		slots[i].scale = Vector2.ONE * slot_scale
+		slots[i].position = Vector2(start + i * width, bottom - 62 * slot_scale)
 	var x := left
 	for key in movement:
 		if key == KEY_S:
@@ -155,6 +165,44 @@ func arrange_controls(area: Rect2) -> void:
 		button.size = Vector2(64, 64)
 		button.position = Vector2(x, bottom - 134)
 		x += 70
+
+
+# Reserve visible controls and building labels in viewport coordinates.
+func place_display(desired: Rect2) -> Vector2:
+	var frame := Engine.get_process_frames()
+	if layout_frame != frame:
+		layout_frame = frame
+		occupied.clear()
+		for control in get_children():
+			if control is Control and control.visible:
+				occupied.append(control.get_global_rect().grow(4))
+	var limit := safe_bounds.end - desired.size
+	var origin := desired.position.clamp(safe_bounds.position, limit)
+	# Combine horizontal and vertical offsets to clear two adjacent panels.
+	var xs := {origin.x: true}
+	var ys := {origin.y: true}
+	for obstacle in occupied:
+		xs[clampf(obstacle.end.x, safe_bounds.position.x, limit.x)] = true
+		xs[clampf(obstacle.position.x - desired.size.x, safe_bounds.position.x, limit.x)] = true
+		ys[clampf(obstacle.end.y, safe_bounds.position.y, limit.y)] = true
+		ys[clampf(obstacle.position.y - desired.size.y, safe_bounds.position.y, limit.y)] = true
+	var best := origin
+	var score := INF
+	for x in xs:
+		for y in ys:
+			var rect := Rect2(Vector2(x, y), desired.size)
+			var cost := rect.position.distance_to(origin)
+			if cost >= score:
+				continue
+			for obstacle in occupied:
+				cost += rect.intersection(obstacle).get_area() * 10
+				if cost >= score:
+					break
+			if cost < score:
+				score = cost
+				best = rect.position
+	occupied.append(Rect2(best, desired.size).grow(4))
+	return best
 
 
 func select_tool(event: InputEvent, index: int) -> void:

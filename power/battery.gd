@@ -104,6 +104,8 @@ func draw_storage_display(
 	elif ratio <= 0.001:
 		status = "Leer"
 
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-58, -89, 116, 44)):
+		return
 	draw_rect(Rect2(-58, -89, 116, 44), Color("#202830EE"))
 	draw_rect(Rect2(-58, -89, 116, 44), Color("#E7C56D"), false, 1.0)
 

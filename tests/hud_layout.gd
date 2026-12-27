@@ -37,6 +37,16 @@ func run() -> void:
 				for other in occupied:
 					assert(not rect.intersects(other), str(size, control.name, rect, other))
 				occupied.append(rect)
+			var panel_size := Vector2(288, 246)
+			for corner in [area.position, area.end, Vector2(area.end.x, area.position.y),
+					Vector2(area.position.x, area.end.y)]:
+				hud.layout_frame = -1
+				var desired := Rect2(corner - panel_size / 2, panel_size)
+				var placed := Rect2(hud.place_display(desired), panel_size)
+				assert(area.encloses(placed), str(area, placed))
+				if size.x >= 960:
+					for other in occupied:
+						assert(not placed.intersects(other), str(placed, other))
 	var finger := InputEventScreenTouch.new()
 	finger.position = hud.movement[KEY_A].get_rect().get_center()
 	finger.pressed = true

@@ -504,8 +504,10 @@ func draw_pump_display():
 		color = Color("#D9534F") if message_error else Color("#4CAF50")
 
 	# Links neben der Pumpe, im sichtbaren Bereich bei der bisherigen Kamera.
-	draw_rect(Rect2(-108, -126, 104, 70), Color("#202830EE"))
-	draw_rect(Rect2(-108, -126, 104, 70), Color("#E7C56D"), false, 1.0)
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-108, -126, 116, 70)):
+		return
+	draw_rect(Rect2(-108, -126, 116, 70), Color("#202830EE"))
+	draw_rect(Rect2(-108, -126, 116, 70), Color("#E7C56D"), false, 1.0)
 
 	draw_string(font, Vector2(-102, -115), "Wasserpumpe", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
 	draw_string(font, Vector2(-102, -104), display_status, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)

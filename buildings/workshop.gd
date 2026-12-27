@@ -589,6 +589,8 @@ func draw_smoke():
 
 # Produktionsmenue
 func draw_production_display():
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-90, -218, 180, 154)):
+		return
 
 	draw_rect(
 		Rect2(-90, -218, 180, 154),

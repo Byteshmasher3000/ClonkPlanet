@@ -601,6 +601,8 @@ func _draw():
 		info_pos.y += 36.0
 		panel_half_width = 110.0
 
+	if not preload("res://ui/building_display.gd").place(self, Rect2(info_pos + Vector2(-panel_half_width, -123), Vector2(panel_half_width * 2, 55)), pos):
+		return
 	draw_rect(
 		Rect2(
 			info_pos + Vector2(-panel_half_width, -123),

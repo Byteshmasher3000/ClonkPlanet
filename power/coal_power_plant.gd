@@ -130,6 +130,8 @@ func _draw():
 	draw_display()
 
 func draw_display():
+	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -132, 130, 54)):
+		return
 	draw_rect(Rect2(-65,-132,130,54), Color("#202830EE"))
 	draw_rect(Rect2(-65,-132,130,54), Color("#E7C56D"), false, 1.0)
 	var font = ThemeDB.fallback_font
