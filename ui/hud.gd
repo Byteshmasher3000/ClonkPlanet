@@ -1,6 +1,14 @@
 extends CanvasLayer
 
 const PIXELS_PER_RESOURCE = 100
+const SURFACE := Color("#14252ff5")
+const EDGE := Color("#49616b")
+const GOLD := Color("#ffd079")
+const INK := Color("#f1f4ec")
+const MUTED := Color("#b4c9cf")
+const MINT := Color("#68d6a5")
+const CORAL := Color("#ff8077")
+const TRACK := Color("#091820")
 
 var earth_label: Label
 var stone_label: Label
@@ -28,6 +36,13 @@ var notification := Label.new()
 var notification_time := 0.0
 
 
+var info := Button.new()
+var menu := Button.new()
+var movement := {}
+var fingers := {}
+var touch := DisplayServer.is_touchscreen_available()
+
+
 func _ready():
 	create_health_display()
 	create_resource_display()
@@ -35,6 +50,118 @@ func _ready():
 	create_carried_display()
 	create_save_menu()
 	update_hotbar()
+	update_oxygen_display()
+	update_power_display()
+	style_button(info)
+	style_button(menu)
+	add_child(info)
+	info.text = "Info"
+	info.toggle_mode = true
+	info.toggled.connect(func(_open): layout_hud())
+	add_child(menu)
+	menu.text = "Menü"
+	menu.pressed.connect(open_menu)
+	var arrows := {KEY_A: "←", KEY_D: "→", KEY_S: "↓", KEY_SPACE: "↑"}
+	for key in arrows:
+		var button := Button.new()
+		style_button(button)
+		button.text = arrows[key]
+		button.add_theme_font_size_override("font_size", 26)
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		button.toggle_mode = true
+		add_child(button)
+		movement[key] = button
+	get_window().size_changed.connect(resize_display)
+	get_window().focus_exited.connect(func():
+		fingers.clear()
+		update_movement()
+	)
+	resize_display()
+
+
+func update_movement() -> void:
+	player.touch_keys = fingers.values()
+	for key in movement:
+		movement[key].set_pressed_no_signal(key in player.touch_keys)
+
+
+func display_extent(pixels: Vector2i) -> int:
+	# Bei 1280 × 720 bleibt der bisherige Maßstab erhalten. Die längere
+	# Seite erweitert den Ausschnitt, die kürzere bestimmt die Vergrößerung.
+	var short_side := mini(pixels.x, pixels.y)
+	var reference := 540.0 if touch else 576.0
+	var exponent := 0.25 if touch else 0.5
+	return maxi(480, roundi(reference * pow(short_side / 720.0, exponent)))
+
+
+func resize_display() -> void:
+	var window := get_window()
+	var extent := display_extent(window.size)
+	var base := Vector2i(extent, extent)
+	if window.content_scale_size != base:
+		window.content_scale_size = base
+	layout_hud()
+
+
+func layout_hud() -> void:
+	var area := get_viewport().get_visible_rect()
+	if OS.has_feature("mobile"):
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		if safe.has_area():
+			area = area.intersection(get_viewport().get_screen_transform().affine_inverse() * safe)
+	arrange_controls(area)
+
+
+func arrange_controls(area: Rect2) -> void:
+	var bounds := area.grow(-12)
+	var left := bounds.position.x
+	var top := bounds.position.y
+	var right := bounds.end.x
+	var bottom := bounds.end.y
+	var compact := touch or bounds.size.x < 936 or bounds.size.y < 536
+	health_label.get_parent().position = bounds.position
+	$OxygenPanel.position = Vector2(left, top + 78)
+	menu.size = Vector2(84, 48)
+	menu.position = Vector2(right - 84 if compact else right - 276, top)
+	info.visible = compact
+	info.size = Vector2(90, 48)
+	info.position = Vector2(right - 180, top)
+	var resources := earth_label.get_parent() as Panel
+	resources.visible = not compact or info.button_pressed
+	resources.position = Vector2(right - 180, top + (54 if compact else 0))
+	$PowerPanel.visible = resources.visible
+	var available := bottom - resources.position.y - (140 if touch else 70)
+	var factor := minf(1.0, available / 334.0) if compact else 1.0
+	resources.scale = Vector2.ONE * factor
+	resources.position.x = right - 180 * factor
+	$PowerPanel.scale = resources.scale
+	$PowerPanel.position = resources.position + Vector2(0, 144 * factor)
+	var carried := carried_label.get_parent() as Panel
+	carried.size.x = 220 if compact else 284
+	carried.position = Vector2(left, top + 149) if compact else Vector2(right - 284, bottom - 146)
+	notification.position = Vector2(left, bottom - (174 if touch else 100))
+	var width := 72 if touch else 66
+	width = mini(width, floori((bounds.size.x + 6) / slots.size()))
+	var start := floorf(bounds.get_center().x - (slots.size() * width - 6) / 2.0)
+	for i in slots.size():
+		slots[i].size = Vector2(width - 6, 62)
+		slots[i].position = Vector2(start + i * width, bottom - 62)
+	var x := left
+	for key in movement:
+		if key == KEY_S:
+			x = right - 134
+		var button: Button = movement[key]
+		button.visible = touch
+		button.size = Vector2(64, 64)
+		button.position = Vector2(x, bottom - 134)
+		x += 70
+
+
+func select_tool(event: InputEvent, index: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not player.is_dead:
+			player.selected_slot = index
+			update_hotbar()
 
 
 func create_save_menu() -> void:
@@ -50,6 +177,7 @@ func create_save_menu() -> void:
 	shade.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", surface())
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	panel.add_child(margin)
@@ -61,13 +189,13 @@ func create_save_menu() -> void:
 	var title := Label.new()
 	title.text = "Spielstände"
 	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", GOLD)
 	column.add_child(title)
 	var hint := Label.new()
 	hint.text = "Automatische Sicherung alle 5 Spielminuten"
 	column.add_child(hint)
 	column.add_child(slot_picker)
 	slot_picker.item_selected.connect(select_slot)
-	notification.position = Vector2(16, 480)
 	notification.add_theme_constant_override("outline_size", 4)
 	add_child(notification)
 	SaveManager.autosaved.connect(show_autosave)
@@ -86,21 +214,41 @@ func create_save_menu() -> void:
 	resume.shortcut.events = [escape]
 	resume.pressed.connect(close_save_menu)
 	column.add_child(resume)
+	for action in [save_button, load_button, resume, slot_picker]:
+		style_button(action)
+		action.custom_minimum_size.y = 42
 	save_menu.add_child(confirmation)
 	confirmation.cancel_button_text = "Abbrechen"
 	confirmation.confirmed.connect(func(): apply_slot_action(pending_save))
 
 
+func open_menu() -> void:
+	fingers.clear()
+	update_movement()
+	get_tree().paused = true
+	refresh_slots(maxi(0, slot_picker.selected))
+	save_menu.show()
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if not touch:
+			touch = true
+			resize_display()
+		if event.pressed:
+			for key in movement:
+				if movement[key].get_rect().has_point(event.position):
+					fingers[event.index] = key
+		else:
+			fingers.erase(event.index)
+		update_movement()
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var quick: bool = event.ctrl_pressed and event.keycode in [KEY_F11, KEY_F12]
 	if get_tree().paused or (event.keycode != KEY_F1 and not quick):
 		return
 	get_viewport().set_input_as_handled()
-	get_tree().paused = true
-	refresh_slots(maxi(0, slot_picker.selected))
-	save_menu.show()
+	open_menu()
 	if quick:
 		if event.keycode == KEY_F11:
 			request_save()
@@ -146,7 +294,7 @@ func request_save() -> void:
 
 func show_save_confirmation(saving: bool) -> void:
 	confirmation.title = "Speichern" if saving else "Laden"
-	confirmation.dialog_text = "Spielstand überschreiben?" if saving else "Aktuelle Welt ersetzen? Ungesicherte Änderungen gehen verloren."
+	confirmation.dialog_text = "Spielstand überschreiben?" if saving else "Aktuelle Welt ersetzen?\nUngesicherte Änderungen gehen verloren."
 	confirmation.ok_button_text = "Überschreiben" if saving else "Laden"
 	pending_save = saving
 	confirmation.popup_centered()
@@ -182,6 +330,7 @@ func _process(_delta):
 	gold_label.text = "Gold: physisch"
 
 	update_carried_display()
+	carried_label.get_parent().visible = not info.visible or is_instance_valid(player.carried_item)
 
 	if selected_slot != player.selected_slot:
 		update_hotbar()
@@ -199,13 +348,13 @@ func _process(_delta):
 
 	# Farbe der Lebensanzeige
 	if player.health > 60:
-		health_fill_style.bg_color = Color("#4CAF50")
+		health_fill_style.bg_color = MINT
 
 	elif player.health > 25:
 		health_fill_style.bg_color = Color("#E3AD40")
 
 	else:
-		health_fill_style.bg_color = Color("#D9534F")
+		health_fill_style.bg_color = CORAL
 
 	# Wiederbelebung anzeigen
 	if player.is_dead:
@@ -219,7 +368,7 @@ func _process(_delta):
 # Lebensanzeige erstellen
 func create_health_display():
 	var panel = create_panel(
-		Vector2(16, 16),
+		Vector2.ZERO,
 		Vector2(220, 72)
 	)
 
@@ -231,7 +380,8 @@ func create_health_display():
 
 	health_bar = ProgressBar.new()
 	health_bar.position = Vector2(12, 36)
-	health_bar.size = Vector2(196, 20)
+	health_bar.size = Vector2(196, 14)
+	style_track(health_bar)
 
 	health_bar.max_value = 100
 	health_bar.value = 100
@@ -240,8 +390,8 @@ func create_health_display():
 	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	health_fill_style = StyleBoxFlat.new()
-	health_fill_style.bg_color = Color("#4CAF50")
-	health_fill_style.set_corner_radius_all(3)
+	health_fill_style.bg_color = MINT
+	health_fill_style.set_corner_radius_all(6)
 
 	health_bar.add_theme_stylebox_override(
 		"fill",
@@ -254,16 +404,17 @@ func create_health_display():
 # Rohstoffanzeige erstellen
 func create_resource_display():
 	var panel = create_panel(
-		Vector2(764, 16),
+		Vector2.ZERO,
 		Vector2(180, 138)
 	)
 
-	create_label(
+	var heading := create_label(
 		panel,
 		"Rohstoffe",
 		Vector2(12, 6)
 	)
 
+	heading.add_theme_color_override("font_color", GOLD)
 	earth_label = create_label(
 		panel,
 		"Erde: 0",
@@ -283,7 +434,7 @@ func create_resource_display():
 
 	stone_label.add_theme_color_override(
 		"font_color",
-		Color("#BFC3C9")
+		MUTED
 	)
 
 	gold_label = create_label(
@@ -305,11 +456,8 @@ func create_resource_display():
 
 func create_hotbar():
 
-	var slot_size = 58
-	var spacing = 6
-
 	var tool_names = [
-		"Schauf.",
+		"Schaufel",
 		"Hacke",
 		"Axt",
 		"Hammer",
@@ -317,82 +465,109 @@ func create_hotbar():
 		"Kabel"
 	]
 
-	var total_width = (
-		slot_size * tool_names.size()
-		+ spacing * (tool_names.size() - 1)
-	)
-
-	var start_x = (960.0 - total_width) / 2.0
-
 	for i in range(tool_names.size()):
-
-		var panel = create_panel(
-			Vector2(
-				start_x + i * (slot_size + spacing),
-				466
-			),
-			Vector2(slot_size, slot_size)
-		)
-
+		var panel = create_panel(Vector2.ZERO, Vector2(60, 62))
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		panel.gui_input.connect(select_tool.bind(i))
 		slots.append(panel)
 
-		create_label(
-			panel,
-			str(i + 1),
-			Vector2(5, 1)
-		)
-
-		var tool_label = create_label(
-			panel,
-			tool_names[i],
-			Vector2(5, 28)
-		)
-
-		tool_label.add_theme_font_size_override(
-			"font_size",
-			13
-		)
+		var number := create_label(panel, str(i + 1), Vector2(6, 3))
+		number.add_theme_font_size_override("font_size", 12)
+		number.add_theme_color_override("font_color", MUTED)
+		var caption := create_label(panel, tool_names[i], Vector2(0, 39))
+		caption.name = "Caption"
+		caption.add_theme_font_size_override("font_size", 13)
+		caption.anchor_right = 1.0
+		caption.offset_right = 0
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		panel.draw.connect(draw_tool.bind(panel, i))
 
 
+# Die Werkzeuge teilen sich Griff und Materialfarben.
+func draw_tool(panel: Panel, index: int) -> void:
+	var steel := Color("#bcdbe2")
+	var wood := Color("#d99660")
+	panel.draw_set_transform(Vector2(panel.size.x / 2 + 2, 22), 0.72)
+	if index < 5:
+		panel.draw_line(Vector2(0, -9), Vector2(0, 15), wood, 5, true)
+		panel.draw_line(Vector2(0, 10), Vector2(0, 15), GOLD, 5, true)
+	match index:
+		0:
+			panel.draw_colored_polygon(PackedVector2Array([Vector2(-8,-5), Vector2(-7,-14),
+				Vector2(0,-18), Vector2(7,-14), Vector2(8,-5)]), steel)
+			panel.draw_circle(Vector2(0,14), 4, wood, false, 2, true)
+		1:
+			panel.draw_polyline(PackedVector2Array([Vector2(-15,-4), Vector2(-9,-9),
+				Vector2(0,-11), Vector2(9,-9), Vector2(15,-4)]), steel, 4, true)
+		2:
+			panel.draw_colored_polygon(PackedVector2Array([Vector2(-5,-14), Vector2(10,-16),
+				Vector2(13,-2), Vector2(-5,-7)]), steel)
+			panel.draw_line(Vector2(10,-16), Vector2(13,-2), INK, 3, true)
+		3:
+			panel.draw_rect(Rect2(-12,-15,24,10), steel)
+			panel.draw_rect(Rect2(7,-16,6,12), INK)
+		4:
+			panel.draw_colored_polygon(PackedVector2Array([Vector2(0,-18), Vector2(10,1), Vector2(-10,1)]), steel)
+		5:
+			for radius in [6, 11]:
+				panel.draw_circle(Vector2.ZERO, radius, GOLD, false, 3, true)
+			panel.draw_line(Vector2(0,11), Vector2(15,11), GOLD, 3, true)
+			panel.draw_rect(Rect2(12,7,5,8), steel)
+	panel.draw_set_transform(Vector2.ZERO)
 
 
-
-
-# Ausgewaehltes Werkzeug hervorheben
 func update_hotbar():
 	selected_slot = player.selected_slot
+	for i in slots.size():
+		var active := i == selected_slot
+		slots[i].add_theme_stylebox_override("panel", surface(active))
+		slots[i].get_node("Caption").add_theme_color_override("font_color", GOLD if active else INK)
 
-	for i in range(slots.size()):
-		var style = StyleBoxFlat.new()
 
-		style.bg_color = Color("#202830EE")
-		style.set_corner_radius_all(5)
-		style.set_border_width_all(2)
+func surface(active := false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#41372a") if active else SURFACE
+	style.border_color = GOLD if active else EDGE
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(9)
+	style.shadow_color = Color("#030b1255")
+	style.shadow_offset = Vector2(0, 2)
+	style.shadow_size = 3
+	return style
 
-		if i == selected_slot:
-			style.border_color = Color("#E7C56D")
-		else:
-			style.border_color = Color("#666B73")
 
-		slots[i].add_theme_stylebox_override(
-			"panel",
-			style
-		)
+func style_button(button: Button) -> void:
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var style := surface(state in ["pressed", "hover_pressed"])
+		if state == "hover":
+			style.bg_color = Color("#294551")
+		style.set_content_margin_all(6)
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_pressed_color", GOLD)
+
+
+func style_track(bar: ProgressBar) -> void:
+	var background := StyleBoxFlat.new()
+	background.bg_color = TRACK
+	background.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background", background)
 
 
 # Gegenstandsplatz erstellen
 func create_carried_display():
 	var panel = create_panel(
-		Vector2(660, 360),
+		Vector2.ZERO,
 		Vector2(284, 78)
 	)
 
 	var heading = create_label(
 		panel,
-		"Getragener Gegenstand",
+		"In der Hand",
 		Vector2(12, 6)
 	)
 
+	heading.add_theme_color_override("font_color", GOLD)
 	heading.add_theme_font_size_override(
 		"font_size",
 		16
@@ -415,7 +590,7 @@ func update_carried_display():
 
 		carried_label.add_theme_color_override(
 			"font_color",
-			Color("#AAAAAA")
+			MUTED
 		)
 
 		return
@@ -431,13 +606,13 @@ func update_carried_display():
 	]
 
 	var item_colors = [
-		Color("#BFC3C9"),
+		MUTED,
 		Color("#EAC65B"),
-		Color("#98663C"),
+		Color("#e1aa7e"),
 		Color("#D6A579"),
 		Color("#D68A6B"),
 		Color("#FFE394"),
-		Color("#A0A4AC")
+		Color("#c4cbd2")
 	]
 
 	var type = player.carried_item.item_type
@@ -464,17 +639,7 @@ func create_panel(
 	panel.size = panel_size
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var style = StyleBoxFlat.new()
-
-	style.bg_color = Color("#202830EE")
-	style.border_color = Color("#666B73")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
-
-	panel.add_theme_stylebox_override(
-		"panel",
-		style
-	)
+	panel.add_theme_stylebox_override("panel", surface())
 
 	add_child(panel)
 
@@ -496,12 +661,12 @@ func create_label(
 
 	label.add_theme_font_size_override(
 		"font_size",
-		20
+		17
 	)
 
 	label.add_theme_color_override(
 		"font_color",
-		Color.WHITE
+		INK
 	)
 
 	parent.add_child(label)
@@ -516,7 +681,7 @@ func update_oxygen_display():
 	if panel == null:
 
 		panel = create_panel(
-			Vector2(16, 96),
+			Vector2.ZERO,
 			Vector2(220, 65)
 		)
 
@@ -534,15 +699,16 @@ func update_oxygen_display():
 
 		bar.name = "OxygenBar"
 		bar.position = Vector2(12, 34)
-		bar.size = Vector2(196, 18)
+		bar.size = Vector2(196, 14)
+		style_track(bar)
 		bar.max_value = player.MAX_OXYGEN
 		bar.show_percentage = false
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var style = StyleBoxFlat.new()
 
-		style.bg_color = Color("#4299D9")
-		style.set_corner_radius_all(3)
+		style.bg_color = Color("#64caff")
+		style.set_corner_radius_all(6)
 
 		bar.add_theme_stylebox_override(
 			"fill",
@@ -582,9 +748,8 @@ func update_power_display():
 
 	if panel == null:
 
-		# Zwischen Ressourcenanzeige (bis y154) und Gegenstandsplatz (ab y360).
 		panel = create_panel(
-			Vector2(764, 162),
+			Vector2.ZERO,
 			Vector2(180, 190)
 		)
 
@@ -598,7 +763,7 @@ func update_power_display():
 
 		heading.add_theme_color_override(
 			"font_color",
-			Color("#E7C56D")
+			GOLD
 		)
 
 		var production = create_label(
@@ -665,14 +830,14 @@ func update_power_display():
 
 		balance.add_theme_color_override(
 			"font_color",
-			Color("#D9534F")
+			CORAL
 		)
 
 	else:
 
 		balance.add_theme_color_override(
 			"font_color",
-			Color("#4CAF50")
+			MINT
 		)
 
 	update_storage_display(panel, power)
@@ -684,7 +849,7 @@ func create_storage_display(panel: Panel):
 	var separator = ColorRect.new()
 	separator.position = Vector2(12, 103)
 	separator.size = Vector2(156, 1)
-	separator.color = Color("#666B73")
+	separator.color = EDGE
 	separator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(separator)
 
@@ -711,12 +876,12 @@ func create_storage_display(panel: Panel):
 	storage_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var background_style = StyleBoxFlat.new()
-	background_style.bg_color = Color("#333333")
+	background_style.bg_color = TRACK
 	background_style.set_corner_radius_all(2)
 	storage_bar.add_theme_stylebox_override("background", background_style)
 
 	storage_fill_style = StyleBoxFlat.new()
-	storage_fill_style.bg_color = Color("#4CAF50")
+	storage_fill_style.bg_color = MINT
 	storage_fill_style.set_corner_radius_all(2)
 	storage_bar.add_theme_stylebox_override("fill", storage_fill_style)
 
@@ -764,7 +929,7 @@ func update_storage_display(panel: Panel, power: Node2D):
 			storage.text = "Keine Batterie"
 			storage.add_theme_font_size_override("font_size", 13)
 
-		storage.add_theme_color_override("font_color", Color("#BFC3C9"))
+		storage.add_theme_color_override("font_color", MUTED)
 		storage_fill_style.bg_color = Color("#777B80")
 
 	else:
@@ -789,27 +954,27 @@ func update_storage_display(panel: Panel, power: Node2D):
 
 			storage.add_theme_font_size_override("font_size", font_size)
 
-		storage.add_theme_color_override("font_color", Color.WHITE)
+		storage.add_theme_color_override("font_color", INK)
 
 		var ratio := stored / capacity
 
 		if ratio <= 0.15:
-			storage_fill_style.bg_color = Color("#D9534F")
+			storage_fill_style.bg_color = CORAL
 		elif ratio <= 0.45:
-			storage_fill_style.bg_color = Color("#E7C56D")
+			storage_fill_style.bg_color = GOLD
 		else:
-			storage_fill_style.bg_color = Color("#4CAF50")
+			storage_fill_style.bg_color = MINT
 
 	# Getrennte Anzeigen: in einem Netz kann geladen, waehrenddessen in
 	# einem anderen Netz entladen werden.
 	charge.text = "Laden: +" + str(roundi(charging)) + " E/s" if charging >= 0.5 else "Laden: 0 E/s"
 	charge.add_theme_color_override(
 		"font_color",
-		Color("#4CAF50") if charging > 0.01 else Color("#BFC3C9")
+		MINT if charging > 0.01 else MUTED
 	)
 
 	discharge.text = "Entladen: -" + str(roundi(discharging)) + " E/s" if discharging >= 0.5 else "Entladen: 0 E/s"
 	discharge.add_theme_color_override(
 		"font_color",
-		Color("#E7C56D") if discharging > 0.01 else Color("#BFC3C9")
+		GOLD if discharging > 0.01 else MUTED
 	)

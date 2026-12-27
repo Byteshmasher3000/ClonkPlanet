@@ -114,6 +114,8 @@ func find_connection() -> Node2D:
 
 # Eingaben
 func _input(event):
+	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null:
+		return
 
 	if player.is_dead:
 		return

@@ -82,6 +82,9 @@ func _ready():
 
 # Werkzeug auswaehlen
 
+var touch_keys: Array = []
+
+
 func _input(event):
 	if is_dead:
 		return
@@ -144,10 +147,10 @@ func _physics_process(delta):
 
 	var direction = 0
 
-	if Input.is_physical_key_pressed(KEY_A):
+	if (KEY_A in touch_keys or Input.is_physical_key_pressed(KEY_A)):
 		direction -= 1
 
-	if Input.is_physical_key_pressed(KEY_D):
+	if (KEY_D in touch_keys or Input.is_physical_key_pressed(KEY_D)):
 		direction += 1
 
 	velocity.x = direction * get_movement_speed()
@@ -162,16 +165,16 @@ func _physics_process(delta):
 	if swimming:
 		velocity.x = direction * minf(SWIM_SPEED, get_movement_speed())
 		var swim_target := -25.0
-		if Input.is_physical_key_pressed(KEY_S):
+		if (KEY_S in touch_keys or Input.is_physical_key_pressed(KEY_S)):
 			swim_target = 55.0
-		elif Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_SPACE):
+		elif Input.is_physical_key_pressed(KEY_W) or (KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)):
 			swim_target = -75.0
 		velocity.y = move_toward(velocity.y, swim_target, 450.0 * delta)
 	else:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 
 	# Springen
-	var jump_pressed = Input.is_physical_key_pressed(
+	var jump_pressed = KEY_SPACE in touch_keys or Input.is_physical_key_pressed(
 		KEY_SPACE
 	)
 
@@ -336,7 +339,7 @@ func handle_digging(delta: float):
 		dig_animation = 0.0
 		return
 
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if get_viewport().gui_get_hovered_control() != null or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		dig_animation = 0.0
 		return
 

@@ -51,6 +51,8 @@ func _ready():
 
 
 func _input(event):
+	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null:
+		return
 
 	if event is InputEventKey:
 		if event.pressed and not event.echo:

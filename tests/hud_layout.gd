@@ -1,0 +1,49 @@
+extends Node
+
+
+func _ready() -> void:
+	call_deferred("run")
+
+
+func run() -> void:
+	var hud = get_parent().get_node("HUD")
+	for touch in [false, true]:
+		hud.touch = touch
+		var last_scale := 0.0
+		var last_extent := 0
+		for height in [540, 720, 900, 1080, 1440, 2160]:
+			var pixels := Vector2i(height * 16 / 9, height)
+			var extent: int = hud.display_extent(pixels)
+			var scale_factor := float(height) / extent
+			assert(scale_factor > last_scale and extent > last_extent)
+			assert(extent == hud.display_extent(Vector2i(height, pixels.x)))
+			last_scale = scale_factor
+			last_extent = extent
+	hud.info.button_pressed = true
+	hud.get_node("OxygenPanel").show()
+	hud.carried_label.get_parent().show()
+	for size in [Vector2(480, 480), Vector2(540, 1170), Vector2(1170, 540), Vector2(540, 540),
+			Vector2(960, 540), Vector2(1024, 576), Vector2(2048, 864)]:
+		for touch in [false, true]:
+			hud.touch = touch
+			var area := Rect2(Vector2(24, 8), size)
+			hud.arrange_controls(area)
+			var occupied: Array[Rect2] = []
+			for control in hud.get_children():
+				if not control is Control or not control.visible or control == hud.notification:
+					continue
+				var rect := Rect2(control.position, control.size * control.scale)
+				assert(area.encloses(rect), str(size, control.name, rect))
+				for other in occupied:
+					assert(not rect.intersects(other), str(size, control.name, rect, other))
+				occupied.append(rect)
+	var finger := InputEventScreenTouch.new()
+	finger.position = hud.movement[KEY_A].get_rect().get_center()
+	finger.pressed = true
+	hud._input(finger)
+	assert(KEY_A in hud.player.touch_keys)
+	finger.pressed = false
+	hud._input(finger)
+	assert(hud.player.touch_keys.is_empty())
+	print("PASS hud_layout")
+	get_tree().quit()
