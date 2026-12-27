@@ -74,7 +74,7 @@ func _physics_process(delta):
 
 	if grabbed:
 
-		if player.is_dead:
+		if player.is_dead or is_instance_valid(player.inside):
 
 			grabbed = false
 
@@ -171,7 +171,7 @@ func _physics_process(delta):
 # Nur die naechste Lore reagiert
 func is_active_cart() -> bool:
 
-	if player.is_dead:
+	if player.is_dead or is_instance_valid(player.inside):
 		return false
 
 	var nearest: Node2D = null
@@ -197,8 +197,10 @@ func is_active_cart() -> bool:
 
 
 func _input(event):
+	if is_instance_valid(player.inside):
+		return
 
-	if player.is_dead:
+	if player.is_dead or is_instance_valid(player.inside):
 		return
 
 	if not event is InputEventKey:

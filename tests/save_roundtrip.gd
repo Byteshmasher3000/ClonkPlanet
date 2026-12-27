@@ -28,6 +28,10 @@ func run():
 	player.coal_buffer = 38
 	player.carried_item = world.spawn_item(6, Vector2(63, 24))
 	player.carried_item.carrier = player
+	for i in [1, 2]:
+		player.inventory[i] = world.spawn_item(i, Vector2(63, 24))
+		player.inventory[i].pick_up(player)
+	player.select_hand(2)
 	var tree = get_tree().get_first_node_in_group("trees")
 	tree.is_cut = true
 	tree.regrow_timer = 23.0
@@ -74,6 +78,8 @@ func run():
 	hud.confirmation.confirmed.emit()
 	hud.confirmation.hide()
 	assert(player.health == 42 and player.carried_item.carrier == player)
+	assert(player.hand == 2 and player.inventory[0].item_type == 6)
+	assert(not player.inventory[1].visible and player.inventory[2].visible)
 	var restored = SaveManager.Snapshot.capture(world)
 	for key in original:
 		if original[key] != restored[key]:

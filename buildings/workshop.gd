@@ -1,6 +1,5 @@
 extends Node2D
 
-const INTERACTION_REACH = 48.0
 const EARTH_PIXELS_PER_UNIT = 100
 
 enum Product {
@@ -19,7 +18,6 @@ var production_type := Product.BRETTER
 var production_timer := 0.0
 var production_duration := 1.0
 
-var player_nearby := false
 var status_text := "Bereit"
 
 @onready var world = get_parent()
@@ -75,7 +73,6 @@ func refresh_power():
 
 
 func _process(delta):
-	player_nearby = is_active_workshop()
 	production_powered = production_active and power_manager.has_power(self)
 	if production_powered:
 		production_timer = maxf(0.0, production_timer - delta)
@@ -84,67 +81,6 @@ func _process(delta):
 	queue_redraw()
 
 
-func is_active_workshop() -> bool:
-
-	if player.is_dead:
-		return false
-
-	var nearest: Node2D = null
-	var nearest_distance := INTERACTION_REACH
-
-	for workshop in get_tree().get_nodes_in_group("workshops"):
-
-		if workshop.is_queued_for_deletion():
-			continue
-
-		var distance = player.global_position.distance_to(
-			workshop.global_position
-		)
-
-		if distance <= INTERACTION_REACH:
-
-			if nearest == null or distance < nearest_distance:
-
-				nearest = workshop
-				nearest_distance = distance
-
-	return nearest == self
-
-
-func _input(event):
-
-	if not is_active_workshop():
-		return
-
-	if event is InputEventKey:
-
-		if event.pressed and not event.echo:
-
-			match event.keycode:
-
-				KEY_U:
-					start_production(Product.BRETTER)
-
-				KEY_I:
-					start_production(Product.ZIEGEL)
-
-				KEY_O:
-					start_production(Product.GOLDBARREN)
-
-				KEY_J:
-					withdraw_product(3)
-
-				KEY_N:
-					withdraw_product(4)
-
-				KEY_M:
-					withdraw_product(5)
-
-				KEY_F6:
-					start_cart_production()
-
-
-# Produktion starten
 func start_production(type: int):
 
 	if production_active:
@@ -520,10 +456,6 @@ func _draw():
 
 		draw_smoke()
 
-	if player_nearby and preload("res://ui/building_display.gd").in_front(self, player):
-
-		draw_production_display()
-
 
 func draw_window(pos: Vector2):
 
@@ -588,102 +520,3 @@ func draw_smoke():
 
 
 # Produktionsmenue
-func draw_production_display():
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-90, -218, 180, 154)):
-		return
-	var power_text = "Strom: Leerlauf (0 E)"
-	var power_color = Color("#BFC3C9")
-	if production_active:
-		if production_powered:
-			power_text = "Strom: " + str(roundi(get_power_demand())) + " E"
-			power_color = Color("#4CAF50")
-		else:
-			power_text = "Pause: " + str(roundi(get_power_demand())) + " E benoetigt"
-			power_color = Color("#D9534F")
-	draw_info_line(power_text, -206, power_color)
-
-	draw_info_line(
-		"Werkstatt",
-		-182,
-		Color.WHITE
-	)
-
-	draw_info_line(
-		"U: Bretter (1 Holz)",
-		-170,
-		Color("#D6A579")
-	)
-
-	draw_info_line(
-		"I: Ziegel (2 Erde)",
-		-158,
-		Color("#D68A6B")
-	)
-
-	draw_info_line(
-		"O: Barren (2 Gold)",
-		-146,
-		Color("#EAC65B")
-	)
-
-	draw_info_line(
-		"F6: Lore (4 Bretter / 2 Stein)",
-		-134,
-		Color("#BFC3C9")
-	)
-
-	draw_info_line(
-		"J: Brett " + str(stored_planks),
-		-122,
-		Color("#D6A579")
-	)
-
-	draw_info_line(
-		"N: Ziegel " + str(stored_bricks),
-		-110,
-		Color("#D68A6B")
-	)
-
-	draw_info_line(
-		"M: Barren " + str(stored_bars),
-		-98,
-		Color("#EAC65B")
-	)
-
-	draw_info_line(
-		status_text,
-		-86,
-		Color.WHITE
-	)
-
-	draw_rect(
-		Rect2(-84, -79, 168, 9),
-		Color("#333333")
-	)
-
-	draw_rect(
-		Rect2(
-			-84,
-			-79,
-			168 * get_progress(),
-			9
-		),
-		Color("#4CAF50") if production_powered else Color("#D5AD45")
-	)
-
-
-func draw_info_line(
-	content: String,
-	y: float,
-	color: Color
-):
-
-	draw_string(
-		ThemeDB.fallback_font,
-		Vector2(-84, y),
-		content,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		9,
-		color
-	)

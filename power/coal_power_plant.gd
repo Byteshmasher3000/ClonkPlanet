@@ -4,7 +4,6 @@ const MAX_POWER = 150.0
 const BURN_DURATION = 30.0
 const CAPACITY = 10
 const ITEM_COAL = 6
-const INTERACTION_REACH = 48.0
 const WIDTH = 80
 const HEIGHT = 68
 
@@ -33,27 +32,7 @@ func _exit_tree():
 	if is_instance_valid(power_manager):
 		power_manager.unregister_object(self)
 
-func is_active_plant() -> bool:
-	if player.is_dead:
-		return false
-	var nearest: Node2D = null
-	var distance := INTERACTION_REACH
-	for plant in get_tree().get_nodes_in_group("coal_power_plants"):
-		if plant.is_queued_for_deletion():
-			continue
-		var d: float = player.global_position.distance_to(plant.global_position)
-		if d <= distance and (nearest == null or d < distance):
-			nearest = plant
-			distance = d
-	return nearest == self
-
-func _input(event):
-	if not event is InputEventKey:
-		return
-	if not event.pressed or event.echo or event.keycode != KEY_F:
-		return
-	if not is_active_plant():
-		return
+func supply_coal():
 	if not is_instance_valid(player.carried_item):
 		return
 	var item = player.carried_item
@@ -127,14 +106,3 @@ func _draw():
 	# Kohlevorrat
 	for i in range(stored_coal):
 		draw_rect(Rect2(23 + (i % 3) * 5, -6 - floori(float(i)/3.0)*4, 5, 4), Color("#303238"))
-	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
-		draw_display()
-
-func draw_display():
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -132, 130, 54)):
-		return
-	var font = ThemeDB.fallback_font
-	draw_string(font, Vector2(-59,-121), "Kohlekraftwerk", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	draw_string(font, Vector2(-59,-110), "Leistung: " + str(roundi(current_power)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#E7C56D"))
-	draw_string(font, Vector2(-59,-99), "F: Kohle " + str(stored_coal) + "/" + str(CAPACITY), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#A0A4AC"))
-	draw_string(font, Vector2(-59,-88), "Brenndauer: " + str(ceili(burn_remaining)) + " s", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)

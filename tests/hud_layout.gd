@@ -21,7 +21,6 @@ func run() -> void:
 			last_extent = extent
 	hud.info.button_pressed = true
 	hud.get_node("OxygenPanel").show()
-	hud.carried_label.get_parent().show()
 	for size in [Vector2(480, 480), Vector2(540, 1170), Vector2(1170, 540), Vector2(540, 540),
 			Vector2(960, 540), Vector2(1024, 576), Vector2(2048, 864)]:
 		for touch in [false, true]:
@@ -68,5 +67,47 @@ func run() -> void:
 		assert(not display.in_front(building, hud.player))
 		building.remove_from_group(group)
 	building.queue_free()
+	var rooms = hud.rooms
+	var player = hud.player
+	var event := InputEventKey.new()
+	event.pressed = true
+	for group in rooms.TYPES:
+		var target = get_tree().get_first_node_in_group(group)
+		player.global_position = target.global_position
+		event.keycode = KEY_W
+		get_viewport().push_input(event)
+		assert(rooms.active and player.inside == target and not player.visible, group)
+		assert(rooms.card.get_combined_minimum_size().x <= 520, group)
+		assert(rooms.card.get_combined_minimum_size().y <= 520, group)
+		if group == "warehouses":
+			target.stored_wood = 3
+			for i in 3:
+				player.select_hand(i)
+				rooms.refresh(target)
+				rooms.keys[KEY_C].pressed.emit()
+				assert(player.carried_item.item_type == 2)
+			assert(target.stored_wood == 0)
+			rooms.refresh(target)
+			rooms.keys[KEY_F].pressed.emit()
+			assert(target.stored_wood == 1 and not player.carried_item)
+		if group == "water_pumps":
+			var zoom = rooms.camera.zoom
+			rooms.keys[KEY_F2].pressed.emit()
+			assert(rooms.hose == 0 and rooms.preview.visible)
+			var original = target.intake_position
+			target.set_hose_endpoint(true, Vector2i(-1, -1))
+			assert(target.message_error and target.intake_position == original)
+			var point = target.terrain_pixel_at(target.global_position + Vector2(-24, -45))
+			assert(target.endpoint_error(point, true).is_empty())
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			click.position = target.terrain.get_global_transform_with_canvas() * (Vector2(point) + Vector2(0.5, 0.5))
+			rooms.place_hose(click)
+			assert(target.intake_position == point and rooms.hose == -1)
+			assert(rooms.camera.zoom == zoom)
+		event.keycode = KEY_ESCAPE
+		get_viewport().push_input(event)
+		assert(not rooms.active and player.visible)
 	print("PASS hud_layout")
 	get_tree().quit()

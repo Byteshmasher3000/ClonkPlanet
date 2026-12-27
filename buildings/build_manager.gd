@@ -51,6 +51,8 @@ func _ready():
 
 
 func _input(event):
+	if is_instance_valid(player.inside):
+		return
 	if event is InputEventMouseButton and get_viewport().gui_get_hovered_control() != null:
 		return
 

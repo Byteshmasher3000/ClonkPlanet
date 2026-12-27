@@ -4,7 +4,6 @@ const POWER_DEMAND = 40.0
 const PIXELS_PER_SECOND = 120.0
 const CHECK_INTERVAL = 0.10
 const MAX_TRANSFER_PER_STEP = 24
-const INTERACTION_REACH = 48.0
 const MAX_HOSE_LENGTH = 160.0
 
 const INTAKE_RADIUS = 12
@@ -87,53 +86,6 @@ func make_circle_offsets(radius: int) -> Array[Vector2i]:
 	return result
 
 
-# Nur die naechstgelegene Pumpe soll auf die Bedienung reagieren.
-func is_active_pump() -> bool:
-	if player.is_dead:
-		return false
-
-	var nearest: Node2D = null
-	var nearest_distance := INTERACTION_REACH
-
-	for pump in get_tree().get_nodes_in_group("water_pumps"):
-
-		if pump.is_queued_for_deletion():
-			continue
-
-		var distance: float = player.global_position.distance_to(pump.global_position)
-
-		if distance <= INTERACTION_REACH and (nearest == null or distance < nearest_distance):
-			nearest = pump
-			nearest_distance = distance
-
-	return nearest == self
-
-
-func _input(event):
-	if not event is InputEventKey:
-		return
-
-	if not event.pressed or event.echo:
-		return
-
-	if event.keycode != KEY_F2 and event.keycode != KEY_F3 and event.keycode != KEY_F10:
-		return
-
-	if not is_active_pump():
-		return
-
-	match event.keycode:
-
-		KEY_F2:
-			set_hose_endpoint(true)
-
-		KEY_F3:
-			set_hose_endpoint(false)
-
-		KEY_F10:
-			toggle_pump()
-
-
 func toggle_pump():
 	enabled = not enabled
 	pumping = false
@@ -196,8 +148,7 @@ func show_message(content: String, is_error: bool):
 
 # F2 = Einlass, F3 = Auslass. Ein ungueltiger Versuch laesst
 # den bereits vorhandenen Leitungspunkt unveraendert.
-func set_hose_endpoint(is_intake: bool):
-	var target := terrain_pixel_at(get_global_mouse_position())
+func set_hose_endpoint(is_intake: bool, target: Vector2i):
 	var error := endpoint_error(target, is_intake)
 
 	if not error.is_empty():
@@ -230,7 +181,7 @@ func set_hose_endpoint(is_intake: bool):
 func _process(delta):
 	message_timer = maxf(0.0, message_timer - delta)
 
-	var nearby_now := is_active_pump()
+	var nearby_now: bool = player.inside == self
 
 	if enabled or nearby_now or nearby_now != player_nearby:
 		queue_redraw()
@@ -485,30 +436,3 @@ func _draw():
 		var font = ThemeDB.fallback_font
 		draw_string(font, inlet + Vector2(-16, -16), "Einlass", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
 		draw_string(font, outlet + Vector2(-14, -9), "Auslass", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
-
-		draw_pump_display()
-
-
-func draw_pump_display():
-	var font = ThemeDB.fallback_font
-	var color := Color("#BFC3C9")
-	var display_status := status_text
-
-	if pumping:
-		color = Color("#4CAF50")
-	elif enabled:
-		color = Color("#E7C56D")
-
-	if message_timer > 0.0:
-		display_status = message_text
-		color = Color("#D9534F") if message_error else Color("#4CAF50")
-
-	# Links neben der Pumpe, im sichtbaren Bereich bei der bisherigen Kamera.
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-108, -126, 116, 70)):
-		return
-	draw_string(font, Vector2(-102, -115), "Wasserpumpe", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	draw_string(font, Vector2(-102, -104), display_status, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
-	draw_string(font, Vector2(-102, -93), "Bedarf: " + str(roundi(requested_power)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#E7C56D"))
-	draw_string(font, Vector2(-102, -82), "F10: Ein / Aus", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	draw_string(font, Vector2(-102, -71), "F2: Einlass setzen", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9DD8FC"))
-	draw_string(font, Vector2(-102, -60), "F3: Auslass setzen", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#9DD8FC"))

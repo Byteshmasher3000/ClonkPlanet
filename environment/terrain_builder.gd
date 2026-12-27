@@ -47,7 +47,7 @@ func _physics_process(delta):
 
 	show_preview = false
 
-	if player.is_dead:
+	if player.is_dead or is_instance_valid(player.inside) or get_viewport().gui_get_hovered_control() != null:
 		queue_redraw()
 		return
 
@@ -329,6 +329,8 @@ func show_status(content: String):
 
 # Vorschau und Materialanzeige
 func _draw():
+	if is_instance_valid(player.inside):
+		return
 
 	if show_preview:
 

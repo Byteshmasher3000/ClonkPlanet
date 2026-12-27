@@ -43,7 +43,8 @@ var health_bar: ProgressBar
 var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
-var carried_label: Label
+var hands: Array[Button] = []
+var rooms = preload("res://ui/rooms.gd").new()
 
 var selected_slot := -1
 var slots: Array[Panel] = []
@@ -77,7 +78,16 @@ func _ready():
 	create_health_display()
 	create_resource_display()
 	create_hotbar()
-	create_carried_display()
+	for i in 3:
+		var hand := Button.new()
+		style_button(hand)
+		hand.toggle_mode = true
+		hand.focus_mode = Control.FOCUS_NONE
+		hand.add_theme_font_size_override("font_size", 12)
+		hand.pressed.connect(player.select_hand.bind(i))
+		hands.append(hand)
+		add_child(hand)
+	add_child(rooms)
 	create_save_menu()
 	update_hotbar()
 	update_oxygen_display()
@@ -169,14 +179,19 @@ func arrange_controls(area: Rect2) -> void:
 	$PowerPanel.visible = resources.visible
 	$PowerPanel.scale = health.scale
 	$PowerPanel.position = resources.position + Vector2(0, 115)
-	var carried := carried_label.get_parent() as Panel
-	carried.size = Vector2(180, 68)
-	carried.scale = health.scale
-	carried.position = Vector2(left, top + 118) if compact else Vector2(right - 144, bottom - 55)
+	var cell := minf(82, floorf(bounds.size.x / 8))
+	var narrow := bounds.size.x < 880
+	for i in 3:
+		hands[i].size = Vector2(cell - 4, 48)
+		hands[i].position = Vector2(right - cell * (3 - i) + 4, bottom - 48)
+	rooms.layout(bounds)
 	notification.position = Vector2(left, bottom - (174 if touch else 86))
 	var slot_scale := 0.94 if touch else 0.82
 	var width := 62 if touch else 54
-	var start := floorf(bounds.get_center().x - (slots.size() * width - 5) / 2.0)
+	if narrow:
+		width = mini(width, floori((bounds.size.x - cell * 3 - 4) / 6))
+		slot_scale = minf(slot_scale, (width - 3.0) / 60.0)
+	var start := left if narrow else floorf(bounds.get_center().x - (slots.size() * width - 5) / 2.0)
 	for i in slots.size():
 		slots[i].scale = Vector2.ONE * slot_scale
 		slots[i].position = Vector2(start + i * width, bottom - 62 * slot_scale)
@@ -303,6 +318,8 @@ func open_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if rooms.active:
+		return
 	if event is InputEventScreenTouch:
 		if not touch:
 			touch = true
@@ -401,8 +418,7 @@ func _process(_delta):
 	stone_label.text = "Stein: physisch"
 	gold_label.text = "Gold: physisch"
 
-	update_carried_display()
-	carried_label.get_parent().visible = is_instance_valid(player.carried_item)
+	rooms.refresh_hands(hands)
 
 	if selected_slot != player.selected_slot:
 		update_hotbar()
@@ -639,81 +655,6 @@ func style_track(bar: ProgressBar) -> void:
 	bar.add_theme_stylebox_override("background", background)
 
 
-# Gegenstandsplatz erstellen
-func create_carried_display():
-	var panel = create_panel(
-		Vector2.ZERO,
-		Vector2(284, 78)
-	)
-
-	var heading = create_label(
-		panel,
-		"In der Hand",
-		Vector2(12, 6)
-	)
-
-	heading.add_theme_color_override("font_color", GOLD)
-	heading.add_theme_font_size_override(
-		"font_size",
-		16
-	)
-
-	badge(panel, heading, "bag", GOLD)
-	carried_label = create_label(
-		panel,
-		"Leer",
-		Vector2(12, 34)
-	)
-
-
-# Getragenen Gegenstand anzeigen
-
-func update_carried_display():
-
-	if not is_instance_valid(player.carried_item):
-
-		carried_label.text = "Leer"
-
-		carried_label.add_theme_color_override(
-			"font_color",
-			MUTED
-		)
-
-		return
-
-	var item_names = [
-		"Stein",
-		"Gold",
-		"Holz",
-		"Brett",
-		"Ziegel",
-		"Goldbarren",
-		"Kohle"
-	]
-
-	var item_colors = [
-		MUTED,
-		Color("#EAC65B"),
-		Color("#e1aa7e"),
-		Color("#D6A579"),
-		Color("#D68A6B"),
-		Color("#FFE394"),
-		Color("#c4cbd2")
-	]
-
-	var type = player.carried_item.item_type
-
-	if type >= 0 and type < item_names.size():
-
-		carried_label.text = item_names[type]
-
-		carried_label.add_theme_color_override(
-			"font_color",
-			item_colors[type]
-		)
-
-
-# Panel erstellen
 func create_panel(
 	pos: Vector2,
 	panel_size: Vector2

@@ -163,6 +163,7 @@ func pick_up(player: Node2D):
 func release(throw_velocity: Vector2):
 
 	carrier = null
+	show()
 	velocity = throw_velocity
 	pickup_timer = 0.4
 

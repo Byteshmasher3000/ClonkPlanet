@@ -2,7 +2,6 @@ extends Node2D
 
 const WIDTH = 64
 const HEIGHT = 44
-const INTERACTION_REACH = 48.0
 const CAPACITY = 30
 
 const ITEM_STONE = 0
@@ -23,7 +22,6 @@ var stored_planks := 0
 var stored_bricks := 0
 var stored_bars := 0
 var stored_coal := 0
-var player_nearby := false
 
 @onready var world = get_parent()
 @onready var player = world.get_node("Player")
@@ -34,38 +32,6 @@ func _ready():
 	add_to_group("buildings")
 	add_to_group("warehouses")
 	queue_redraw()
-
-func _process(_delta):
-	player_nearby = is_active_warehouse()
-	queue_redraw()
-
-func is_active_warehouse() -> bool:
-	if player.is_dead:
-		return false
-	var nearest: Node2D = null
-	var nearest_distance := INTERACTION_REACH
-	for warehouse in get_tree().get_nodes_in_group("warehouses"):
-		if warehouse.is_queued_for_deletion():
-			continue
-		var distance = player.global_position.distance_to(warehouse.global_position)
-		if distance <= INTERACTION_REACH and (nearest == null or distance < nearest_distance):
-			nearest = warehouse
-			nearest_distance = distance
-	return nearest == self
-
-func _input(event):
-	if not is_active_warehouse():
-		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_F: deposit_item()
-			KEY_Z: withdraw_item(ITEM_STONE)
-			KEY_X: withdraw_item(ITEM_GOLD)
-			KEY_C: withdraw_item(ITEM_WOOD)
-			KEY_V: withdraw_item(ITEM_PLANK)
-			KEY_T: withdraw_item(ITEM_BRICK)
-			KEY_G: withdraw_item(ITEM_BAR)
-			KEY_Y: withdraw_item(ITEM_COAL)
 
 func get_total_stock() -> int:
 	return stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal
@@ -142,21 +108,9 @@ func _draw():
 	draw_window(Vector2(15, -25))
 	draw_rect(Rect2(-16, -35, 32, 9), Color("#D6A579"))
 	draw_string(ThemeDB.fallback_font, Vector2(-12, -28), "LAGER", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#44352A"))
-	if player_nearby and preload("res://ui/building_display.gd").in_front(self, player):
-		draw_storage_display()
 
 func draw_window(pos: Vector2):
 	draw_rect(Rect2(pos, Vector2(10, 12)), Color("#67462F"))
 	draw_rect(Rect2(pos + Vector2(2, 2), Vector2(6, 8)), Color("#7098AA"))
 	draw_line(pos + Vector2(5, 2), pos + Vector2(5, 10), Color("#67462F"), 1.0)
 	draw_line(pos + Vector2(2, 6), pos + Vector2(8, 6), Color("#67462F"), 1.0)
-
-func draw_storage_display():
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-65, -165, 130, 103)):
-		return
-	var font = ThemeDB.fallback_font
-	draw_string(font, Vector2(-59, -154), "Lager: " + str(get_total_stock()) + "/" + str(CAPACITY), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	for i in range(ITEM_NAMES.size()):
-		var content = ITEM_KEYS[i] + " " + ITEM_NAMES[i] + ": " + str(get_stock(i))
-		draw_string(font, Vector2(-59, -143 + i * 11), content, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, ITEM_COLORS[i])
-	draw_string(font, Vector2(-59, -66), "F: Einlagern", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)

@@ -83,7 +83,12 @@ static func capture(world) -> Dictionary:
 		if power.consumers.has(node):
 			record.demand = power.consumers[node].demand
 		state.objects.append(record)
-	state.carried = ids.get(world.get_node("Player").carried_item, -1)
+	var player = world.get_node("Player")
+	state.carried = ids.get(player.carried_item, -1)
+	state.hand = player.hand
+	state.inventory = []
+	for item in player.inventory:
+		state.inventory.append(ids.get(item, -1))
 	for cable in world.get_node("CableManager").cables:
 		if ids.has(cable.a) and ids.has(cable.b):
 			state.cables.append(Vector2i(ids[cable.a], ids[cable.b]))
@@ -147,6 +152,16 @@ static func validate(world, state: Dictionary) -> bool:
 		return false
 	if state.carried >= 0 and state.objects[state.carried].kind != "item":
 		return false
+	if state.has("inventory"):
+		if not state.inventory is Array or state.inventory.size() != 3 or not state.get("hand") is int or state.hand not in range(3):
+			return false
+		if state.inventory[state.hand] != state.carried:
+			return false
+		for id in state.inventory:
+			if not id is int or id < -1 or id >= state.objects.size():
+				return false
+			if id >= 0 and (state.objects[id].kind != "item" or state.inventory.count(id) != 1):
+				return false
 	for edge in state.cables:
 		if not edge is Vector2i or edge.x == edge.y:
 			return false
@@ -179,7 +194,9 @@ static func restore(world, state: Dictionary) -> bool:
 	var buildings = world.get_node("BuildingManager")
 	var cables = world.get_node("CableManager")
 	var power = world.get_node("PowerManager")
-	player.carried_item = null
+	player.inside = null
+	player.show()
+	player.inventory.fill(null)
 	cables.selected_connection = null
 	cables.cables.clear()
 	buildings.building_states.clear()
@@ -207,9 +224,13 @@ static func restore(world, state: Dictionary) -> bool:
 			power.set_production(node, node.current_power)
 		if power.consumers.has(node):
 			power.set_demand(node, record.demand)
-	if state.carried >= 0:
-		player.carried_item = nodes[state.carried]
-		player.carried_item.carrier = player
+	var inventory = state.get("inventory", [state.carried, -1, -1])
+	for i in 3:
+		if inventory[i] >= 0:
+			var item = nodes[inventory[i]]
+			item.carrier = player
+			player.inventory[i] = item
+	player.select_hand(state.hand if state.has("inventory") else 0)
 	for edge in state.cables:
 		cables.cables.append({"a": nodes[edge.x], "b": nodes[edge.y]})
 	cables.update_networks()

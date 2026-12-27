@@ -99,11 +99,7 @@ func _draw():
 	draw_tower()
 	draw_generator()
 	draw_rotor()
-	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
-		draw_power_display()
 
-
-# Fundament
 func draw_foundation():
 
 	draw_rect(
@@ -226,27 +222,3 @@ func draw_rotor():
 
 
 # Leistungsanzeige
-func draw_power_display():
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-48, -123, 96, 29)):
-		return
-	draw_string(
-		ThemeDB.fallback_font,
-		Vector2(-40, -112),
-		"Windkraftanlage",
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		9,
-		Color.WHITE
-	)
-
-	draw_string(
-		ThemeDB.fallback_font,
-		Vector2(-40, -100),
-		"Leistung: "
-		+ str(roundi(current_power))
-		+ " E",
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		9,
-		Color("#E7C56D")
-	)

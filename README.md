@@ -9,6 +9,19 @@ mit dem Renderer GL Compatibility.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
 
+## Gebäude und Inventar
+
+- Vor einem Gebäude **W** drücken oder auf den Hinweis tippen. Das Menü zeigt
+  die verfügbaren Aktionen und Tasten. **Esc** verlässt das Gebäude.
+  Die Welt und die Produktion laufen währenddessen weiter.
+- **7**, **8**, **9** oder ein Klick auf einen Platz unten rechts wechseln
+  die aktive Hand. **E** nimmt einen Gegenstand auf und wechselt bei Bedarf
+  auf einen freien Platz. Ist kein Platz oder kein Gegenstand in Reichweite,
+  legt E den aktiven Gegenstand ab. **Q** wirft ihn.
+- In der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
+  Grün zeigt ein gültiges Leitungsziel. Klicken oder tippen setzt den Punkt.
+  **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
+
 ## Spielstände
 
 **F1** pausiert das Spiel und öffnet das Menü. Wähle einen von fünf

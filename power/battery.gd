@@ -39,16 +39,12 @@ func _process(_delta):
 
 func _draw():
 	var stored := 0.0
-	var charging := 0.0
-	var discharging := 0.0
 
 	if is_instance_valid(power_manager):
 		var state: Dictionary = power_manager.get_storage_state(self)
 
 		if not state.is_empty():
 			stored = state["energy"]
-			charging = state["charge_power"]
-			discharging = state["discharge_power"]
 
 	var ratio := clampf(stored / CAPACITY, 0.0, 1.0)
 	var charge_color := Color("#4CAF50")
@@ -78,39 +74,3 @@ func _draw():
 
 	# Beschriftung
 	draw_string(ThemeDB.fallback_font, Vector2(-14, -6), "AKKU", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#E5E7EB"))
-
-	if preload("res://ui/building_display.gd").in_front(self, get_parent().get_node_or_null("Player")):
-		draw_storage_display(stored, charging, discharging, ratio, charge_color)
-
-
-func draw_storage_display(
-	stored: float,
-	charging: float,
-	discharging: float,
-	ratio: float,
-	charge_color: Color
-):
-	var status := "Bereit"
-	var status_color := Color("#BFC3C9")
-
-	if charging > 0.01:
-		status = "Laden +" + str(roundi(charging)) + " E/s"
-		status_color = Color("#4CAF50")
-	elif discharging > 0.01:
-		status = "Entladen -" + str(roundi(discharging)) + " E/s"
-		status_color = Color("#E7C56D")
-	elif ratio >= 0.999:
-		status = "Voll"
-		status_color = Color("#4CAF50")
-	elif ratio <= 0.001:
-		status = "Leer"
-
-	if not preload("res://ui/building_display.gd").place(self, Rect2(-58, -89, 116, 44)):
-		return
-	var font = ThemeDB.fallback_font
-	draw_string(font, Vector2(-52, -78), "Batterie", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	draw_string(font, Vector2(-52, -67), str(roundi(stored)) + " / " + str(roundi(CAPACITY)) + " E", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color.WHITE)
-	draw_string(font, Vector2(-52, -56), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, status_color)
-
-	draw_rect(Rect2(-52, -52, 104, 4), Color("#333333"))
-	draw_rect(Rect2(-52, -52, 104 * ratio, 4), charge_color)

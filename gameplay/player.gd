@@ -59,7 +59,38 @@ var collected_gold := 0
 const PICKUP_REACH = 24.0
 const THROW_SPEED = 260.0
 
-var carried_item: Node2D = null
+var inventory := [null, null, null]
+var hand := 0
+var inside: Node2D
+var carried_item: Node2D:
+	get:
+		return inventory[hand]
+	set(item):
+		inventory[hand] = item
+
+
+func select_hand(index: int):
+	hand = index
+	for i in inventory.size():
+		if is_instance_valid(inventory[i]):
+			inventory[i].visible = i == hand and visible
+
+
+func use_hand():
+	if is_dead or is_instance_valid(inside):
+		return
+	var previous := hand
+	if is_instance_valid(carried_item):
+		var empty := inventory.find(null)
+		if empty < 0:
+			drop_item()
+			return
+		select_hand(empty)
+	pickup_item()
+	if not is_instance_valid(carried_item):
+		select_hand(previous)
+		drop_item()
+
 
 const PIXELS_PER_ITEM = 100
 
@@ -86,6 +117,8 @@ var touch_keys: Array = []
 
 
 func _input(event):
+	if is_instance_valid(inside):
+		return
 	if is_dead:
 		return
 
@@ -118,10 +151,7 @@ func _input(event):
 					heal(25)
 
 				KEY_E:
-					if is_instance_valid(carried_item):
-						drop_item()
-					else:
-						pickup_item()
+					use_hand()
 
 				KEY_Q:
 					throw_item()
@@ -129,6 +159,8 @@ func _input(event):
 
 
 func _physics_process(delta):
+	if is_instance_valid(inside):
+		return
 	# Wiederbelebung
 	if is_dead:
 		respawn_timer -= delta
@@ -272,7 +304,10 @@ func die():
 	if is_dead:
 		return
 
-	drop_item()
+	for index in inventory.size():
+		select_hand(index)
+		drop_item()
+	select_hand(0)
 
 	health = 0
 	is_dead = true

@@ -165,6 +165,8 @@ func calculate_support(building: Node2D) -> float:
 
 # Tastatursteuerung
 func _input(event):
+	if is_instance_valid(player.inside):
+		return
 
 	if player.is_dead:
 		return
@@ -210,14 +212,15 @@ func find_nearest_building() -> Node2D:
 
 
 # Reparatur
-func repair_nearest_building():
+func repair_nearest_building(building = null):
 
 	if is_instance_valid(player.carried_item):
 
 		show_status("Haende nicht frei")
 		return
 
-	var building = find_nearest_building()
+	if building == null:
+		building = find_nearest_building()
 
 	if not is_instance_valid(building):
 
