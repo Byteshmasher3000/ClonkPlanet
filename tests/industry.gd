@@ -35,6 +35,31 @@ func run():
 			assert(plant.stock[index] == recipe.amount)
 			plant.take(index)
 			assert(world.get_node("Player").carried_item.item_type == recipe.output)
+	var workshop = get_tree().get_first_node_in_group("workshops")
+	var player = world.get_node("Player")
+	var hand = player.hand
+	for product in 3:
+		var count = player.count_items(product + 3)
+		workshop.production_type = product
+		workshop.finish_production()
+		assert(player.count_items(product + 3) == count + (1 if product == 2 else 2))
+		assert(player.hand == hand)
+	assert(workshop.stored_planks + workshop.stored_bricks + workshop.stored_bars == 0)
+	var bricks = player.count_items(4)
+	assert(player.consume_items(4, bricks))
+	var stack = world.spawn_item(4, player.position)
+	stack.stack_count = player.STACK_LIMIT - 1
+	player.store_item(stack)
+	while player.inventory.has(null):
+		player.store_item(world.spawn_item(player.BATTERY, player.position))
+	workshop.production_type = workshop.Product.ZIEGEL
+	workshop.finish_production()
+	assert(stack.stack_count == player.STACK_LIMIT and workshop.stored_bricks == 1)
+	workshop.finish_production()
+	assert(workshop.stored_bricks == 3)
+	player.consume_items(4, 1)
+	workshop.withdraw_product(4)
+	assert(workshop.stored_bricks == 2 and stack.stack_count == player.STACK_LIMIT)
 	var hydro = preload("res://power/hydro.tscn").instantiate()
 	world.add_child(hydro)
 	var water = world.get_node("Water")

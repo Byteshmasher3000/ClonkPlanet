@@ -91,6 +91,19 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
     Setzling wächst bei voller Versorgung viermal so schnell. Ohne
     junge Bäume im Kreis pausiert die Pumpe automatisch.
 
+## Werkstattausgabe
+
+Bretter, Ziegel und Goldbarren kommen nach der Herstellung automatisch
+ins Spielerinventar. Die Auswahl in der Hand bleibt erhalten. Bei Platzmangel
+oder während der Wiederbelebung bleiben die übrigen Waren in der Werkstatt.
+Dort kannst du sie mit **J**, **N** oder **M** abholen. Eine fertige Lore
+steht neben der Werkstatt.
+
+## Musik
+
+Morgental, Abendwiese und Kristallgrotte laufen abwechselnd. Die
+Musiklautstärke im **F1**-Menü gilt für alle drei Stücke.
+
 ## Produktionsketten und Strom
 
 Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe

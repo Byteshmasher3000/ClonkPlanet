@@ -3,6 +3,13 @@ extends Node
 const MUSIC := "Music"
 const EFFECTS := "Effects"
 const SETTINGS := "user://audio.cfg"
+const TRACKS := [
+	"res://audio/morgental.mp3",
+	"res://audio/abendwiese.wav",
+	"res://audio/kristallgrotte.mp3",
+]
+var next_track := 0
+var music: AudioStreamPlayer
 var settings := ConfigFile.new()
 
 func _ready() -> void:
@@ -17,11 +24,23 @@ func _ready() -> void:
 	# The dummy driver never mixes or releases looping playback.
 	if AudioServer.get_driver_name() == "Dummy":
 		return
-	var music := AudioStreamPlayer.new()
+	music = AudioStreamPlayer.new()
 	music.bus = MUSIC
-	music.stream = load("res://audio/abendwiese.wav")
 	add_child(music)
-	music.play()
+	music.finished.connect(play_next)
+	play_next()
+
+
+func play_next() -> void:
+	for attempt in TRACKS.size():
+		var path: String = TRACKS[next_track]
+		next_track = (next_track + 1) % TRACKS.size()
+		var stream := load(path) as AudioStream
+		if stream:
+			music.stream = stream
+			music.play()
+			return
+
 
 func volume(channel: String) -> float:
 	return clampf(settings.get_value(channel, "volume", 35 if channel == MUSIC else 80), 0, 100)

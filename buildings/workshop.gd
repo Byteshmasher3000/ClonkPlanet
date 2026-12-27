@@ -147,26 +147,30 @@ func consume_recipe(inputs: Dictionary) -> bool:
 # Produktion abschliessen
 func finish_production():
 
-	match production_type:
-
-		Product.BRETTER:
-
-			stored_planks += 2
-			status_text = "2 Bretter fertig"
-
-		Product.ZIEGEL:
-
-			stored_bricks += 2
-			status_text = "2 Ziegel fertig"
-
-		Product.GOLDBARREN:
-
-			stored_bars += 1
-			status_text = "1 Goldbarren fertig"
-
-		Product.LORE:
-
-			finish_cart_production()
+	if production_type == Product.LORE:
+		finish_cart_production()
+	else:
+		var type := 3 + int(production_type)
+		var amount := 1 if production_type == Product.GOLDBARREN else 2
+		var delivered := 0
+		while delivered < amount and not player.is_dead and player.slot_for(type) >= 0:
+			var item = world.spawn_item(type, player.global_position)
+			if not player.store_item(item):
+				item.queue_free()
+				break
+			delivered += 1
+		var remaining := amount - delivered
+		match production_type:
+			Product.BRETTER:
+				stored_planks += remaining
+			Product.ZIEGEL:
+				stored_bricks += remaining
+			Product.GOLDBARREN:
+				stored_bars += remaining
+		var name_text = preload("res://buildings/warehouse.gd").ITEM_NAMES[type]
+		status_text = "%s × %d im Inventar" % [name_text, delivered]
+		if remaining:
+			status_text += " · %d in der Werkstatt" % remaining
 
 	production_active = false
 	production_timer = 0.0

@@ -447,7 +447,7 @@ func refresh(b):
 				keys[key].text = "%s · %s nehmen (%d)" % [OS.get_keycode_string(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
 		"workshops":
-			status.text = b.status_text + "   ·   Lore benötigt 4 Bretter und 2 Stein"
+			status.text = b.status_text + "\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:
 				status.text = "Fortschritt %d %%   ·   %s" % [100 * b.get_progress(), "In Arbeit" if b.production_powered else "Strom fehlt"]
 			for key in [KEY_U, KEY_I, KEY_O, KEY_F6]:
@@ -456,6 +456,7 @@ func refresh(b):
 				var stock = [b.stored_planks, b.stored_bricks, b.stored_bars][i]
 				var key = [KEY_J, KEY_N, KEY_M][i]
 				keys[key].text = "%s · %s nehmen (%d)" % [OS.get_keycode_string(key), ITEMS[i+3], stock]
+				keys[key].visible = stock > 0
 				keys[key].disabled = player.slot_for(i + 3) < 0 or stock == 0
 		"water_pumps":
 			keys[KEY_F4].text = "F4 · " + ("Bewässern" if b.irrigating else "Umpumpen")
