@@ -77,6 +77,7 @@ static func capture(world, live := false) -> Dictionary:
 	buildings.register_buildings()
 	var state = {
 		"market": world.market.snapshot(),
+		"population": world.population.snapshot(),
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
@@ -182,6 +183,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if state.has("population") and not world.population.valid(state.population):
+		return false
 	if state.has("market") and not world.market.valid(state.market):
 		return false
 	if state.has("worker") and not valid_fields(world.get_node("Player"), "Player", state.worker):
@@ -429,6 +432,7 @@ static func restore(world, state: Dictionary) -> bool:
 			power.set_production(node, node.current_power)
 		if power.consumers.has(node):
 			power.set_demand(node, record.demand)
+	world.population.restore(state.get("population",{}))
 	var inventory = state.get("inventory", [state.carried, -1, -1])
 	for i in inventory.size():
 		if inventory[i] >= 0:

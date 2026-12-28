@@ -64,6 +64,7 @@ func generate_water_world():
 	$"../Nature".populate()
 	$"../Nature".caves.seed_plants(terrain.materials)
 	$"../Nature".caves.vaults = preload("res://environment/treasures.gd").sites(terrain)
+	world.population.generate()
 
 	terrain.update_chunks()
 	water.update_chunks()

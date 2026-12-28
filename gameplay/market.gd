@@ -47,9 +47,12 @@ func restore(data: Dictionary):
 	orders.clear()
 
 func transact(post, quoted_day: int, action: String, key: int) -> String:
-	if not is_instance_valid(post) or post.is_queued_for_deletion() or not post.is_in_group("markets"):
+	if not is_instance_valid(post) or post.is_queued_for_deletion():
 		return "Handelsposten geschlossen"
-	var world = post.get_parent()
+	var roaming: bool = post.is_in_group("locals") and post.role == post.MERCHANT
+	if not roaming and not post.is_in_group("markets"):
+		return "Handelsposten geschlossen"
+	var world = post.world if roaming else post.get_parent()
 	var player = world.get_node("Player")
 	if world.market != self or player.inside != post or player.is_dead:
 		return "Handelsposten betreten"

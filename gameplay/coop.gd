@@ -382,6 +382,8 @@ func frame(number: int, packet: PackedByteArray):
 	nature.hour = state.nature[1]
 	nature.weather = state.nature[2]
 	nature.flash = state.nature[3]
+	if state.has("population") and world.population.valid(state.population):
+		world.population.sync(state.population)
 	if state.has("fluids"):
 		nature.fluids = state.fluids
 	nature.update_light()

@@ -18,6 +18,12 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Siedlungen und Begegnungen
+
+Auf trockenem Boden können bis zu vier kleine Dörfer entstehen. Die Häuser sind Kulisse. Mit **W** sprichst du Bewohner und wandernde Händler an, mit **Esc** gehst du weiter. Bei den Händlern gelten dieselben Tagespreise und Aufträge wie am Handelsposten. Nachts und bei Sturm ziehen sich die Bewohner zu ihren Häusern zurück. Hasen und Füchse fliehen, wenn du näher kommst.
+
+Reisende mit einem **!** brauchen unterwegs Hilfe. Sprich sie mit **W** an und liefere die angezeigten Materialien mit **U** für eine einmalige Münzbelohnung. Nach 75 Sekunden ziehen sie weiter, ein laufendes Gespräch wartet auf dich. Der Spielstand merkt sich Dörfer, Figuren und erledigte Gesuche.
+
 ## Wirtschaft und Handel
 
 Unter **B → Produktion → Handelsposten** baust du mit 4 Brettern, 4 Stein

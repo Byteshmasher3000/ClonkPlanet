@@ -500,6 +500,10 @@ func nearby():
 				distance = d
 				found = node
 				kind = group
+	if not found and not builder.build_mode:
+		found = world.population.nearby()
+		if found:
+			kind = "markets" if found.role == found.MERCHANT else "locals"
 	return found
 
 
@@ -511,7 +515,7 @@ func enter():
 		return
 	active = true
 	player.inside = target
-	if not target.is_in_group("devices"):
+	if not target.is_in_group("devices") and not target.is_in_group("locals"):
 		player.hide()
 	player.select_hand(player.hand)
 	player.velocity = Vector2.ZERO
@@ -521,7 +525,7 @@ func enter():
 	world.get_node("BuildManager").build_mode = false
 	door.hide()
 	pickup.hide()
-	title.text = target.NAMES[target.model] if kind == "factories" else TYPES[kind]
+	title.text = target.caption() if target.is_in_group("locals") else (target.NAMES[target.model] if kind == "factories" else TYPES[kind])
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.columns = 1 if kind in ["museums","markets"] else 2
@@ -538,6 +542,10 @@ func enter():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
+		"locals":
+			if target.role == target.GUEST:
+				recipe_scroll.custom_minimum_size = Vector2(394,48)
+				option(KEY_U, "Helfen", target.help_guest)
 		"markets":
 			orders_open = false
 			trade_message = ""
@@ -826,7 +834,9 @@ func _process(_delta):
 	if not active:
 		var target = nearby()
 		door.visible = target != null
-		if target:
+		if target and target.is_in_group("locals"):
+			door.text = Bindings.caption(KEY_W)+" · "+target.caption()
+		elif target:
 			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
 		return
 	var b = player.inside
@@ -847,6 +857,13 @@ func refresh(b):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
 		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
+		"locals":
+			status.text = b.dialogue()
+			if b.role == b.GUEST:
+				var task = b.TASKS[b.code%b.TASKS.size()]
+				var count := preload("res://gameplay/materials.gd").new(player,b.position).count(task[2])
+				keys[KEY_U].disabled = b.helped or count < task[3]
+				keys[KEY_U].text = "Erledigt · +%d Münzen" % task[4] if b.helped else "%s · %s %d/%d liefern · +%d Münzen" % [Bindings.caption(KEY_U),ITEMS[task[2]],count,task[3],task[4]]
 		"markets":
 			refresh_market()
 		"museums":
