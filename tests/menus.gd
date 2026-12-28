@@ -1,0 +1,60 @@
+extends Node
+
+func _ready():
+	call_deferred("run")
+
+func press(code):
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	get_viewport().push_input(event)
+
+func run():
+	Bindings.settings_path = "user://test_menus.cfg"
+	Bindings.mapping.clear()
+	var world = get_parent()
+	var hud = world.get_node("HUD")
+	var rooms = hud.rooms
+	var dialog = hud.dialogs
+	var builder = rooms.builder
+	press(KEY_B)
+	assert(dialog.visible and get_tree().paused)
+	assert(dialog.list.get_child_count() == builder.PLANS.size())
+	dialog.list.get_child(1).pressed.emit()
+	assert(builder.build_mode and builder.selected_building == 1 and not get_tree().paused)
+	press(KEY_ESCAPE)
+	assert(not builder.build_mode and not get_tree().paused)
+	press(KEY_ESCAPE)
+	assert(hud.save_menu.visible and get_tree().paused)
+	dialog.open_keys()
+	dialog.rows[KEY_B].pressed.emit()
+	press(KEY_R)
+	Bindings.mapping.clear()
+	Bindings.load_keys()
+	assert(Bindings.caption(KEY_B) == "R" and Bindings.caption(KEY_R) == "B")
+	press(KEY_ESCAPE)
+	assert(hud.save_menu.visible)
+	hud.close_save_menu()
+	press(KEY_R)
+	assert(dialog.visible)
+	dialog.close()
+	assert(Bindings.assign(KEY_B, KEY_B))
+	var depot = get_tree().get_first_node_in_group("warehouses")
+	hud.player.global_position = depot.global_position
+	depot.change_stock(2, 1)
+	rooms.enter()
+	assert(rooms.kind == "warehouses")
+	var before = depot.get_stock(2)
+	rooms.keys[KEY_C].pressed.emit()
+	assert(depot.get_stock(2) == before - 1)
+	rooms.deposits[2].pressed.emit()
+	assert(depot.get_stock(2) == before)
+	rooms.leave()
+	var shop = get_tree().get_first_node_in_group("workshops")
+	hud.player.global_position = shop.global_position
+	rooms.enter()
+	rooms.keys[KEY_U].pressed.emit()
+	assert(shop.production_active)
+	print("MENUS OK")
+	get_tree().quit()

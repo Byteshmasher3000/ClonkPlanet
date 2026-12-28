@@ -6,6 +6,7 @@ func _ready():
 
 func press(key: Key, down: bool):
 	var event := InputEventKey.new()
+	event.keycode = key
 	event.physical_keycode = key
 	event.pressed = down
 	Input.parse_input_event(event)
@@ -123,7 +124,10 @@ func check_landscape(world, player, terrain):
 	print("Erde ", soil, ", Gold ", gold, ", Eisen ", iron, ", Kohle ", coal)
 	assert(iron > 0 and (iron + gold + coal) * 30 < soil)
 	for x in terrain.WIDTH:
-		assert(absi(terrain.surface_height(x) - 500) <= 72)
+		if x < 3000:
+			assert(absi(terrain.surface_height(x) - 500) <= 72)
+		else:
+			assert(terrain.surface_height(x) >= 280 and terrain.surface_height(x) <= 570)
 	var deposits := {}
 	for bounds in terrain.ore_bounds:
 		var center: Vector2i = bounds.get_center()
@@ -280,3 +284,4 @@ func check_pump(world):
 	assert(image.get_pixel(72, 15).a == 0.0)
 	water.splash(pump.global_position, 120)
 	print("Pump OK")
+

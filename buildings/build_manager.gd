@@ -73,10 +73,15 @@ func _input(event):
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
 
-			if event.physical_keycode == KEY_B:
-				toggle_build_mode()
+			if Bindings.logical(event) == KEY_B:
+				if build_mode:
+					build_mode = false
+				elif not player.is_dead:
+					world.get_node("HUD").dialogs.open_build()
+					get_viewport().set_input_as_handled()
 
-			elif event.physical_keycode == KEY_ESCAPE:
+			elif Bindings.logical(event) == KEY_ESCAPE and build_mode:
+				get_viewport().set_input_as_handled()
 				build_mode = false
 
 	if not build_mode:

@@ -155,8 +155,9 @@ func generate_trees():
 	spawn_tree(525)
 	var x := 1820 if test_buildings_on_start else 700
 	while x < terrain.WIDTH - 50:
-		spawn_tree(x)
-		x += randi_range(65, 140)
+		if terrain.biome(x) != 2:
+			spawn_tree(x)
+		x += randi_range(44, 80) if terrain.biome(x) == 1 else randi_range(85, 145)
 
 func spawn_tree(x: int, surface_y := -1):
 	if surface_y < 0:
@@ -165,6 +166,8 @@ func spawn_tree(x: int, surface_y := -1):
 		return null
 	var tree = TREE_SCENE.instantiate()
 	tree.position = to_local(terrain.to_global(Vector2(x, surface_y)))
+	if terrain.biome(x) == 3:
+		tree.modulate = Color("#b4d7ff")
 	tree.z_index = -1
 	add_child(tree)
 	return tree

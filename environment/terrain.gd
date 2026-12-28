@@ -49,22 +49,41 @@ func create_chunks():
 			chunk_images[key] = image
 			chunk_textures[key] = tex
 
+const BIOMES = ["Wiesen", "Mischwald", "Dünen", "Schneeberge"]
+const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")]
+const SOIL = [Color("#805333"),Color("#644431"),Color("#ce9350"),Color("#79859d")]
+
+func biome(x: int) -> int:
+	return int(x >= 1000) + int(x >= 2200) + int(x >= 3040)
+
 func surface_height(x: int) -> int:
-	return roundi(500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10)
+	var base := 500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10
+	var dunes := 526 + 18 * sin(x * 0.021) + 8 * sin(x * 0.041)
+	var peaks := 440 - 145 * absf(sin(x * 0.008)) + 12 * sin(x * 0.045)
+	return roundi(lerpf(lerpf(base, dunes, smoothstep(2140,2260,x)), peaks, smoothstep(3000,3250,x)))
 
 
 func generate_terrain():
+	# Die tiefe Erdschicht wird als Texturblock kopiert. Erze folgen separat.
+	var deep := Image.create_empty(CHUNK_SIZE, CHUNK_SIZE, false, Image.FORMAT_RGBA8)
+	for y in CHUNK_SIZE:
+		for x in CHUNK_SIZE:
+			deep.set_pixel(x,y,get_material_color(MaterialType.ERDE,x,768+y))
+	materials.fill(MaterialType.ERDE)
+	var air := PackedByteArray()
+	air.resize(768 * WIDTH)
+	materials = air + materials.slice(768 * WIDTH)
+	for key in chunk_images:
+		if key.y >= 6:
+			chunk_images[key].blit_rect(deep,Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
+			dirty_chunks[key] = true
 	for x in range(WIDTH):
 		var surface := surface_height(x)
-		for y in range(HEIGHT):
-			var material = MaterialType.ERDE
-			if y < surface:
-				material = MaterialType.LUFT
-			elif y < surface + 5:
-				material = MaterialType.GRAS
-			elif y > HEIGHT - 45:
-				material = MaterialType.STEIN
-			set_terrain_material(x, y, material)
+		# Luft ist bereits transparent und hat die Material-ID null.
+		for y in range(surface,768):
+			set_terrain_material(x,y,MaterialType.GRAS if y < surface+5 else MaterialType.ERDE)
+		for y in range(HEIGHT-44,HEIGHT):
+			set_terrain_material(x,y,MaterialType.STEIN)
 
 	# Ein Drittel der Erze liegt in den oberen 330 Pixeln unter der Oberfläche.
 	ore_bounds.clear()
@@ -102,15 +121,15 @@ func place_deposit(material: int, shallow: bool):
 		return
 
 
-func get_material_color(material: int) -> Color:
+func get_material_color(material: int, x := 0, y := 0) -> Color:
 	var color: Color
 	match material:
 		MaterialType.LUFT:
-			return Color("#87CEEB")
+			return Color.TRANSPARENT
 		MaterialType.ERDE:
-			color = Color("#805333")
+			color = SOIL[biome(x)] if y < 680 else Color("#684336")
 		MaterialType.GRAS:
-			color = Color("#4C913C")
+			color = TOP[biome(x)]
 		MaterialType.STEIN:
 			color = Color("#777B80")
 		MaterialType.GOLD:
@@ -139,7 +158,7 @@ func set_terrain_material(x: int, y: int, material: int):
 	var local_x = x % CHUNK_SIZE
 	var local_y = y % CHUNK_SIZE
 	var image: Image = chunk_images[key]
-	image.set_pixel(local_x, local_y, get_material_color(material))
+	image.set_pixel(local_x, local_y, get_material_color(material, x, y))
 	dirty_chunks[key] = true
 
 	if track_terrain_changes:
@@ -228,3 +247,5 @@ func restore_materials(data: PackedByteArray) -> int:
 				changed += 1
 	update_chunks()
 	return changed
+
+

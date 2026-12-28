@@ -181,7 +181,7 @@ func _input(event):
 
 		if event.pressed and not event.echo:
 
-			if event.physical_keycode == KEY_R:
+			if Bindings.logical(event) == KEY_R:
 				repair_nearest_building()
 
 

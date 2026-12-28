@@ -126,10 +126,10 @@ func _physics_process(delta):
 
 	if grabbed:
 
-		if Input.is_physical_key_pressed(KEY_A):
+		if Bindings.held(KEY_A):
 			direction -= 1
 
-		if Input.is_physical_key_pressed(KEY_D):
+		if Bindings.held(KEY_D):
 			direction += 1
 
 		var movement_speed = lerpf(
@@ -261,7 +261,7 @@ func _input(event):
 		return
 
 	# Bereits gegriffene Lore loslassen
-	if event.keycode == KEY_L and grabbed:
+	if Bindings.logical(event) == KEY_L and grabbed:
 
 		grabbed = false
 		show_status("Losgelassen")
@@ -270,7 +270,7 @@ func _input(event):
 	if not is_active_cart():
 		return
 
-	match event.keycode:
+	match Bindings.logical(event):
 
 		KEY_L:
 			toggle_grab()

@@ -1,4 +1,4 @@
-# ClonkPlanet
+﻿# ClonkPlanet
 
 Das Godot-Projekt heißt im Editor **ClonkWorld**. Es verwendet Godot 4.8
 mit dem Renderer GL Compatibility.
@@ -8,6 +8,48 @@ mit dem Renderer GL Compatibility.
 1. Im Godot-Projektmanager [project.godot](project.godot) importieren.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
+
+## Welt und Natur · Option E
+
+Eine neue Welt beginnt um 08:00 Uhr. Ein Spieltag dauert acht Minuten.
+Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom und Wetter.
+Im Pausenmenü steht die Zeit still. Regen hinterlässt Wasser in der Nähe
+der Spielfigur, Gewitter erhellen kurz die Landschaft.
+
+| Gebiet von West nach Ost | Besonderheiten |
+| --- | --- |
+| Wiesen ab x = 0 | Startgebiet, Blumen und Schmetterlinge |
+| Mischwald ab x = 1000 | Dunkler Boden, mehr Bewuchs, dichter Baumbestand hinter den Testgebäuden |
+| Dünen ab x = 2200 | Sandfarbene Hügel und Kakteen |
+| Schneeberge ab x = 3040 | Steile Hänge mit hellen Gipfeln |
+
+Die Bodenfarben verwenden weiterhin die vorhandenen Materialtypen.
+Blumen, Kakteen, Vögel und Schmetterlinge sind dekorativ.
+In zwei Tiefenbereichen verlaufen verzweigte Stollen mit Kammern.
+Stein und Erz können den Weg versperren. Um y = 1150 gibt es Öl,
+um y = 1780 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
+verursacht bei Kontakt 30 Schaden und erstarrt an Wasser zu Stein.
+Die Wasserpumpe fördert weiterhin ausschließlich Wasser.
+
+Spielstände speichern Wetter, Tageszeit und Flüssigkeiten.
+Beim Laden älterer Welten bleiben die Geländeformen erhalten.
+Neue Höhlen und Flüssigkeitsvorkommen entstehen nur beim Weltstart
+in einer frisch generierten Welt.
+
+## Bedienung · Option D
+
+- **B** oder **Inventar → Bauen** öffnet die Baupläne. Die Simulation pausiert
+  bis zur Auswahl. Goldene Einträge zeigen fehlendes Material an.
+  Auch diese Pläne lassen sich zur Vorschau auswählen.
+- **Esc** schließt zuerst die aktuelle Ansicht oder den Baumodus.
+  Im freien Spiel öffnet es die Pause, ebenso wie **F1** und **Menü**.
+- Unter **Tastenbelegung** eine Aktion anklicken und eine Taste drücken.
+  Belegte Tasten tauschen ihre Funktionen, auch für zugehörige Lagerkürzel.
+  **Esc** bricht die Eingabe ab. Die Belegung liegt separat vom Spielstand
+  in `user://steuerung.cfg`. Die Anleitung nennt die Standardtasten.
+- **W** am Gebäude öffnet die Bedienung. In Produktionsgebäuden
+  einen Auftrag anklicken und nach Fertigstellung die Ware abholen.
+  Im Lager verschiebt jeder Klick ein Stück zwischen den Spalten.
 
 ## Werkzeuge
 
@@ -35,7 +77,7 @@ mit dem Renderer GL Compatibility.
 
 ## Fahrzeuge und Transport
 
-**B** drücken, per Mausrad auswählen und mit Linksklick platzieren.
+**B** drücken, einen Plan anklicken und mit Linksklick platzieren.
 Das Material kommt aus deinem Inventar und den Lagern. Die Unterkante der Vorschau
 bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
@@ -58,7 +100,7 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
 ## Gebäude und Inventar
 
-- **B** öffnet den Baumodus und legt den Gegenstand aus der Hand zurück
+- Die Auswahl eines Plans öffnet den Baumodus und legt den Gegenstand aus der Hand zurück
   ins Inventar. Die Vorschau zeigt **Bestand / Bedarf**. Bei „Brett 3/4“
   fehlt ein Brett. Zuerst werden die Materialien aus deinem Inventar
   verbraucht, dann aus den Lagern in der Nähe des Bauplatzes.
@@ -196,3 +238,4 @@ ihrer Szene. Beim Verschieben von Szenen auch die `preload`-Pfade in
 - Beim Hinzufügen oder Umbenennen von Skripten die zugehörigen `.gd.uid`-Dateien mit einchecken.
 - Import-Einstellungen wie `icon.svg.import` gehören ins Repository. Den Cache unter `.godot/` erzeugt Godot lokal.
 - Für lokale Builds und Exporte sind `build/` und `exports/` im Projektstamm von Git ausgeschlossen.
+

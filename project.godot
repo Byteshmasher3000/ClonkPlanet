@@ -8,17 +8,19 @@
 
 config_version=5
 
+
 [application]
 
 config/name="ClonkWorld"
-run/main_scene="uid://dysc0j5qbdsft"
+run/main_scene="res://world.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
+Bindings="*res://ui/bindings.gd"
 GameAudio="*res://gameplay/game_audio.gd"
-SaveManager="*uid://qlg4j4isfbu4"
+SaveManager="*res://persistence/save_manager.gd"
 
 [display]
 

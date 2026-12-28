@@ -1,0 +1,196 @@
+extends CanvasLayer
+
+const ICONS = {
+	0:["   yy   ","  yyyy  "," yyyyyy ","bbbbbbbb","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
+	1:["      b ","  yy  b "," yyyy b ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbyyybbb","bbyyybbb"],
+	2:[" w   w  "," b   b  "," b   b  "," b   b  ","bbbbbbbb","bwbyybwb","bbbybbbb","bbyybbbb"],
+	5:[" y  b   ","  y b  y","   y yy ","   yyy  "," yy b y ","y   b  y","   b b  ","  bbbbb "],
+	6:["   bb   ","   bb   ","  bbbb  "," bbbbbb ","bbbyybbb","bbyyyybb","byyyyyyb","bbbbbbbb"],
+	7:["   yy   "," yyyyyy "," yywwyy ","yyywwyyy"," yywwyy "," yyyyyy ","bbbbbbbb","b      b"],
+	8:["     yy ","    yyy ","   y  y ","  y     ","wwwwwwww"," wwwwww ","   ww   ","  wwww  "],
+	9:["  yyyy  "," y yy y ","y yyyy y","yyywwyyy","y yyyy y"," y yy y ","wwyyyyww","  wwww  "],
+	10:["bbbbbbbb","b  yy  b","b  yy  b","b  yy  b","b      b","bwwwwwwb","b      b","b      b"],
+	11:["bbbbbbbb","bwwwwwwb","bbbbbbbb","   y    ","   y    ","   y  y ","   yyyy ","        "],
+	12:["    y   ","    yy  "," yyyyyy ","    yy  ","wwwwwwww","wbbwbbww","wwwwwwww"," b    b "],
+	13:["      b ","yyyyyyyy"," yyyyyy ","  yyyy  ","bbbbbbbb"," bw  wb "," ww  ww ","        "],
+	14:["   b    ","   by   ","   byy  ","   byyy ","   b    ","yyyyyyyy"," yyyyyy ","wwwwwwww"]
+}
+@onready var hud = get_parent()
+@onready var builder = hud.get_parent().get_node("BuildManager")
+var list := GridContainer.new()
+var title := Label.new()
+var hint := Label.new()
+var reset := Button.new()
+var back := Button.new()
+var editing := false
+var pending := 0
+var rows := {}
+
+func _ready():
+	process_mode = PROCESS_MODE_ALWAYS
+	layer = 110
+	hide()
+	get_viewport().size_changed.connect(fit_dialog)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02,0.04,0.08,0.8)
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	shade.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", hud.surface())
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	panel.add_child(margin)
+	for side in ["top","bottom","left","right"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	var column := VBoxContainer.new()
+	margin.add_child(column)
+	column.add_theme_constant_override("separation", 9)
+	title.add_theme_color_override("font_color", hud.GOLD)
+	title.add_theme_font_size_override("font_size", 22)
+	column.add_child(title)
+	column.add_child(hint)
+	var scroll := ScrollContainer.new()
+	column.add_child(scroll)
+	scroll.custom_minimum_size = Vector2(692, 318)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(list)
+	list.add_theme_constant_override("h_separation", 8)
+	list.add_theme_constant_override("v_separation", 7)
+	var bar := HBoxContainer.new()
+	column.add_child(bar)
+	for b in [reset, back]:
+		hud.style_button(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 40
+		bar.add_child(b)
+	reset.text = "Standard wiederherstellen"
+	reset.pressed.connect(apply_key.bind(0))
+	back.pressed.connect(close)
+
+func fit_dialog():
+	var compact := get_viewport().get_visible_rect().size.x < 750
+	list.columns = (1 if editing else 2) if compact else (2 if editing else 3)
+	var width := 424 if compact else 718
+	list.get_parent().custom_minimum_size = Vector2(width, 286 if compact else 318)
+	hint.custom_minimum_size.x = width
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for b in list.get_children():
+		b.custom_minimum_size.x = 328 if editing else (196 if compact else 224)
+
+func begin(keys: bool):
+	editing = keys
+	pending = 0
+	rows.clear()
+	for child in list.get_children():
+		list.remove_child(child)
+		child.queue_free()
+	reset.visible = keys
+	fit_dialog()
+	back.text = "Zurück · Esc" if keys else "Abbrechen · Esc"
+	list.get_parent().scroll_vertical = 0
+	show()
+
+func row(action: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	hud.style_button(b)
+	b.add_theme_font_size_override("font_size", 14)
+	b.pressed.connect(action)
+	list.add_child(b)
+	return b
+
+func open_build():
+	if get_tree().paused or hud.player.is_dead:
+		return
+	hud.fingers.clear()
+	hud.update_movement()
+	get_tree().paused = true
+	begin(false)
+	title.text = "Baupläne"
+	hint.text = "Bestand / Bedarf   ·   Gold markiert fehlendes Material. Plan für Vorschau wählen."
+	builder.stock = builder.Materials.new(hud.player, hud.player.global_position)
+	for id in builder.PLANS:
+		var plan = builder.PLANS[id]
+		var b := row(select_plan.bind(id))
+		b.custom_minimum_size = Vector2(196 if list.columns == 2 else 224, 96)
+		b.icon = icon_for(id)
+		b.add_theme_font_size_override("font_size", 13)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = plan[0]
+		for item in plan[1]:
+			b.text += "\n%s  %d/%d" % [hud.rooms.ITEMS[item], builder.stock.count(item), plan[1][item]]
+		if not builder.stock.enough(plan[1]):
+			b.add_theme_color_override("font_color", hud.GOLD)
+
+func icon_for(id: int) -> Texture2D:
+	var img := Image.create_empty(8,8,false,Image.FORMAT_RGBA8)
+	var palette := {"y":hud.GOLD,"b":Color("#b47e57"),"w":Color("#9ddfea")}
+	for y in 8:
+		for x in 8:
+			var pixel = ICONS[id][y][x]
+			if palette.has(pixel):
+				img.set_pixel(x,y,palette[pixel])
+	img.resize(40,40,Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
+
+func select_plan(id: int):
+	close()
+	builder.selected_building = id
+	builder.build_mode = false
+	builder.toggle_build_mode()
+	builder.update_preview()
+
+func open_keys():
+	hud.save_menu.hide()
+	begin(true)
+	title.text = "Tastenbelegung"
+	for action in Bindings.ACTIONS:
+		var b := row(listen.bind(action))
+		b.custom_minimum_size = Vector2(328, 40)
+		rows[action] = b
+	refresh()
+
+func refresh():
+	pending = 0
+	hint.text = "Aktion wählen und Taste drücken. Bereits belegte Tasten werden getauscht."
+	for action in rows:
+		rows[action].text = Bindings.ACTIONS[action] + "   ·   " + Bindings.caption(action)
+
+func listen(action: int):
+	refresh()
+	pending = action
+	rows[action].text = "Taste drücken …"
+	hint.text = "A–Z, 0–9, Pfeile, Tab, Leertaste, Umschalt, Strg, Enter, Rücktaste, F6 · Esc zurück"
+
+func apply_key(code: int):
+	if not Bindings.assign(pending if code else 0, code):
+		hint.text = "Belegung konnte nicht gespeichert werden."
+		return
+	refresh()
+
+func close():
+	hide()
+	if editing:
+		hud.save_menu.show()
+	else:
+		get_tree().paused = false
+
+func _input(event):
+	if not visible or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		if pending:
+			refresh()
+		else:
+			close()
+	elif pending:
+		get_viewport().set_input_as_handled()
+		if Bindings.allowed(event.keycode):
+			apply_key(event.keycode)
+		else:
+			hint.text = "Taste reserviert. Andere Taste wählen oder Esc drücken."
+

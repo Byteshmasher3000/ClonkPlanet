@@ -3,7 +3,7 @@ extends Node2D
 
 const LAKE_COUNT = 4
 const RESERVOIR_COUNT = 10
-const CAVE_COUNT = 12
+const CAVE_COUNT = 8
 
 const SAFE_START_X = 700
 const WATER_BUDGET = 24000
@@ -28,9 +28,14 @@ func generate_water_world():
 
 	generated = true
 
+	# Trockene Stollen vor dem Wasser ausheben. Keine Flussprüfung pro Pixel.
+	terrain.track_terrain_changes = false
+	generate_caves()
+	terrain.track_terrain_changes = true
 	generate_lakes()
 	generate_reservoirs()
-	generate_caves()
+	generate_pools()
+	$"../Nature".populate()
 
 	terrain.update_chunks()
 	water.update_chunks()
@@ -178,33 +183,54 @@ func generate_reservoirs():
 		)
 
 
-# Trockene Hoehlen erzeugen
+# Kurvige Stollen mit Kammern und Seitenarmen. Erz und Gestein bleiben stehen.
 func generate_caves():
+	for i in CAVE_COUNT:
+		var x := 240 + (i % 4) * 930
+		var y := (870 if i < 4 else 1390) + randi_range(-65,65)
+		var phase := randf_range(0, TAU)
+		for step in 92:
+			var p := Vector2i(x + step * 9, y + roundi(52 * sin(step * 0.075 + phase) + 10 * sin(step * 0.2)))
+			carve(p, 8, 15 + roundi(4 * sin(step * 0.33)))
+			if step % 30 == 12:
+				carve(p, 47, randi_range(27,44))
+				var sign_y := -1 if step == 42 else 1
+				for j in 24:
+					carve(p + Vector2i(j * 5, sign_y * j * 5), 10, 12)
 
-	for i in range(CAVE_COUNT):
+func generate_pools():
+	for i in 8:
+		var kind := 1 if i % 2 else 2
+		var y := 1780 if kind == 1 else 1150
+		for attempt in 40:
+			var p := Vector2i(250 + i * 455 + randi_range(-150,150), y + randi_range(-80,80))
+			if terrain.ore_bounds.any(func(r): return r.intersects(Rect2i(p - Vector2i(43,26),Vector2i(86,52)))):
+				continue
+			if not sealed(p):
+				continue
+			carve(p, 38, 21)
+			var nature = $"../Nature"
+			for dx in range(-31,32):
+				for dy in range(13,22):
+					var cell := p + Vector2i(dx,dy)
+					if not terrain.is_solid(cell.x,cell.y):
+						nature.fluids[cell] = kind
+			break
 
-		var x = randi_range(
-			SAFE_START_X,
-			terrain.WIDTH - 100
-		)
+func sealed(p: Vector2i) -> bool:
+	for x in range(p.x-40,p.x+41):
+		for y in range(p.y-23,p.y+24):
+			if not terrain.is_solid(x,y):
+				return false
+	return true
 
-		var surface = world.find_surface(x)
-
-		if surface < 0:
-			continue
-
-		var y = randi_range(
-			surface + 60,
-			terrain.HEIGHT - 120
-		)
-
-		create_underground_cavity(
-			Vector2i(x, y),
-			randi_range(20, 45),
-			randi_range(10, 25),
-			false
-		)
-
+func carve(center: Vector2i, rx: int, ry: int):
+	for dx in range(-rx,rx+1):
+		var h := roundi(ry * sqrt(1.0 - pow(float(dx)/rx,2)))
+		for y in range(center.y-h,center.y+h+1):
+			var x := center.x + dx
+			if terrain.get_terrain_material(x,y) == terrain.MaterialType.ERDE:
+				terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
 
 # Elliptische Hoehle ausheben
 func create_underground_cavity(
@@ -265,3 +291,6 @@ func create_underground_cavity(
 					if water.water_pixels.size() < WATER_BUDGET:
 
 						water.add_water(x, y)
+
+
+

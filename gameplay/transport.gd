@@ -27,7 +27,7 @@ func controls_enabled() -> bool:
 func _input(event):
 	if mode != Mode.BELT or not controls_enabled():
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_J:
+	if event is InputEventKey and event.pressed and not event.echo and Bindings.logical(event) == KEY_J:
 		var nearest = self
 		var distance = player.global_position.distance_to(global_position)
 		for rig in get_tree().get_nodes_in_group("transport"):
@@ -69,7 +69,7 @@ func _physics_process(delta):
 
 	var axis := 0
 	if controls_enabled() and (nearby or rider == player) and (mode == Mode.WINCH or power.has_power(self)):
-		axis = int(Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_UP))
+		axis = int(Bindings.held(KEY_DOWN)) - int(Bindings.held(KEY_UP))
 	advance(axis, delta, rider)
 
 func advance(axis: int, delta: float, rider):

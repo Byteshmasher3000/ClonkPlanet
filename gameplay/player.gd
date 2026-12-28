@@ -236,10 +236,10 @@ func _input(event):
 
 	if event is InputEventKey:
 		if event.pressed and not event.echo and not inventory_open:
-			if event.physical_keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+			if Bindings.logical(event) in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 				select_hand(-1)
 
-			match event.physical_keycode:
+			match Bindings.logical(event):
 				KEY_1:
 					selected_slot = 0
 
@@ -299,10 +299,10 @@ func _physics_process(delta):
 
 	var direction = 0
 
-	if (KEY_A in touch_keys or Input.is_physical_key_pressed(KEY_A)):
+	if (KEY_A in touch_keys or Bindings.held(KEY_A)):
 		direction -= 1
 
-	if (KEY_D in touch_keys or Input.is_physical_key_pressed(KEY_D)):
+	if (KEY_D in touch_keys or Bindings.held(KEY_D)):
 		direction += 1
 
 	var working := wants_tool()
@@ -325,15 +325,15 @@ func _physics_process(delta):
 		var swim_target := -25.0
 		if working:
 			swim_target = 0.0
-		elif (KEY_S in touch_keys or Input.is_physical_key_pressed(KEY_S)):
+		elif (KEY_S in touch_keys or Bindings.held(KEY_S)):
 			swim_target = 55.0
-		elif Input.is_physical_key_pressed(KEY_W) or (KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)):
+		elif Bindings.held(KEY_W) or (KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)):
 			swim_target = -75.0
 		velocity.y = move_toward(velocity.y, swim_target, 450.0 * delta)
 	else:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 
-	var jump_pressed := KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)
+	var jump_pressed := KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)
 	jump_buffer = maxf(0.0, jump_buffer - delta)
 	if inventory_open or swimming:
 		jump_buffer = 0.0
@@ -479,7 +479,7 @@ func respawn():
 	dig_animation = 0.0
 	animation_time = 0.0
 
-	jump_was_pressed = KEY_SPACE in touch_keys or Input.is_physical_key_pressed(KEY_SPACE)
+	jump_was_pressed = KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)
 
 	# Kamera sofort zuruecksetzen
 	$Camera2D.reset_smoothing()
@@ -524,7 +524,7 @@ func swing_at(delta: float, pointer: Vector2):
 		facing = 1 if ray.x > 0 else -1
 	is_digging = true
 	var direction := Vector2(roundf(ray.x), roundf(ray.y))
-	var tunneling := direction.x != 0 and (Input.is_physical_key_pressed(KEY_D if direction.x > 0 else KEY_A))
+	var tunneling := direction.x != 0 and (Bindings.held(KEY_D if direction.x > 0 else KEY_A))
 	var hit_tree = null
 	var cut := Rect2i()
 	if selected_slot == 2 or not tunneling:

@@ -34,6 +34,7 @@ var dirty_chunks: Dictionary = {}
 var simulation_timer := 0.0
 var flow_direction := 1
 
+@onready var nature = $"../Nature"
 @onready var terrain = $"../Terrain"
 
 
@@ -67,7 +68,7 @@ func has_water(x: int, y: int) -> bool:
 
 # Wasserbelegung zuerst pruefen: gefuellte Pixel brauchen keine Terrain-Abfrage.
 func can_flow_to(pos: Vector2i) -> bool:
-	if water_pixels.has(pos):
+	if water_pixels.has(pos) or nature.fluids.has(pos):
 		return false
 
 	return terrain.is_water_passable(pos.x, pos.y)

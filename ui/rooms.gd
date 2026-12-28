@@ -33,6 +33,7 @@ var tools_row := HBoxContainer.new()
 var crafting := VBoxContainer.new()
 var device_rows := {}
 var device_tab: Button
+var build_tab: Button
 @onready var builder = world.get_node("BuildManager")
 var room_pack: Button
 var keys := {}
@@ -64,7 +65,7 @@ func _ready():
 	door.hide()
 	add_child(door)
 	hud.style_button(pickup)
-	pickup.text = "E · Hand"
+	pickup.text = "Hand"
 	pickup.pressed.connect(player.use_hand)
 	add_child(pickup)
 	add_child(shade)
@@ -149,7 +150,8 @@ func create_pack():
 		cells.append(cell)
 	column.add_child(tools_row)
 	button(tools_row, "Werkzeug", choose_slot.bind(-1))
-	device_tab = button(tools_row, "G · Geräte", show_crafting)
+	build_tab = button(tools_row, "Bauen", func(): toggle_pack(); hud.dialogs.open_build())
+	device_tab = button(tools_row, "Geräte", show_crafting)
 	button(tools_row, "Esc · Schließen", toggle_pack)
 	column.add_child(crafting)
 	crafting.custom_minimum_size.x = 390
@@ -167,7 +169,7 @@ func create_pack():
 		device_rows[id] = row
 	var actions := HBoxContainer.new()
 	crafting.add_child(actions)
-	button(actions, "Tab · Inventar", show_inventory)
+	button(actions, "Inventar", show_inventory)
 	button(actions, "Esc · Schließen", toggle_pack)
 
 
@@ -182,6 +184,7 @@ func show_inventory():
 	slots.show()
 	tools_row.show()
 	device_tab.visible = not active
+	build_tab.visible = not active
 	refresh_pack()
 
 
@@ -244,12 +247,12 @@ func choose_slot(index: int):
 func pack_caption() -> String:
 	var held = player.carried_item
 	if held and held.item_type in [player.BATTERY, player.PUMP]:
-		return "E · %s aufstellen" % ITEMS[held.item_type]
+		return Bindings.caption(KEY_E) + " · %s aufstellen" % ITEMS[held.item_type]
 	if held and held.item_type == player.ITEM_SAPLING:
 		return "Setzling - Rechtsklick"
 	if held:
-		return "Tab   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
-	return "Tab   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
+		return Bindings.caption(KEY_TAB) + "   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
+	return Bindings.caption(KEY_TAB) + "   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
 
 
 func toggle_pack():
@@ -426,7 +429,7 @@ func deposit_first(depot):
 
 
 func option(key: int, text: String, action: Callable):
-	keys[key] = button(grid, OS.get_keycode_string(key) + " · " + text, action)
+	keys[key] = button(grid, Bindings.caption(key) + " · " + text, action)
 
 
 func leave():
@@ -445,7 +448,7 @@ func leave():
 func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key = event.keycode if event.keycode else event.physical_keycode
+	var key = Bindings.logical(event)
 	if key == KEY_G and not active:
 		if bag.visible and crafting.visible:
 			toggle_pack()
@@ -487,7 +490,7 @@ func _process(_delta):
 		var target = nearby()
 		door.visible = target != null
 		if target:
-			door.text = "W · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
+			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
 		return
 	var b = player.inside
 	if not is_instance_valid(b) or b.is_queued_for_deletion() or player.is_dead:
@@ -505,7 +508,7 @@ func refresh(b):
 		held.hide()
 	if b.is_in_group("devices"):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
-		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else "E · Einpacken"
+		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
 		"warehouses":
 			var count = b.get_total_stock()
@@ -523,7 +526,7 @@ func refresh(b):
 				var stock = keys[STOCK_KEYS[i]]
 				stock.visible = b.get_stock(i) > 0
 				stock.text = "    %s  × %d" % [ITEMS[i], b.get_stock(i)]
-				stock.tooltip_text = b.ITEM_KEYS[i] + " · Entnehmen"
+				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
 				stock.disabled = player.slot_for(i) < 0
 		"hydro":
 			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
@@ -538,7 +541,7 @@ func refresh(b):
 				var recipe = b.RECIPES[b.model][i]
 				keys[[KEY_U, KEY_I][i]].disabled = b.production_active
 				var key = [KEY_J, KEY_N][i]
-				keys[key].text = "%s · %s nehmen (%d)" % [OS.get_keycode_string(key), ITEMS[recipe.output], b.stock[i]]
+				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
 		"workshops":
 			status.text = b.status_text + "\nLore benötigt 4 Bretter und 2 Stein"
@@ -549,7 +552,7 @@ func refresh(b):
 			for i in 3:
 				var stock = [b.stored_planks, b.stored_bricks, b.stored_bars][i]
 				var key = [KEY_J, KEY_N, KEY_M][i]
-				keys[key].text = "%s · %s nehmen (%d)" % [OS.get_keycode_string(key), ITEMS[i+3], stock]
+				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[i+3], stock]
 				keys[key].visible = stock > 0
 				keys[key].disabled = player.slot_for(i + 3) < 0 or stock == 0
 		"water_pumps":
@@ -559,7 +562,7 @@ func refresh(b):
 			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else "F4 wechselt zur Bewässerung")
 		"coal_power_plants":
 			status.text = "%d E   ·   Kohle %d / %d   ·   %d s Restzeit" % [b.current_power, b.stored_coal, b.CAPACITY, b.burn_remaining]
-			keys[KEY_F].text = "F · Nachlegen (%d)" % player.count_items(6)
+			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(6)
 			keys[KEY_F].disabled = player.count_items(6) == 0 or b.stored_coal >= b.CAPACITY
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)

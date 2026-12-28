@@ -16,6 +16,7 @@ func run():
 	cart.model = 1
 	cart.grabbed = true
 	var key := InputEventKey.new()
+	key.keycode = KEY_D
 	key.physical_keycode = KEY_D
 	key.pressed = true
 	Input.parse_input_event(key)

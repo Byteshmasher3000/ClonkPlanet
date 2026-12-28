@@ -69,6 +69,7 @@ static func capture(world) -> Dictionary:
 	buildings.register_buildings()
 	var state = {
 		"terrain": world.get_node("Terrain").materials.duplicate(),
+		"nature": world.get_node("Nature").snapshot(),
 		"water": water.water_pixels.keys(),
 		"active": water.active_pixels.keys(),
 		"objects": [], "cables": [],
@@ -163,6 +164,8 @@ static func validate(world, state: Dictionary) -> bool:
 		if state.terrain[pos.y * terrain.WIDTH + pos.x] != terrain.MaterialType.LUFT:
 			return false
 		seen[pos] = true
+	if state.has("nature") and not world.get_node("Nature").valid(state.nature,state.terrain,seen):
+		return false
 	for pos in state.active:
 		if not seen.has(pos):
 			return false
@@ -260,6 +263,7 @@ static func restore(world, state: Dictionary) -> bool:
 	if not water.restore_water_positions(positions):
 		return false
 	water.active_pixels.clear()
+	world.get_node("Nature").restore(state.get("nature",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true
 	var player = world.get_node("Player")
@@ -312,3 +316,5 @@ static func restore(world, state: Dictionary) -> bool:
 	cables.update_networks()
 	player.get_node("Camera2D").reset_smoothing()
 	return true
+
+

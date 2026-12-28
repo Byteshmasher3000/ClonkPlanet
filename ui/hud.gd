@@ -43,6 +43,7 @@ var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
+var dialogs = preload("res://ui/dialogs.gd").new()
 var rooms = preload("res://ui/rooms.gd").new()
 
 var selected_slot := -1
@@ -62,6 +63,7 @@ var notification_time := 0.0
 
 var info := Button.new()
 var menu := Button.new()
+var climate := Label.new()
 var movement := {}
 var fingers := {}
 var touch := DisplayServer.is_touchscreen_available()
@@ -83,6 +85,7 @@ func _ready():
 	pack_button.pressed.connect(rooms.toggle_pack)
 	add_child(pack_button)
 	add_child(rooms)
+	add_child(dialogs)
 	create_save_menu()
 	update_hotbar()
 	update_oxygen_display()
@@ -93,6 +96,7 @@ func _ready():
 	info.text = "Info"
 	info.toggle_mode = true
 	info.toggled.connect(func(_open): layout_hud())
+	add_child(climate)
 	add_child(menu)
 	menu.text = "Menü"
 	menu.pressed.connect(open_menu)
@@ -164,6 +168,9 @@ func arrange_controls(area: Rect2) -> void:
 	$OxygenPanel.position = Vector2(left, top + 62)
 	menu.size = Vector2(70, 44 if touch else 34)
 	menu.position = Vector2(right - 70 if compact else right - 220, top)
+	climate.visible = bounds.size.x >= 850
+	climate.position = Vector2(bounds.get_center().x - 135,top + 3)
+	climate.size = Vector2(270,24)
 	info.visible = compact
 	info.size = menu.size
 	info.position = Vector2(right - 144, top)
@@ -296,7 +303,7 @@ func create_save_menu() -> void:
 	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
 	var title := Label.new()
-	title.text = "Spielstände"
+	title.text = "Pause  ·  Spielstände"
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", GOLD)
 	column.add_child(title)
@@ -318,6 +325,10 @@ func create_save_menu() -> void:
 	column.add_child(HSeparator.new())
 	add_audio_row(column, GameAudio.MUSIC, "Musik")
 	add_audio_row(column, GameAudio.EFFECTS, "Soundeffekte")
+	var controls := Button.new()
+	controls.text = "Tastenbelegung"
+	controls.pressed.connect(dialogs.open_keys)
+	column.add_child(controls)
 	var resume := Button.new()
 	resume.text = "Weiterspielen (Esc)"
 	var escape := InputEventKey.new()
@@ -326,9 +337,9 @@ func create_save_menu() -> void:
 	resume.shortcut.events = [escape]
 	resume.pressed.connect(close_save_menu)
 	column.add_child(resume)
-	for action in [save_button, load_button, resume, slot_picker]:
+	for action in [save_button, load_button, controls, resume, slot_picker]:
 		style_button(action)
-		action.custom_minimum_size.y = 42
+		action.custom_minimum_size.y = 36
 	save_menu.add_child(confirmation)
 	confirmation.cancel_button_text = "Abbrechen"
 	confirmation.confirmed.connect(func(): apply_slot_action(pending_save))
@@ -359,7 +370,9 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var quick: bool = event.ctrl_pressed and event.keycode in [KEY_F11, KEY_F12]
-	if get_tree().paused or (event.keycode != KEY_F1 and not quick):
+	if get_tree().paused or (event.keycode not in [KEY_F1, KEY_ESCAPE] and not quick):
+		return
+	if event.keycode == KEY_ESCAPE and (player.inventory_open or rooms.builder.build_mode):
 		return
 	get_viewport().set_input_as_handled()
 	open_menu()
@@ -585,7 +598,8 @@ func create_hotbar():
 		panel.gui_input.connect(select_tool.bind(i))
 		slots.append(panel)
 
-		var number := create_label(panel, str(i + 1), Vector2(6, 3))
+		var number := create_label(panel, Bindings.caption(KEY_1 + i), Vector2(6, 3))
+		Bindings.changed.connect(func(): number.text = Bindings.caption(KEY_1 + i))
 		number.add_theme_font_size_override("font_size", 12)
 		number.add_theme_color_override("font_color", MUTED)
 		var caption := create_label(panel, tool_names[i], Vector2(0, 39))
@@ -1027,3 +1041,4 @@ func update_storage_display(panel: Panel, power: Node2D):
 		"font_color",
 		GOLD if discharging > 0.01 else MUTED
 	)
+

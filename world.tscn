@@ -12,6 +12,8 @@
 [ext_resource type="Script" uid="uid://d2kc718m5qjx" path="res://power/power_manager.gd" id="10_wse8f"]
 [ext_resource type="Script" uid="uid://ct550g3ktgrma" path="res://power/cable_manager.gd" id="11_ic0uy"]
 
+[ext_resource type="Script" path="res://environment/nature.gd" id="nature"]
+
 [node name="World" type="Node2D" unique_id=921689762]
 script = ExtResource("1_aqk2v")
 
@@ -43,6 +45,9 @@ script = ExtResource("7_pkg7o")
 
 [node name="Water" type="Node2D" parent="." unique_id=55419114]
 script = ExtResource("8_gbfbk")
+
+[node name="Nature" type="Node2D" parent="."]
+script = ExtResource("nature")
 
 [node name="WaterGenerator" type="Node2D" parent="." unique_id=1985352016]
 script = ExtResource("9_ioo17")
