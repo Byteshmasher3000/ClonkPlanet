@@ -18,6 +18,13 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Höhlen und unterirdische Seen
+
+Auf neuen Karten führen gewundene Gänge zu Kuppelhallen, übereinanderliegenden
+Galerien und schrägen Schächten. In den beiden oberen Höhlenebenen kannst du
+Wasserseen finden. In der tiefsten Ebene liegen Lavaseen. Die Lage hängt vom
+Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
+
 ## Welten
 
 Alle Welten sind 6.000 × 3.000 Pixel groß. Beim Laden alter Spielstände

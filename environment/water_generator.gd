@@ -9,6 +9,8 @@ const SAFE_START_X = 700
 const WATER_BUDGET = 36000
 
 var generated := false
+var cave_paths := []
+var lake_centers := []
 var rng := RandomNumberGenerator.new()
 
 @onready var world = get_parent()
@@ -47,6 +49,9 @@ func generate_water_world():
 	else:
 		generate_lakes()
 		generate_reservoirs()
+	terrain.track_terrain_changes = false
+	generate_cave_lakes()
+	terrain.track_terrain_changes = true
 	generate_pools()
 	$"../Nature".populate()
 
@@ -91,6 +96,8 @@ func generate_lakes():
 			x = 1860 if terrain.profile != Worlds.WEST else 1610
 		if i == 3:
 			x = 3650 if terrain.profile != Worlds.WEST else 3860
+			if terrain.profile == Worlds.MIXED:
+				x = 3710
 		var half_width = rng.randi_range(30, 45)
 		var depth = rng.randi_range(18, 30)
 		if terrain.profile == Worlds.MIXED and i == 2:
@@ -229,17 +236,101 @@ func generate_caves():
 		var x := 240 + (i % 6) * 960
 		var y: int = [870, 1530, 2310][floori(i/6.0)] + rng.randi_range(-65,65)
 		var phase := rng.randf_range(0, TAU)
+		var amplitude := rng.randf_range(24, 80)
+		var frequency := rng.randf_range(0.055, 0.115)
+		var chamber := rng.randi_range(9, 21)
+		var path := PackedVector2Array()
 		for step in 92:
-			var p := Vector2i(x + step * 9, y + roundi(52 * sin(step * 0.075 + phase) + 10 * sin(step * 0.2)))
-			carve(p, 8, 15 + roundi(4 * sin(step * 0.33)))
-			if step % 30 == 12:
-				carve(p, 47, rng.randi_range(27,44))
-				var sign_y := -1 if step == 42 else 1
-				for j in 24:
-					carve(p + Vector2i(j * 5, sign_y * j * 5), 10, 12)
+			var dy := amplitude * sin(step * frequency + phase) + 12 * sin(step * 0.23 + phase)
+			var p := Vector2i(x + step * 9, y + roundi(dy))
+			path.append(p)
+			carve(p, 10, 17 + roundi(5 * sin(step * 0.33 + phase)))
+			if step != chamber:
+				continue
+			chamber += rng.randi_range(22, 38)
+			var width := rng.randi_range(38, 85)
+			match rng.randi_range(0, 2):
+				0: # Hoher Dom mit seitlichen Nischen
+					carve(p, width, rng.randi_range(55, 92))
+					carve(p + Vector2i(width, -28), 36, 24)
+				1: # Zwei Galerien um einen natürlichen Pfeiler
+					for side in [-1, 1]:
+						carve(p + Vector2i(side * width, -26), 22, 43)
+					carve(p + Vector2i(0, -55), width + 10, 18)
+				2: # Schräger Schacht mit tiefer Kammer
+					var direction := rng.randi_range(0, 1) * 2 - 1
+					var end := p
+					for j in rng.randi_range(15, 29):
+						end = p + Vector2i(direction * j * 4, j * 5)
+						carve(end, 14, 14)
+					carve(end, width, 34)
+		cave_paths.append(path)
+
+
+func generate_cave_lakes():
+	# Je zwei Seen pro Tiefenstufe, die heißesten in der untersten Ebene.
+	for layer in 3:
+		var first := rng.randi_range(0, 5)
+		var placed := 0
+		for sector in 6:
+			var path = cave_paths[layer * 6 + (first + sector) % 6]
+			if try_cave_lake(path, layer == 2):
+				placed += 1
+				if placed == 2:
+					break
+
+
+func try_cave_lake(path: PackedVector2Array, hot: bool) -> bool:
+	var radius := rng.randi_range(44, 54) if hot else rng.randi_range(58, 84)
+	var depth := rng.randi_range(8, 10) if hot else rng.randi_range(15, 24)
+	for attempt in 18:
+		var index := rng.randi_range(13, 78)
+		var center := Vector2i(path[index])
+		for j in range(index - 10, index + 11):
+			center.y = maxi(center.y, int(path[j].y))
+		center.y += 30
+		var basin := Rect2i(center - Vector2i(radius + 5, 2), Vector2i(radius * 2 + 11, depth + 8))
+		if terrain.ore_bounds.any(func(r): return r.intersects(basin)):
+			continue
+		if not solid_basin(basin):
+			continue
+		var nature = $"../Nature"
+		# Verbindung zwischen Hauptgang und Uferhalle.
+		for y in range(int(path[index].y), center.y - 20, 10):
+			carve(Vector2i(center.x, y), 13, 12)
+		var height := rng.randi_range(55, 85)
+		var phase := rng.randf_range(0, TAU)
+		for dx in range(-radius - 14, radius + 15):
+			var x := center.x + dx
+			var arch := sqrt(maxf(0, 1.0 - pow(float(dx) / (radius + 14), 2)))
+			var roof := roundi(arch * (height + 9 * sin(dx * 0.14 + phase) - 16 * pow(absf(sin(dx * 0.19)), 12)))
+			var bottom := roundi(depth * maxf(0, 1.0 - pow(float(dx) / radius, 2)))
+			for y in range(center.y - roof, center.y + bottom):
+				if terrain.get_terrain_material(x,y) != terrain.MaterialType.ERDE:
+					continue
+				terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
+				if y >= center.y:
+					if hot:
+						nature.fluids[Vector2i(x,y)] = nature.LAVA
+					else:
+						water.add_water(x,y)
+		lake_centers.append(center)
+		return true
+	return false
+
+
+func solid_basin(area: Rect2i) -> bool:
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			if not terrain.is_solid(x,y):
+				return false
+	return true
 
 func generate_pools():
 	for i in 12:
+		# Große Lavaseen ersetzen drei kleine Taschen. So bleibt Platz für Eimer.
+		if i in [3, 5, 11]:
+			continue
 		var kind := 1 if i % 2 else 2
 		var y := (2670 if i % 4 == 3 else 1860) if kind == 1 else 1150
 		for attempt in 40:

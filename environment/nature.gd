@@ -156,6 +156,8 @@ func _physics_process(delta):
 			water.add_water(x,surface[x]-2)
 	check_lava(player)
 	check_lava(get_node_or_null("../Partner"))
+	if is_instance_valid(get_parent().reserve_worker):
+		check_lava(get_parent().reserve_worker)
 
 func temperature(x: int) -> int:
 	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2
