@@ -108,7 +108,9 @@ func _process(delta):
 			growth + delta / GROWTH_TIME
 		)
 
-	queue_redraw()
+	# Keep growth and felling active, but only rebuild visible foliage.
+	if get_viewport_rect().grow(128*get_canvas_transform().get_scale().x).has_point(get_global_transform_with_canvas().origin):
+		queue_redraw()
 
 
 # Baum mit Axt treffen
@@ -302,7 +304,8 @@ func draw_songbird(angle: float, size: Vector2):
 		return
 	var phase := fposmod(nature.clock+shape%17,19)
 	var flight := clampf((phase-6)/13,0,1)
-	var p := (Vector2(9,-68)*size).rotated(angle)
+	var perch := -55-(10+((shape>>12)%4))-((shape>>10)%3)-5
+	var p := (Vector2(8,perch)*size).rotated(angle)
 	p += Vector2(58*sin(TAU*flight),-34*sin(PI*flight))
 	var x := roundi(position.x+p.x)
 	if x < 7 or x >= nature.surface.size()-7 or position.y+p.y >= nature.flight_height(x)-6:
@@ -366,12 +369,20 @@ func draw_deciduous():
 	var clusters := [Vector2(-14,-45),Vector2(13,-46),Vector2(0,-43),Vector2(-7,-55),Vector2(8,-55)]
 	for i in clusters.size():
 		var p: Vector2 = clusters[i]
+		if i < 4:
+			p.y += ((shape>>(i*4))%7)-3
 		var r := 10+((shape>>(i*3))%4)
 		draw_circle(p,r+1,green.darkened(0.38))
 		draw_circle(p+Vector2(-1,-2),r-1,green)
-		draw_circle(p+Vector2(-4,-5),r*0.52,green.lightened(0.12))
-		for j in 5:
-			var leaf := p+Vector2(-3,-6)+Vector2(cos(j*4+i)*6,sin(j*3.5+i)*4)
+		for j in 8:
+			var offset := Vector2.RIGHT.rotated(j*TAU/8)*(r-1)
+			var tuft := (p+offset).round()
+			var lit := clampf(0.35-(offset.x+offset.y)*0.065,0,1)
+			var tint := green.darkened(0.3).lerp(green.lightened(0.12),lit)
+			draw_circle(tuft,3+((shape>>(j+i))%3),tint)
+			draw_rect(Rect2(tuft-Vector2(2,2),Vector2(3,2)),tint.lightened(0.14))
+		for j in 7:
+			var leaf := p+Vector2(-2,-3)+Vector2(cos(j*4+i)*6,sin(j*3.5+i)*4)
 			draw_rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
 
 func draw_leaf(age: float, variant: float, tint: Color):

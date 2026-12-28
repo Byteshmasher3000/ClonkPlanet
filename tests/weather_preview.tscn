@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://world.tscn" id="1"]
-[ext_resource type="Script" path="res://tests/lamps_tmp.gd" id="2"]
+[ext_resource type="Script" path="res://tests/weather_preview.gd" id="2"]
 
 [node name="World" instance=ExtResource("1")]
 

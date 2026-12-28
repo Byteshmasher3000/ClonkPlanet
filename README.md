@@ -114,6 +114,14 @@ in ein 12 bis 21 Sekunden langes Gewitter über. Danach bleibt es jeweils
 der Spielfigur, Gewitter erhellen kurz die Landschaft. Bei Regen bewegen sich
 Stämme und Kronen im Wind, bei Gewitter schwingen sie stärker. Böen treiben die Blätter mit. Tropfen erzeugen
 Spritzer und kleine Wellen auf offenen Wasserflächen.
+In den Schneebergen fällt auch auf gemischten Karten Schnee. Bei Gewitter
+entsteht dort ein Schneesturm. Wolken ziehen im Wind schneller. Sonne und
+Mond zeichnen Lichtreflexe auf das Wasser. Tagsüber ziehen kleine Schwärme
+über die Landschaft, einzelne Singvögel landen in den Baumkronen.
+
+Mit F6 in [weather_preview.tscn](tests/weather_preview.tscn) erzeugst du
+fünf Vorschauen für Wald, Sonnenuntergang, Mondlicht, Gewitter und Schnee
+im Ordner `build`.
 
 | Gebiet von West nach Ost | Besonderheiten |
 | --- | --- |

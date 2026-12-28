@@ -566,7 +566,10 @@ func _draw():
 		pos.y = ceiling-14+sin(clock*3)*4
 		if not view.has_point(pos):
 			continue
-		if daylight > 0.25 and not weather and terrain.biome(int(pos.x)) != 3:
+		var x := roundi(pos.x)
+		if x < 0 or x >= surface.size() or surface[x]-ceiling > 12:
+			continue
+		if daylight > 0.25 and not weather and terrain.biome(x) != 3:
 			var w := 0.65+absf(sin(clock*10+a.x))*2
 			var tint: Color = [Color("#ffb246"),Color("#7ce4ff"),Color("#ff9bc3")][int(a.x)%3]
 			for side in [-1,1]:

@@ -40,7 +40,7 @@ func _draw():
 			var star := start+size*Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64))
 			draw_circle(star,0.85,Color(1,1,1,1-sun))
 	var arc := fposmod(nature.hour-6,12)/12
-	var orb := start+size*Vector2(0.14+0.72*arc,0.49-0.31*sin(arc*PI))
+	var orb := start+size*Vector2(0.14+0.72*arc,0.39-0.21*sin(arc*PI))
 	var scale_factor := clampf(size.y / 360.0, 0.65, 2.4)
 	var daytime: bool = nature.hour >= 6 and nature.hour < 18
 	var glow := Color("#ffd978").lerp(Color("#ff7946"), dusk) if daytime else Color("#abdfff")
@@ -81,7 +81,8 @@ func _draw():
 		var seed_id := int(nature.next_bolt*1000)
 		var bolt := start+Vector2(size.x*(0.25+seed_id%50*0.01),0)
 		for i in 16:
-			var target := bolt+Vector2(sin(i*4.2+seed_id)*size.x*0.042,size.y/23)
+			var offset := hash(Vector2i(i,seed_id))%101-50
+			var target := bolt+Vector2(offset*size.x*0.00072,size.y/23)
 			draw_line(bolt,target,Color(0.68,0.79,1,0.24),6,true)
 			draw_line(bolt,target,Color.WHITE,2)
 			if i in [3,7,10]:
