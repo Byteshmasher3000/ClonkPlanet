@@ -20,6 +20,11 @@ var flowers: Array[Vector2i] = []
 var animals: Array[Vector2] = []
 var surface := PackedInt32Array()
 var daylight := 1.0
+var wind := 0.0
+
+func wind_at(x: float) -> float:
+	var gust := 0.5 + 0.5 * sin(clock*2.7 + x*0.012 + sin(clock*0.9))
+	return wind * (0.6 + 0.65*gust)
 var tint := CanvasModulate.new()
 var sky := preload("res://environment/sky.gd").new()
 @onready var caption = $"../HUD".climate
@@ -99,6 +104,7 @@ func on_terrain(p: Vector2i, solid: bool):
 
 func _process(delta):
 	clock += delta
+	wind = move_toward(wind, float(weather), delta * 0.85)
 	hour = fposmod(hour + 24.0 * delta / DAY,24.0)
 	remaining -= delta
 	if remaining <= 0:
@@ -140,7 +146,7 @@ func _physics_process(delta):
 		for tree in get_tree().get_nodes_in_group("trees"):
 			tree.check_fire(self,water)
 	simulate()
-	if weather and step % 3 == 0 and water.water_pixels.size() < 26000:
+	if weather and step % 3 == 0 and water.water_pixels.size() < 40000:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		if terrain.profile == Worlds.SNOW and weather == 1:
 			var p := Vector2i(x,surface[x]-1)
@@ -210,7 +216,7 @@ func phase_changes():
 			budget -= 1
 			if budget <= 0:
 				break
-	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(terrain.WIDTH-1) >= 0:
+	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(3200) >= 0:
 		return
 	for p in water.water_pixels.keys():
 		if p.y > 680 or terrain.biome(p.x) != 3 or water.active_pixels.has(p):
@@ -271,6 +277,8 @@ func _draw():
 		return
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	view = view.grow(40)
+	if weather and not (terrain.profile == Worlds.SNOW and weather == 1):
+		draw_splashes(view)
 	for p in fluids:
 		if view.has_point(p):
 			var hot: bool = fluids[p] == LAVA
@@ -304,7 +312,8 @@ func _draw():
 			continue
 		var cactus: bool = terrain.biome(p.x) == 2
 		var base := Vector2(p)
-		var tip := base + Vector2(sin(clock*2+p.x),-16 if cactus else -5-p.x%5)
+		var bend := wind_at(p.x) * (0.7 if cactus else 1.7)
+		var tip := base + Vector2(sin(clock*2+p.x)-bend,-16 if cactus else -5-p.x%5)
 		var green := Color("#49845a")
 		draw_line(base,tip,green,5 if cactus else 1)
 		draw_line(base+Vector2(0,-3),base+Vector2(4,-7),green,3 if cactus else 1)
@@ -325,6 +334,35 @@ func _draw():
 				draw_circle(pos+Vector2(w*side,0),w,Color("#ffb246"))
 			draw_line(pos-Vector2.DOWN*2,pos+Vector2.DOWN*2,Color("#492c38"),1)
 
+
+func draw_splashes(view: Rect2):
+	# Aufprallpunkte bleiben während eines Spritzers an derselben Weltposition.
+	var spacing := 26 if weather == 1 else 14
+	var left := maxi(0,floori(view.position.x / spacing))
+	var right := mini(terrain.WIDTH / spacing + 1,ceili(view.end.x / spacing))
+	for i in range(left,right):
+		var phase := clock*3.4 + i*0.618
+		var t := fposmod(phase,1.0)
+		var x := i*spacing + posmod(i*37 + floori(phase)*17,spacing)
+		if x >= terrain.WIDTH:
+			continue
+		var y := surface[x]
+		var wet: bool = water.has_water(x,y-1)
+		if wet:
+			if terrain.profile == Worlds.OCEAN and water.has_water(x,Worlds.SEA_LEVEL):
+				y = Worlds.SEA_LEVEL
+			else:
+				while y > 0 and water.has_water(x,y-1):
+					y -= 1
+		var p := Vector2(x,y)
+		if not view.has_point(p):
+			continue
+		var tint := Color(0.75,0.91,1.0,0.85*(1.0-t))
+		if wet:
+			draw_line(p-Vector2.RIGHT*8*t,p+Vector2.RIGHT*8*t,tint,1.2)
+		for side in [-1,1]:
+			var drop := p + Vector2(side*5*t-wind*1.6*t,-(12+4*weather)*t*(1-t))
+			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
 	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,
@@ -350,6 +388,7 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 func restore(data: Dictionary):
 	hour = data.get("hour",8.0)
 	weather = data.get("weather",0)
+	wind = float(weather)
 	remaining = data.get("remaining",45.0)
 	clock = data.get("clock",0.0)
 	next_bolt = data.get("bolt",4.0)

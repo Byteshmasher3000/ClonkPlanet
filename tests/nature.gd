@@ -70,7 +70,7 @@ func run():
 				assert(not player.use_bucket(source) and fluid.size() == before + 15)
 		assert(player.use_bucket(source) and fluid.size() == before)
 		assert(player.carried_item.item_type == (goods.LAVAEIMER if hot else goods.WASSEREIMER))
-		assert(not player.use_bucket(Vector2i(320,1999)))
+		assert(not player.use_bucket(Vector2i(320,terrain.HEIGHT-1)))
 		assert(player.use_bucket(destination) and fluid.size() == before + 16)
 		assert(player.carried_item.item_type == goods.EIMER)
 		destination.x += 50
@@ -78,6 +78,11 @@ func run():
 	n.remaining = 0.1
 	n._process(1.0)
 	assert(n.hour<1 and n.weather==1 and n.daylight==0)
+	n._process(1.5)
+	assert(n.wind > 0.0)
+	var rain_angle: float = tree.weather_angle()
+	n.wind = 2.0
+	assert(is_equal_approx(tree.weather_angle(),rain_angle*2))
 	n.remaining = 0.1
 	n.next_bolt = 0.1
 	n._process(1.0)
@@ -112,5 +117,9 @@ func run():
 	state.erase("nature")
 	assert(SaveManager.Snapshot.restore(get_parent(),state))
 	assert(n.hour==8 and n.fluids.is_empty())
+	n.weather = 2
+	n.wind = 2
+	await get_tree().process_frame
+	await get_tree().process_frame
 	print("PASS nature")
 	get_tree().quit()

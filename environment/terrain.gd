@@ -4,12 +4,12 @@ extends Sprite2D
 signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
 
-const WIDTH = 4000
-const HEIGHT = 2000
+const WIDTH = 6000
+const HEIGHT = 3000
 const DIG_RADIUS = 9
 const CHUNK_SIZE = 128
-const ORE_COUNT := 60
-const STONE_COUNT := 180
+const ORE_COUNT := 120
+const STONE_COUNT := 360
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS }
 
@@ -62,6 +62,8 @@ func biome(x: int) -> int:
 		Worlds.DESERT, Worlds.WEST: return 2
 		Worlds.OCEAN: return 0
 		Worlds.KNIGHTS: return 1
+	if x >= 4250:
+		return 1 if x < 5160 else 0
 	return int(x >= 1000) + int(x >= 2200) + int(x >= 3040)
 
 func surface_height(x: int) -> int:
@@ -74,7 +76,7 @@ func surface_height(x: int) -> int:
 		Worlds.OCEAN:
 			var floor_y := 557 + 19*sin(t*0.014) + 7*sin(t*0.053)
 			var shore := 1.0 - smoothstep(180,245,x)
-			for center in [320,450,600,800,1360,2010,2730,3490]:
+			for center in [320,450,600,800,1360,2010,2730,3490,4150,4860,5540]:
 				shore = maxf(shore, 1.0-smoothstep(42,95,absf(x-center)))
 			return roundi(lerpf(floor_y,467+4*sin(t*0.03),shore))
 		Worlds.WEST:
@@ -85,7 +87,8 @@ func surface_height(x: int) -> int:
 	var base := 500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10
 	var dunes := 526 + 18 * sin(x * 0.021) + 8 * sin(x * 0.041)
 	var peaks := 440 - 145 * absf(sin(x * 0.008)) + 12 * sin(x * 0.045)
-	return roundi(lerpf(lerpf(base, dunes, smoothstep(2140,2260,x)), peaks, smoothstep(3000,3250,x)))
+	var mixed := lerpf(lerpf(base, dunes, smoothstep(2140,2260,x)), peaks, smoothstep(3000,3250,x))
+	return roundi(lerpf(mixed, 491 + 45*sin(t*0.008) + 10*sin(t*0.03), smoothstep(4000,4360,x)))
 
 
 func generate_terrain():
@@ -126,12 +129,12 @@ func generate_terrain():
 	for i in ORE_COUNT:
 		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
 			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
-		place_deposit(ore, i < 20)
+		place_deposit(ore, i < 40)
 	if profile == Worlds.WEST:
 		for i in 12:
 			place_deposit(MaterialType.GOLD,true)
 	for i in STONE_COUNT:
-		place_deposit(MaterialType.STEIN, i < 52)
+		place_deposit(MaterialType.STEIN, i < 104)
 	if profile == Worlds.KNIGHTS:
 		for x in Worlds.KEEPS:
 			build_keep(x)
@@ -233,6 +236,8 @@ func set_terrain_material(x: int, y: int, material: int):
 	if track_terrain_changes:
 		was_solid = materials[index] != MaterialType.LUFT
 	materials[index] = material
+	if chunk_images.is_empty():
+		return
 	var key = Vector2i(floori(float(x) / CHUNK_SIZE), floori(float(y) / CHUNK_SIZE))
 	var local_x = x % CHUNK_SIZE
 	var local_y = y % CHUNK_SIZE

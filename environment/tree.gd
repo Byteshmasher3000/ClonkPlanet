@@ -29,6 +29,7 @@ var show_streaks := false
 @onready var streaks = $Streaks
 
 @onready var world = get_parent()
+@onready var nature = $"../Nature"
 
 
 func _ready():
@@ -170,6 +171,10 @@ func finish_felling():
 
 
 # Baum zeichnen
+func weather_angle() -> float:
+	var gust: float = nature.wind_at(position.x)
+	return gust * (-0.042 + 0.035*sin(sway_phase*5) + 0.014*sin(sway_phase*9))
+
 func _draw():
 	if is_cut:
 		return
@@ -186,7 +191,7 @@ func _draw():
 	elif hit_timer > 0.0:
 		angle = sin(hit_timer * 80.0) * 0.04
 	else:
-		angle = 0.006 * sin(sway_phase * 2.0) + 0.003 * sin(sway_phase * 3.0)
+		angle = weather_angle() + 0.006 * sin(sway_phase * 2.0) + 0.003 * sin(sway_phase * 3.0)
 		if breeze_time > 0.0 and breeze_time < 2.2:
 			var phase := breeze_time / 2.2
 			angle += 0.042 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
@@ -230,6 +235,11 @@ func _draw():
 		4.0
 	)
 
+	# Die Krone federt etwas stärker als der Stamm.
+	if not is_falling and nature.wind > 0.0:
+		var pivot := Vector2(0,-37).rotated(angle)*growth
+		var crown := angle + weather_angle()*0.55
+		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*growth,crown,Vector2.ONE*growth)
 	# Baumkrone
 	draw_rect(
 		Rect2(-23, -57, 46, 22),
@@ -293,6 +303,16 @@ func _draw():
 		if breeze_variant < 0.24 * breeze_strength:
 			draw_leaf(breeze_time - 0.65, breeze_variant + 0.6, Color("#B7CB59"))
 
+	if not is_falling and growth >= 1.0 and nature.wind > 0.1:
+		for i in ceili(nature.wind*3.0):
+			var phase := fposmod(nature.clock*(0.48 + 0.07*i)+i*0.618+sway_rate*7,1.0)
+			var origin := Vector2(-14+5*i,-54+4*sin(i)).rotated(angle)
+			var drift := Vector2(-phase*(54+30*nature.wind),46*phase*phase+4*sin(phase*14+i))
+			var tint := Color("#afcc61") if i%2 == 0 else Color("#66aa57")
+			tint.a = minf(1.0,nature.wind) * sin(phase*PI)
+			draw_set_transform(origin+drift,phase*9+i)
+			draw_rect(Rect2(-2,-1,4,2),tint)
+		draw_set_transform(Vector2.ZERO)
 	# Lebensanzeige des Baumes
 	if health < MAX_HEALTH and not is_falling:
 		draw_rect(

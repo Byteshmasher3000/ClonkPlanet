@@ -72,6 +72,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
 		"terrain": world.get_node("Terrain").materials.duplicate() if not live else null,
@@ -170,6 +171,8 @@ static func validate(world, state: Dictionary) -> bool:
 	if not Worlds.valid_profile(state):
 		return false
 	var terrain = world.get_node("Terrain")
+	if state.get("dimensions",Vector2i(terrain.WIDTH,terrain.HEIGHT)) != Vector2i(terrain.WIDTH,terrain.HEIGHT):
+		return false
 	if not state.get("terrain") is PackedByteArray or state.terrain.size() != terrain.WIDTH * terrain.HEIGHT:
 		return false
 	for key in ["water", "active", "objects", "cables"]:
@@ -284,7 +287,36 @@ static func apply_fields(node, kind, values) -> void:
 	node.queue_redraw()
 
 
+static func expand_legacy(state: Dictionary) -> bool:
+	const OLD := Vector2i(4000,2000)
+	if state.has("dimensions") or not state.get("terrain") is PackedByteArray or state.terrain.size() != OLD.x * OLD.y:
+		return true
+	if not Worlds.valid_profile(state) or not state.get("water") is Array:
+		return false
+	# Frische Randgebiete erzeugen, ohne Daten aus der gerade gespielten Welt zu übernehmen.
+	var extra = preload("res://environment/terrain.gd").new()
+	extra.profile = state.get("profile",0)
+	extra.variation = state.get("variation",0)
+	extra.materials.resize(extra.WIDTH * extra.HEIGHT)
+	extra.generate_terrain()
+	var old: PackedByteArray = state.terrain
+	var expanded := PackedByteArray()
+	for y in OLD.y:
+		expanded.append_array(old.slice(y*OLD.x,(y+1)*OLD.x))
+		expanded.append_array(extra.materials.slice(y*extra.WIDTH+OLD.x,(y+1)*extra.WIDTH))
+	expanded.append_array(extra.materials.slice(OLD.y*extra.WIDTH))
+	if extra.profile == Worlds.OCEAN:
+		for x in range(OLD.x,extra.WIDTH):
+			for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
+				state.water.append(Vector2i(x,y))
+	state.terrain = expanded
+	state.dimensions = Vector2i(extra.WIDTH,extra.HEIGHT)
+	extra.free()
+	return true
+
 static func restore(world, state: Dictionary) -> bool:
+	if not expand_legacy(state):
+		return false
 	if not validate(world, state):
 		return false
 	var water = world.get_node("Water")

@@ -55,16 +55,30 @@ func _draw():
 			var target := bolt+Vector2(sin(i*12.7)*11+3,size.y/20)
 			draw_line(bolt,target,Color.WHITE,2)
 			bolt = target
-	if nature.weather:
-		for i in range(90*nature.weather):
-			var drop := start + Vector2(fposmod(i*97-time*37,size.x),fposmod(i*i*11.3+time*208,size.y))
-			if nature.terrain.profile == Worlds.SNOW and nature.weather == 1:
-				draw_circle(start+Vector2(fposmod(i*97+sin(time+i)*6,size.x),fposmod(i*i*11.3+time*32,size.y)),1.4,Color.WHITE)
-			else:
-				draw_line(drop,drop+Vector2(-1,6),Color(0.76,0.89,1,0.68))
+	if nature.weather and start.y < 800:
+		draw_precipitation(screen,time)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	for x in range(left,right,3):
 		var y: int = nature.terrain.surface_height(x)+9
 		if y < screen.end.y:
 			draw_rect(Rect2(x,y,3,screen.end.y-y+1),Color("#352c39"))
+
+func draw_precipitation(view: Rect2, time: float):
+	var snow: bool = nature.terrain.profile == Worlds.SNOW and nature.weather == 1
+	var density := clampf(view.get_area()/225000.0,0.65,2.0)
+	var count := roundi(density * (250 if nature.weather == 1 else 460))
+	var breeze: float = nature.wind_at(view.get_center().x)
+	for i in count:
+		var depth := fposmod(i*0.75488,1.0)
+		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
+		var y := view.position.y + fposmod(i*i*11.31 + time*speed-view.position.y,view.size.y)
+		var drift: float = time*speed*(0.14+0.12*nature.weather)
+		var x := view.position.x + fposmod(i*97.33-drift-view.position.x,view.size.x)
+		if x < 0 or x >= nature.surface.size() or y >= nature.surface[int(x)]:
+			continue
+		if snow:
+			draw_circle(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))
+		else:
+			var tail := Vector2(-0.15-0.12*breeze,1) * (4+7*depth)
+			draw_line(Vector2(x,y),Vector2(x,y)+tail,Color(0.78,0.9,1,0.23+depth*0.52),0.7+depth*0.6)
 

@@ -89,10 +89,10 @@ func handle_key(key: int) -> bool:
 	match key:
 		KEY_PAGEUP, KEY_KP_ADD, KEY_PLUS: zoom *= 1.25
 		KEY_PAGEDOWN, KEY_KP_SUBTRACT, KEY_MINUS: zoom /= 1.25
-		KEY_HOME: zoom = 2.0
+		KEY_HOME: zoom = Worlds.DEFAULT_ZOOM
 		_: return false
 	var ratio := get_viewport_rect().size / Vector2(terrain.WIDTH,terrain.HEIGHT)
-	var minimum := maxf(0.65, maxf(ratio.x,ratio.y))
+	var minimum := maxf(0.5, maxf(ratio.x,ratio.y))
 	camera.zoom = Vector2.ONE * clampf(zoom, minimum, 4.0)
 	camera.force_update_scroll()
 	return true

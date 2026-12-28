@@ -10,9 +10,10 @@ const DETAILS = [
 	"Rote Tafelberge und Goldminen",
 	"Bewaldete Hügel und alte Burgen"
 ]
+const DEFAULT_ZOOM := 1.5
 const SEA_LEVEL := 490
-const MINES := [855,1810,2710,3590]
-const KEEPS := [920,1750,2550,3390]
+const MINES := [855,1810,2710,3590,4390,5390]
+const KEEPS := [920,1750,2550,3390,4420,5480]
 const MIXED_KEEP := 2060
 const MIXED_MINE := 2240
 var selected := MIXED

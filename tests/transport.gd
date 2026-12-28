@@ -117,9 +117,9 @@ func run():
 	assert(hud.minimap.handle_key(KEY_0) and not hud.minimap.visible)
 	assert(hud.minimap.handle_key(KEY_0) and hud.minimap.visible)
 	var camera = player.get_node("Camera2D")
-	assert(hud.minimap.handle_key(KEY_PAGEUP) and camera.zoom.x > 2)
-	assert(hud.minimap.handle_key(KEY_PAGEDOWN) and is_equal_approx(camera.zoom.x, 2.0))
-	assert(hud.minimap.handle_key(KEY_HOME) and camera.zoom == Vector2(2,2))
+	assert(hud.minimap.handle_key(KEY_PAGEUP) and camera.zoom.x > Worlds.DEFAULT_ZOOM)
+	assert(hud.minimap.handle_key(KEY_PAGEDOWN) and is_equal_approx(camera.zoom.x, Worlds.DEFAULT_ZOOM))
+	assert(hud.minimap.handle_key(KEY_HOME) and camera.zoom == Vector2.ONE * Worlds.DEFAULT_ZOOM)
 	var manager = world.get_node("BuildingManager")
 	player.selected_slot = 3
 	player.select_hand(-1)

@@ -268,7 +268,7 @@ func begin_world(data: Dictionary):
 	spawn_partner()
 	var camera := Camera2D.new()
 	camera.name = "Camera2D"
-	camera.zoom = Vector2(2,2)
+	camera.zoom = Vector2.ONE * Worlds.DEFAULT_ZOOM
 	camera.limit_top = 0
 	camera.limit_left = 0
 	camera.limit_right = terrain.WIDTH

@@ -1,12 +1,12 @@
 
 extends Node2D
 
-const LAKE_COUNT = 4
-const RESERVOIR_COUNT = 10
-const CAVE_COUNT = 8
+const LAKE_COUNT = 6
+const RESERVOIR_COUNT = 15
+const CAVE_COUNT = 18
 
 const SAFE_START_X = 700
-const WATER_BUDGET = 24000
+const WATER_BUDGET = 36000
 
 var generated := false
 
@@ -77,7 +77,7 @@ func generate_lakes():
 	) / float(LAKE_COUNT)
 
 	for i in range(LAKE_COUNT):
-		if terrain.profile in [Worlds.DESERT,Worlds.WEST] and i != 1:
+		if terrain.profile in [Worlds.DESERT,Worlds.WEST] and i not in [1,5]:
 			continue
 
 		var x = roundi(
@@ -85,6 +85,10 @@ func generate_lakes():
 			+ section_width * (i + 0.5)
 		)
 
+		if i == 1:
+			x = 1860 if terrain.profile != Worlds.WEST else 1610
+		if i == 3:
+			x = 3650 if terrain.profile != Worlds.WEST else 3860
 		var half_width = randi_range(30, 45)
 		var depth = randi_range(18, 30)
 		if terrain.profile == Worlds.MIXED and i == 2:
@@ -215,8 +219,8 @@ func generate_reservoirs():
 # Kurvige Stollen mit Kammern und Seitenarmen. Erz und Gestein bleiben stehen.
 func generate_caves():
 	for i in CAVE_COUNT:
-		var x := 240 + (i % 4) * 930
-		var y := (870 if i < 4 else 1390) + randi_range(-65,65)
+		var x := 240 + (i % 6) * 960
+		var y: int = [870, 1530, 2310][floori(i/6.0)] + randi_range(-65,65)
 		var phase := randf_range(0, TAU)
 		for step in 92:
 			var p := Vector2i(x + step * 9, y + roundi(52 * sin(step * 0.075 + phase) + 10 * sin(step * 0.2)))
@@ -228,11 +232,11 @@ func generate_caves():
 					carve(p + Vector2i(j * 5, sign_y * j * 5), 10, 12)
 
 func generate_pools():
-	for i in 8:
+	for i in 12:
 		var kind := 1 if i % 2 else 2
-		var y := 1780 if kind == 1 else 1150
+		var y := (2670 if i % 4 == 3 else 1860) if kind == 1 else 1150
 		for attempt in 40:
-			var p := Vector2i(250 + i * 455 + randi_range(-150,150), y + randi_range(-80,80))
+			var p := Vector2i(250 + i * 480 + randi_range(-150,150), y + randi_range(-80,80))
 			if terrain.ore_bounds.any(func(r): return r.intersects(Rect2i(p - Vector2i(43,26),Vector2i(86,52)))):
 				continue
 			if not sealed(p):

@@ -12,19 +12,23 @@ mit dem Renderer GL Compatibility.
 
 ## Welten
 
+Alle Welten sind 6.000 × 3.000 Pixel groß. Beim Laden alter Spielstände
+bleibt der bisherige Bereich erhalten. Rechts und unterhalb davon entsteht
+zusätzliches Gelände. Beim nächsten Speichern wird die größere Karte gesichert.
+
 | Welt | Besonderheiten |
 |---|---|
 | Mischwelt | Vier Biome, Testanlagen, eine Burg, eine Goldmine und eine tiefe Bucht |
 | Schneewelt | Schneeberge, Schneefall und gefrierende Seen |
-| Wüstenwelt | Tiefe Sandschichten, Dünen und eine Oase |
+| Wüstenwelt | Tiefe Sandschichten, Dünen und zwei Oasen |
 | Unterwasserwelt | Inseln, Meer, Startboot und trockener Landepunkt |
 | Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
-| Ritterwelt | Bewaldete Hügel und vier abbaubare Ziegelburgen |
+| Ritterwelt | Bewaldete Hügel und sechs abbaubare Ziegelburgen |
 
 Die Themenwelten variieren bei jedem Start. Die Spielregeln und verfügbaren
 Baupläne sind in allen Welten gleich. Über **Esc → Hauptmenü** kannst du
 zur Auswahl zurückkehren. Speichere vorher manuell, wenn du den Fortschritt
-behalten möchtest. Ältere Spielstände werden als Mischwelt geladen.
+behalten möchtest. Spielstände ohne Welttyp werden als Mischwelt geladen.
 
 ## LAN-Koop · Option F
 
@@ -53,7 +57,9 @@ Keine Portweiterleitung ins Internet einrichten.
 Eine neue Welt beginnt um 08:00 Uhr. Ein Spieltag dauert acht Minuten.
 Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom, Wetter und Temperatur.
 Im Pausenmenü steht die Zeit still. Regen hinterlässt Wasser in der Nähe
-der Spielfigur, Gewitter erhellen kurz die Landschaft.
+der Spielfigur, Gewitter erhellen kurz die Landschaft. Bei Regen bewegen sich
+Stämme und Kronen im Wind. Böen treiben die Blätter mit. Tropfen erzeugen
+Spritzer und kleine Wellen auf offenen Wasserflächen.
 
 | Gebiet von West nach Ost | Besonderheiten |
 | --- | --- |
@@ -61,12 +67,14 @@ der Spielfigur, Gewitter erhellen kurz die Landschaft.
 | Mischwald ab x = 1000 | Dunkler Boden, mehr Bewuchs, dichter Baumbestand hinter den Testgebäuden |
 | Dünen ab x = 2200 | Sandfarbene Hügel und Kakteen |
 | Schneeberge ab x = 3040 | Steile Hänge mit hellen Gipfeln |
+| Östlicher Wald ab x = 4250 | Dichte Baumgruppen am Gebirgsrand |
+| Wiesen ab x = 5160 | Sanfte Hügel bis zur östlichen Grenze |
 
 Die Bodenfarben verwenden weiterhin die vorhandenen Materialtypen.
 Blumen, Kakteen, Vögel und Schmetterlinge sind dekorativ.
-In zwei Tiefenbereichen verlaufen verzweigte Stollen mit Kammern.
+In drei Tiefenbereichen verlaufen verzweigte Stollen mit Kammern.
 Stein und Erz können den Weg versperren. Um y = 1150 gibt es Öl,
-um y = 1780 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
+um y = 1860 und 2670 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
 verursacht bei Kontakt 30 Schaden und erstarrt an Wasser zu Stein.
 Die Wasserpumpe fördert weiterhin ausschließlich Wasser.
 
@@ -89,7 +97,7 @@ in einer frisch generierten Welt.
 - **0** blendet die Minimap ein oder aus. Weiß markiert deine Figur, Türkis
   den Partner, Gold die Gebäude. Der Rahmen zeigt den Kameraausschnitt.
 - **Bild ↑ / Bild ↓** oder **+ / −** vergrößern und verkleinern die Ansicht.
-  **Pos1** stellt den Standardzoom wieder her. Das Mausrad bleibt für
+  **Pos1** stellt den Standardzoom von 1,5 wieder her. Das Mausrad bleibt für
   Werkzeugwechsel und Baupläne frei.
 - **4** wählt den Hammer. Außerhalb der Bauvorschau auf ein nahes Gebäude,
   einen Mast oder eine Transportanlage zeigen und **X für 1,5 Sekunden**
@@ -125,7 +133,8 @@ in einer frisch generierten Welt.
   Wähle den Setzling mit **Tab** im Inventar aus.
   Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
   **Rechtsklick** pflanzt genau einen Setzling.
-- Neue Welten enthalten 24 Eisenerz-, 24 Kohle-, 12 Gold- und 180 Steinvorkommen.
+- Neue Welten enthalten 48 Eisenerz-, 48 Kohle-, 24 Gold- und 360 Steinvorkommen.
+  Im Wilden Westen gibt es zusätzlich zwölf Goldvorkommen.
   Ein Drittel der Erz- und Kohlevorkommen liegt oberflächennah. Mit der Spitzhacke gewinnst
   du aus 100 Erzpixeln ein Stück Erz. Im Lager holst du Eisenerz mit **I**
   und Setzlinge mit **U** ab. Bestehende Spielstände behalten ihr Gelände.

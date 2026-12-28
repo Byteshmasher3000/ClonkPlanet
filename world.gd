@@ -21,11 +21,12 @@ func _process(delta):
 	if next_breeze > 0.0:
 		return
 	# Lokale Böen können gleichzeitig an verschiedenen Stellen vorbeiziehen.
-	next_breeze = breeze_rng.randf_range(0.35, 1.25)
+	var wind: float = $Nature.wind
+	next_breeze = breeze_rng.randf_range(0.35, 1.25) / (1.0 + wind)
 	var center := breeze_rng.randf_range(0.0, terrain.WIDTH)
-	var radius := breeze_rng.randf_range(160.0, 360.0)
+	var radius := breeze_rng.randf_range(160.0, 360.0) * (1.0+wind*0.55)
 	var speed := breeze_rng.randf_range(190.0, 440.0)
-	var strength := breeze_rng.randf_range(0.55, 1.1)
+	var strength := breeze_rng.randf_range(0.55, 1.1) * (1.0+wind*0.4)
 	for tree in get_tree().get_nodes_in_group("trees"):
 		if tree.get_parent() != self:
 			continue
