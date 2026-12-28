@@ -218,9 +218,20 @@ func _ready():
 # Werkzeug auswaehlen
 
 var touch_keys: Array = []
+var partner := false
+var command := 0
+var pointer := Vector2.ZERO
+
+func held(key: int) -> bool:
+	if not partner:
+		return Bindings.held(key)
+	return (command & int({KEY_A:1,KEY_D:2,KEY_SPACE:4,KEY_W:8,KEY_S:16}.get(key,0))) != 0
+
 
 
 func _input(event):
+	if partner:
+		return
 	if is_instance_valid(inside):
 		return
 	if is_dead:
@@ -292,17 +303,17 @@ func _physics_process(delta):
 	)
 
 	for vehicle in get_tree().get_nodes_in_group("carts"):
-		if vehicle.riding():
+		if not partner and vehicle.riding():
 			update_water_state(delta)
 			queue_redraw()
 			return
 
 	var direction = 0
 
-	if (KEY_A in touch_keys or Bindings.held(KEY_A)):
+	if (KEY_A in touch_keys or held(KEY_A)):
 		direction -= 1
 
-	if (KEY_D in touch_keys or Bindings.held(KEY_D)):
+	if (KEY_D in touch_keys or held(KEY_D)):
 		direction += 1
 
 	var working := wants_tool()
@@ -325,15 +336,15 @@ func _physics_process(delta):
 		var swim_target := -25.0
 		if working:
 			swim_target = 0.0
-		elif (KEY_S in touch_keys or Bindings.held(KEY_S)):
+		elif (KEY_S in touch_keys or held(KEY_S)):
 			swim_target = 55.0
-		elif Bindings.held(KEY_W) or (KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)):
+		elif held(KEY_W) or (KEY_SPACE in touch_keys or held(KEY_SPACE)):
 			swim_target = -75.0
 		velocity.y = move_toward(velocity.y, swim_target, 450.0 * delta)
 	else:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 
-	var jump_pressed := KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)
+	var jump_pressed := KEY_SPACE in touch_keys or held(KEY_SPACE)
 	jump_buffer = maxf(0.0, jump_buffer - delta)
 	if inventory_open or swimming:
 		jump_buffer = 0.0
@@ -479,10 +490,11 @@ func respawn():
 	dig_animation = 0.0
 	animation_time = 0.0
 
-	jump_was_pressed = KEY_SPACE in touch_keys or Bindings.held(KEY_SPACE)
+	jump_was_pressed = KEY_SPACE in touch_keys or held(KEY_SPACE)
 
 	# Kamera sofort zuruecksetzen
-	$Camera2D.reset_smoothing()
+	if not partner:
+		$Camera2D.reset_smoothing()
 
 	queue_redraw()
 
@@ -490,6 +502,8 @@ func respawn():
 # Werkzeuge und Rohstoffabbau
 
 func wants_tool() -> bool:
+	if partner:
+		return (command & 32) != 0 and selected_slot < 3
 	return (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and selected_slot < 3
 		and not inventory_open and not carried_item and not world.get_node("BuildManager").build_mode
 		and get_viewport().gui_get_hovered_control() == null)
@@ -504,7 +518,7 @@ func handle_digging(delta: float):
 		dig_animation = 0.0
 		return
 
-	swing_at(delta, get_global_mouse_position())
+	swing_at(delta, global_position + pointer if partner else get_global_mouse_position())
 
 
 func swing_at(delta: float, pointer: Vector2):
@@ -524,7 +538,7 @@ func swing_at(delta: float, pointer: Vector2):
 		facing = 1 if ray.x > 0 else -1
 	is_digging = true
 	var direction := Vector2(roundf(ray.x), roundf(ray.y))
-	var tunneling := direction.x != 0 and (Bindings.held(KEY_D if direction.x > 0 else KEY_A))
+	var tunneling := direction.x != 0 and (held(KEY_D if direction.x > 0 else KEY_A))
 	var hit_tree = null
 	var cut := Rect2i()
 	if selected_slot == 2 or not tunneling:
@@ -605,6 +619,11 @@ func swing_at(delta: float, pointer: Vector2):
 	var soil := int(removed.get(terrain.MaterialType.ERDE, 0)) + int(removed.get(terrain.MaterialType.GRAS, 0))
 	impact_effect(colors[material_id], material_id == terrain.MaterialType.GOLD,
 		removed.has(terrain.MaterialType.GRAS), soil)
+	var team = world.get_node("Player") if partner else self
+	team.credit_mining(soil,removed,self)
+
+func credit_mining(soil: int, removed: Dictionary, miner):
+	mining_actor = miner
 	earth_buffer += soil
 
 	# Rohstoffe zwischenspeichern
@@ -622,6 +641,7 @@ func swing_at(delta: float, pointer: Vector2):
 	create_mined_bricks(
 		int(removed.get(terrain.MaterialType.ZIEGEL, 0))
 	)
+	mining_actor = null
 
 
 
@@ -712,6 +732,8 @@ func draw_part(region: Rect2, x: int, y: int, tint := Color.WHITE):
 
 
 func _draw():
+	if partner:
+		draw_colored_polygon(PackedVector2Array([Vector2(-4,-34),Vector2(4,-34),Vector2(0,-29)]), Color("#5befff"))
 	if invulnerable_timer > 0.0 and not is_dead and int(invulnerable_timer * 12.0) % 2 == 0:
 		return
 
@@ -973,7 +995,10 @@ func create_mined_items():
 
 
 # Gegenstand an einer freien Position erzeugen
+var mining_actor: Node2D
 func spawn_mined_item(type: int) -> bool:
+	if mining_actor and mining_actor != self:
+		return mining_actor.spawn_mined_item(type)
 	var origin = global_position + Vector2(0, -12)
 
 	var offsets = [
@@ -1037,7 +1062,7 @@ func get_movement_speed() -> float:
 
 	for cart in get_tree().get_nodes_in_group("carts"):
 
-		if cart.grabbed:
+		if not partner and cart.grabbed:
 			return cart.SPEED
 
 	return SPEED

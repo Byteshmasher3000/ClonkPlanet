@@ -1,5 +1,7 @@
 extends Node2D
 
+signal wet_changed(pos: Vector2i, wet: bool)
+
 const CHUNK_SIZE = 128
 const SIMULATION_INTERVAL = 0.04
 const MAX_WATER_PIXELS = 30000
@@ -257,6 +259,7 @@ func draw_water_pixel(
 	pos: Vector2i,
 	visible_pixel: bool
 ):
+	wet_changed.emit(pos,visible_pixel)
 
 	var key := Vector2i(
 		floori(float(pos.x) / CHUNK_SIZE),

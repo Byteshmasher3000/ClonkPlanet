@@ -62,16 +62,16 @@ static func capture_fields(node, kind: String) -> Dictionary:
 	return values.duplicate(true)
 
 
-static func capture(world) -> Dictionary:
+static func capture(world, live := false) -> Dictionary:
 	var buildings = world.get_node("BuildingManager")
 	var power = world.get_node("PowerManager")
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
-		"terrain": world.get_node("Terrain").materials.duplicate(),
-		"nature": world.get_node("Nature").snapshot(),
-		"water": water.water_pixels.keys(),
-		"active": water.active_pixels.keys(),
+		"terrain": world.get_node("Terrain").materials.duplicate() if not live else null,
+		"nature": world.get_node("Nature").snapshot() if not live else null,
+		"water": water.water_pixels.keys() if not live else null,
+		"active": water.active_pixels.keys() if not live else null,
 		"objects": [], "cables": [],
 	}
 	for key in FIXED:
@@ -83,6 +83,9 @@ static func capture(world) -> Dictionary:
 			continue
 		ids[node] = state.objects.size()
 		var record = {"kind": kind, "values": capture_fields(node, kind)}
+		if live:
+			record.id = node.get_instance_id()
+			record.shown = node.visible
 		if buildings.building_states.has(node):
 			record.damage = buildings.building_states[node].duplicate()
 		if power.storages.has(node):
@@ -258,11 +261,17 @@ static func restore(world, state: Dictionary) -> bool:
 	var water = world.get_node("Water")
 	var positions: Array[Vector2i] = []
 	positions.assign(state.water)
-	if world.get_node("Terrain").restore_materials(state.terrain) < 0:
+	# Vollständiger Austausch: Wasser und Oberflächen folgen direkt danach.
+	var terrain = world.get_node("Terrain")
+	terrain.track_terrain_changes = false
+	var changed = terrain.restore_materials(state.terrain)
+	terrain.track_terrain_changes = true
+	if changed < 0:
 		return false
 	if not water.restore_water_positions(positions):
 		return false
 	water.active_pixels.clear()
+	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true

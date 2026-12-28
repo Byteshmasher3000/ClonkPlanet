@@ -68,6 +68,12 @@ func _physics_process(delta):
 				if player.store_item(self):
 					return
 
+		var guest = get_parent().get_node_or_null("Partner")
+		if guest and not guest.is_dead and player and not player.is_dead:
+			var diff: Vector2 = global_position - guest.global_position
+			if absf(diff.x) <= 13 and diff.y >= -27 and diff.y <= 5 and player.store_item(self):
+				return
+
 	var water_fraction = get_water_fraction()
 
 	# Schwerkraft

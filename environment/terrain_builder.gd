@@ -295,6 +295,9 @@ func has_solid_neighbor(x: int, y: int) -> bool:
 
 # Spieler vor Einmauern schuetzen
 func overlaps_player(x: int, y: int) -> bool:
+	var guest = world.get_node_or_null("Partner")
+	if guest and absf(guest.position.x-x) <= guest.HALF_WIDTH+1 and y < guest.position.y and y >= guest.position.y-guest.BODY_HEIGHT-1:
+		return true
 
 	var local_player = terrain.to_local(
 		player.global_position

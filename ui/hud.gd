@@ -328,7 +328,16 @@ func create_save_menu() -> void:
 	var controls := Button.new()
 	controls.text = "Tastenbelegung"
 	controls.pressed.connect(dialogs.open_keys)
-	column.add_child(controls)
+	var options := HBoxContainer.new()
+	column.add_child(options)
+	options.add_child(controls)
+	var coop := Button.new()
+	coop.text = "LAN-Koop"
+	style_button(coop)
+	coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_child(coop)
+	coop.pressed.connect(func(): get_parent().get_node("Coop").open_menu())
 	var resume := Button.new()
 	resume.text = "Weiterspielen (Esc)"
 	var escape := InputEventKey.new()
@@ -401,7 +410,7 @@ func refresh_slots(index: int) -> void:
 func select_slot(index: int) -> void:
 	var slot := slot_picker.get_item_id(index)
 	save_button.disabled = slot == SaveManager.AUTO_SLOT
-	load_button.disabled = not FileAccess.file_exists(SaveManager.slot_path(slot))
+	load_button.disabled = get_parent().get_node("Coop").hosting or not FileAccess.file_exists(SaveManager.slot_path(slot))
 	save_status.text = "Nur zum Laden" if save_button.disabled else "Spiel pausiert"
 
 

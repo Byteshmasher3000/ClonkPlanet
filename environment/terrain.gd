@@ -1,6 +1,7 @@
 extends Sprite2D
 
 # Meldet nur Wechsel zwischen Luft und festem Terrain.
+signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
 
 const WIDTH = 4000
@@ -162,6 +163,7 @@ func set_terrain_material(x: int, y: int, material: int):
 	dirty_chunks[key] = true
 
 	if track_terrain_changes:
+		pixel_changed.emit(Vector2i(x,y),material)
 		var now_solid := material != MaterialType.LUFT
 		if was_solid != now_solid:
 			solidity_changed.emit(Vector2i(x, y), now_solid)

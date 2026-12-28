@@ -109,12 +109,16 @@ func _physics_process(delta):
 	if weather and step % 3 == 0 and water.water_pixels.size() < 26000:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		water.add_water(x,surface[x]-2)
-	if not is_instance_valid(player.inside):
-		var foot := Vector2i(player.position)
+	check_lava(player)
+	check_lava(get_node_or_null("../Partner"))
+
+func check_lava(actor):
+	if actor and not is_instance_valid(actor.inside):
+		var foot := Vector2i(actor.position)
 		for y in range(-23,1):
 			for x in range(-5,6):
 				if fluids.get(foot + Vector2i(x,y)) == LAVA:
-					player.take_damage(30)
+					actor.take_damage(30)
 					return
 
 func simulate():

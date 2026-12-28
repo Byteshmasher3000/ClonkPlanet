@@ -1,4 +1,4 @@
-﻿# ClonkPlanet
+# ClonkPlanet
 
 Das Godot-Projekt heißt im Editor **ClonkWorld**. Es verwendet Godot 4.8
 mit dem Renderer GL Compatibility.
@@ -8,6 +8,28 @@ mit dem Renderer GL Compatibility.
 1. Im Godot-Projektmanager [project.godot](project.godot) importieren.
 2. Das Projekt öffnen und den ersten Import abwarten.
 3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
+
+## LAN-Koop · Option F
+
+Zwei PCs mit derselben Spielversion im vertrauten lokalen Netzwerk verwenden.
+Die Verbindung läuft über UDP-Port 28741 ohne Passwort und Verschlüsselung.
+Keine Portweiterleitung ins Internet einrichten.
+
+1. **Host** öffnet die gewünschte Welt und wählt **Esc → LAN-Koop → Diese Welt freigeben**.
+   Die eigene IPv4-Adresse steht im LAN-Menü. Bei mehreren Adressen die des gemeinsamen Netzes verwenden.
+2. **Gast** startet das Spiel, öffnet **Esc → LAN-Koop**, trägt die IPv4-Adresse des Hosts ein
+   und klickt auf **Beitreten**. Die lokale Welt des Gasts pausiert.
+3. Beide spielen mit eigener Kamera und eigenen Lebenspunkten. Die türkise Figur mit
+   Pfeil ist der Gast. **A/D** bewegt, **Leertaste** springt, **W/S** schwimmt.
+   **1/2/3** wählen Schaufel, Spitzhacke und Axt. Linke Maustaste zum Arbeiten halten.
+   Die lokal eingestellte Tastenbelegung gilt auch beim Gast.
+4. Beide sammeln beim Darüberlaufen für das Inventar des Hosts. Abbaufortschritt
+   zählt gemeinsam. Der Host verwaltet Inventar, Lager, Bau, Fahrzeuge und Produktion.
+   Seine Pause stoppt die Welt für beide. Der Gast öffnet mit **Esc** nur sein LAN-Menü.
+5. **Verbindung beenden** bringt den Gast zur vorherigen lokalen Welt zurück.
+   Der Host kann weiterspielen oder im LAN-Menü die Freigabe beenden.
+   Nur der Host speichert die gemeinsame Welt. Die zweite Spielfigur ist temporär.
+   Vor dem Laden eines anderen Spielstands die Freigabe beenden.
 
 ## Welt und Natur · Option E
 
