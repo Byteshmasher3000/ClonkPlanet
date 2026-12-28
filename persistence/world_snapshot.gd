@@ -72,6 +72,8 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"profile": world.get_node("Terrain").profile,
+		"variation": world.get_node("Terrain").variation,
 		"terrain": world.get_node("Terrain").materials.duplicate() if not live else null,
 		"nature": world.get_node("Nature").snapshot() if not live else null,
 		"water": water.water_pixels.keys() if not live else null,
@@ -165,6 +167,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if not Worlds.valid_profile(state):
+		return false
 	var terrain = world.get_node("Terrain")
 	if not state.get("terrain") is PackedByteArray or state.terrain.size() != terrain.WIDTH * terrain.HEIGHT:
 		return false
@@ -289,7 +293,10 @@ static func restore(world, state: Dictionary) -> bool:
 	# Vollständiger Austausch: Wasser und Oberflächen folgen direkt danach.
 	var terrain = world.get_node("Terrain")
 	terrain.track_terrain_changes = false
-	var changed = terrain.restore_materials(state.terrain)
+	var recolor: bool = terrain.profile != state.get("profile",0)
+	terrain.profile = state.get("profile",0)
+	terrain.variation = state.get("variation",0)
+	var changed = terrain.restore_materials(state.terrain,recolor)
 	terrain.track_terrain_changes = true
 	if changed < 0:
 		return false
@@ -328,6 +335,8 @@ static func restore(world, state: Dictionary) -> bool:
 		world.add_child(node)
 		nodes.append(node)
 		apply_fields(node, record.kind, record.values)
+		if record.kind == "tree" and terrain.biome(int(node.position.x)) == 3:
+			node.modulate = Color("#b4d7ff")
 		if record.kind == "tree" and node.is_cut:
 			node.queue_free()
 		if record.has("damage") and node.is_in_group("buildings"):

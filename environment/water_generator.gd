@@ -28,12 +28,23 @@ func generate_water_world():
 
 	generated = true
 
+	if not Worlds.pending.is_empty():
+		var state := Worlds.pending
+		Worlds.pending = {}
+		if not SaveManager.Snapshot.restore(world,state):
+			Worlds.error = "Spielstand konnte nicht geladen werden."
+			Worlds.return_to_menu()
+		return
+
 	# Trockene Stollen vor dem Wasser ausheben. Keine Flussprüfung pro Pixel.
 	terrain.track_terrain_changes = false
 	generate_caves()
 	terrain.track_terrain_changes = true
-	generate_lakes()
-	generate_reservoirs()
+	if terrain.profile == Worlds.OCEAN:
+		generate_ocean()
+	else:
+		generate_lakes()
+		generate_reservoirs()
 	generate_pools()
 	$"../Nature".populate()
 
@@ -47,6 +58,18 @@ func generate_water_world():
 
 
 # Seen erzeugen
+func generate_ocean():
+	for x in terrain.WIDTH:
+		var bottom: int = world.find_surface(x)
+		for y in range(Worlds.SEA_LEVEL,bottom):
+			water.add_water(x,y)
+	# Die zusammenhängende Wasserfläche ruht bis zur ersten Änderung.
+	water.active_pixels.clear()
+	var boat = world.CART_SCENE.instantiate()
+	boat.model = 2
+	boat.position = Vector2(247,Worlds.SEA_LEVEL-2)
+	world.add_child(boat)
+
 func generate_lakes():
 
 	var section_width = (
@@ -54,6 +77,8 @@ func generate_lakes():
 	) / float(LAKE_COUNT)
 
 	for i in range(LAKE_COUNT):
+		if terrain.profile in [Worlds.DESERT,Worlds.WEST] and i != 1:
+			continue
 
 		var x = roundi(
 			SAFE_START_X
@@ -62,6 +87,10 @@ func generate_lakes():
 
 		var half_width = randi_range(30, 45)
 		var depth = randi_range(18, 30)
+		if terrain.profile == Worlds.MIXED and i == 2:
+			x = 2780
+			half_width = 100
+			depth = 48
 
 		create_lake(
 			x,

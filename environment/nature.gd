@@ -122,7 +122,11 @@ func update_light():
 	tint.color = light.lerp(Color.WHITE,flash*4)
 
 	var x := clampi(int(player.position.x),0,terrain.WIDTH-1)
-	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,terrain.BIOMES[terrain.biome(x)],WEATHER[weather],temperature(x)]
+	var region: String = terrain.BIOMES[terrain.biome(x)]
+	if terrain.profile in [Worlds.WEST,Worlds.KNIGHTS,Worlds.OCEAN]:
+		region = ["Inselmeer","Wilder Westen","Ritterland"][terrain.profile-Worlds.OCEAN]
+	var conditions: String = "Schnee" if weather == 1 and terrain.profile == Worlds.SNOW else WEATHER[weather]
+	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,region,conditions,temperature(x)]
 
 func _physics_process(delta):
 	tick += delta
@@ -138,7 +142,12 @@ func _physics_process(delta):
 	simulate()
 	if weather and step % 3 == 0 and water.water_pixels.size() < 26000:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
-		water.add_water(x,surface[x]-2)
+		if terrain.profile == Worlds.SNOW and weather == 1:
+			var p := Vector2i(x,surface[x]-1)
+			if not occupied(p) and water.can_flow_to(p):
+				terrain.set_terrain_material(p.x,p.y,Ground.SCHNEE)
+		else:
+			water.add_water(x,surface[x]-2)
 	check_lava(player)
 	check_lava(get_node_or_null("../Partner"))
 
@@ -201,7 +210,7 @@ func phase_changes():
 			budget -= 1
 			if budget <= 0:
 				break
-	if temperature(terrain.WIDTH-1) >= 0:
+	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(terrain.WIDTH-1) >= 0:
 		return
 	for p in water.water_pixels.keys():
 		if p.y > 680 or terrain.biome(p.x) != 3 or water.active_pixels.has(p):
@@ -270,6 +279,26 @@ func _draw():
 			if not hot:
 				color = Color("#9485bf") if edge else Color("#302741")
 			draw_rect(Rect2(p,Vector2.ONE),color)
+	if terrain.profile in [Worlds.WEST,Worlds.MIXED]:
+		for x in (Worlds.MINES if terrain.profile == Worlds.WEST else [Worlds.MIXED_MINE]):
+			var base := Vector2(x,terrain.surface_height(x))
+			if terrain.get_terrain_material(x+160,int(base.y)+65) != Ground.GOLD:
+				continue
+			if not view.grow(180).has_point(base):
+				continue
+			for dx in range(10,175,32):
+				var foot := base + Vector2(dx,mini(65,roundi(dx*0.52)))
+				draw_rect(Rect2(foot-Vector2(2,34),Vector2(4,34)),Color("#744126"))
+				draw_rect(Rect2(foot-Vector2(12,35),Vector2(24,4)),Color("#b77943"))
+				draw_circle(foot-Vector2(6,27),3,Color("#ffcc58"))
+	if terrain.profile in [Worlds.KNIGHTS,Worlds.MIXED]:
+		for x in (Worlds.KEEPS if terrain.profile == Worlds.KNIGHTS else [Worlds.MIXED_KEEP]):
+			for dx in [-55,55]:
+				var base := Vector2(x+dx,terrain.surface_height(x)-58)
+				if terrain.get_terrain_material(int(base.x),int(base.y)) != Ground.ZIEGEL:
+					continue
+				draw_line(base,base+Vector2.UP*29,Color("#453533"),2)
+				draw_colored_polygon(PackedVector2Array([base+Vector2(0,-29),base+Vector2(20,-24+sin(clock*3)*2),base+Vector2(0,-18)]),Color("#c84048"))
 	for p in flowers:
 		if not view.has_point(p) or surface[p.x] != p.y or water.has_water(p.x,p.y-1):
 			continue

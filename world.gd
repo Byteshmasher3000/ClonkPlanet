@@ -38,6 +38,14 @@ func _process(delta):
 			tree.schedule_breeze(delay, strength * weight)
 
 func _ready():
+	if not Worlds.pending.is_empty():
+		terrain.z_index = -2
+		return
+	if terrain.profile != Worlds.MIXED:
+		var start_y := prepare_ground(100,14)
+		$Player.spawn_position = Vector2(100,start_y-1)
+		$Player.position = $Player.spawn_position
+		$Player/Camera2D.reset_smoothing()
 	spawn_item(0, Vector2(130, 450))
 	spawn_item(0, Vector2(160, 450))
 	spawn_item(1, Vector2(190, 450))
@@ -50,7 +58,7 @@ func _ready():
 	spawn_coal_power_plant(600)
 	spawn_battery(160)
 	spawn_water_pump(800)
-	if test_buildings_on_start:
+	if test_buildings_on_start and terrain.profile == Worlds.MIXED:
 		spawn_test_buildings()
 	generate_trees()
 
@@ -153,9 +161,9 @@ func place_test_object(object: Node2D, x: int, half_width: int):
 func generate_trees():
 	spawn_tree(65)
 	spawn_tree(525)
-	var x := 1820 if test_buildings_on_start else 700
+	var x := 1820 if test_buildings_on_start and terrain.profile == Worlds.MIXED else 700
 	while x < terrain.WIDTH - 50:
-		if terrain.biome(x) != 2:
+		if terrain.biome(x) != 2 and (terrain.profile != Worlds.OCEAN or find_surface(x) < Worlds.SEA_LEVEL) and terrain.get_terrain_material(x,find_surface(x)) != terrain.MaterialType.ZIEGEL:
 			spawn_tree(x)
 		x += randi_range(44, 80) if terrain.biome(x) == 1 else randi_range(85, 145)
 

@@ -39,8 +39,14 @@ func refresh():
 		for x in RESOLUTION.x:
 			var material := data[row + x * stride.x]
 			picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))
-	for p in water.water_pixels:
-		picture.set_pixelv(p / stride, Color("#369ee9"))
+	if terrain.profile == Worlds.OCEAN:
+		for y in RESOLUTION.y:
+			for x in RESOLUTION.x:
+				if water.has_water(x*stride.x,y*stride.y):
+					picture.set_pixel(x,y,Color("#369ee9"))
+	else:
+		for p in water.water_pixels:
+			picture.set_pixelv(p / stride, Color("#369ee9"))
 	for p in nature.fluids:
 		picture.set_pixelv(p / stride, Color("#ff6536") if nature.fluids[p] == nature.LAVA else Color("#211935"))
 	map_texture.update(picture)

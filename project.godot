@@ -12,12 +12,13 @@ config_version=5
 [application]
 
 config/name="ClonkWorld"
-run/main_scene="res://world.tscn"
+run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
+Worlds="*res://environment/worlds.gd"
 Bindings="*res://ui/bindings.gd"
 GameAudio="*res://gameplay/game_audio.gd"
 SaveManager="*res://persistence/save_manager.gd"

@@ -7,7 +7,24 @@ mit dem Renderer GL Compatibility.
 
 1. Im Godot-Projektmanager [project.godot](project.godot) importieren.
 2. Das Projekt öffnen und den ersten Import abwarten.
-3. Mit **F5** die Hauptszene [world.tscn](world.tscn) starten.
+3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Eine Karte wählen
+   und auf **Starten** klicken oder unten einen Spielstand laden.
+
+## Welten
+
+| Welt | Besonderheiten |
+|---|---|
+| Mischwelt | Vier Biome, Testanlagen, eine Burg, eine Goldmine und eine tiefe Bucht |
+| Schneewelt | Schneeberge, Schneefall und gefrierende Seen |
+| Wüstenwelt | Tiefe Sandschichten, Dünen und eine Oase |
+| Unterwasserwelt | Inseln, Meer, Startboot und trockener Landepunkt |
+| Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
+| Ritterwelt | Bewaldete Hügel und vier abbaubare Ziegelburgen |
+
+Die Themenwelten variieren bei jedem Start. Die Spielregeln und verfügbaren
+Baupläne sind in allen Welten gleich. Über **Esc → Hauptmenü** kannst du
+zur Auswahl zurückkehren. Speichere vorher manuell, wenn du den Fortschritt
+behalten möchtest. Ältere Spielstände werden als Mischwelt geladen.
 
 ## LAN-Koop · Option F
 
@@ -283,7 +300,7 @@ erscheint `PASS save_roundtrip` ohne Skriptfehler in der Ausgabe.
 
 ## Orientierung im Projekt
 
-[world.tscn](world.tscn) und [world.gd](world.gd) bilden den Einstieg im
+[world.tscn](world.tscn) und [world.gd](world.gd) bilden die Spielszene im
 Projektstamm. Szenen, Skripte und UID-Dateien liegen je Spielbereich zusammen.
 
 - `environment/` – Gelände, Wasser und Bäume

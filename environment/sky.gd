@@ -14,6 +14,15 @@ func _draw():
 	var top := Color("#233261").lerp(Color("#4da4de"),sun).lerp(Color("#41536e"),storm)
 	var dusk := 1.0-absf(2*sun-1)
 	var bottom := Color("#636194").lerp(Color("#c9f1fb"),sun).lerp(Color("#ff986b"),dusk)
+	match nature.terrain.profile:
+		Worlds.WEST, Worlds.DESERT:
+			top = top.lerp(Color("#e5935a"),sun*0.55)
+			bottom = bottom.lerp(Color("#ffdf9c"),sun*0.85)
+		Worlds.SNOW:
+			top = top.lerp(Color("#a9c7ef"),sun*0.7)
+			bottom = bottom.lerp(Color("#effaff"),sun*0.9)
+		Worlds.OCEAN:
+			top = top.lerp(Color("#1eafb9"),sun*0.6)
 	bottom = bottom.lerp(Color("#7587a3"),storm)
 	for i in 48:
 		draw_rect(Rect2(start+Vector2(0,size.y*i/48),Vector2(size.x,size.y/48+1)),top.lerp(bottom,i/47.0))
@@ -49,7 +58,10 @@ func _draw():
 	if nature.weather:
 		for i in range(90*nature.weather):
 			var drop := start + Vector2(fposmod(i*97-time*37,size.x),fposmod(i*i*11.3+time*208,size.y))
-			draw_line(drop,drop+Vector2(-1,6),Color(0.76,0.89,1,0.68))
+			if nature.terrain.profile == Worlds.SNOW and nature.weather == 1:
+				draw_circle(start+Vector2(fposmod(i*97+sin(time+i)*6,size.x),fposmod(i*i*11.3+time*32,size.y)),1.4,Color.WHITE)
+			else:
+				draw_line(drop,drop+Vector2(-1,6),Color(0.76,0.89,1,0.68))
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	for x in range(left,right,3):
 		var y: int = nature.terrain.surface_height(x)+9

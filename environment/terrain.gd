@@ -13,6 +13,8 @@ const STONE_COUNT := 180
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS }
 
+var profile: int = Worlds.selected
+var variation: int = Worlds.variation
 var materials := PackedByteArray()
 var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
@@ -55,9 +57,31 @@ const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")
 const SOIL = [Color("#805333"),Color("#644431"),Color("#ce9350"),Color("#79859d")]
 
 func biome(x: int) -> int:
+	match profile:
+		Worlds.SNOW: return 3
+		Worlds.DESERT, Worlds.WEST: return 2
+		Worlds.OCEAN: return 0
+		Worlds.KNIGHTS: return 1
 	return int(x >= 1000) + int(x >= 2200) + int(x >= 3040)
 
 func surface_height(x: int) -> int:
+	var t := float(x + variation)
+	match profile:
+		Worlds.SNOW:
+			return roundi(505 - smoothstep(690,1100,x)*145*absf(sin(t*0.008)) + 11*sin(t*0.04))
+		Worlds.DESERT:
+			return roundi(512 + 24*sin(t*0.017) + 7*sin(t*0.041))
+		Worlds.OCEAN:
+			var floor_y := 557 + 19*sin(t*0.014) + 7*sin(t*0.053)
+			var shore := 1.0 - smoothstep(180,245,x)
+			for center in [320,450,600,800,1360,2010,2730,3490]:
+				shore = maxf(shore, 1.0-smoothstep(42,95,absf(x-center)))
+			return roundi(lerpf(floor_y,467+4*sin(t*0.03),shore))
+		Worlds.WEST:
+			var mesa := smoothstep(0.1,0.65,sin(t*0.012)) * smoothstep(690,1020,x)
+			return roundi(517 - mesa*104 + sin(t*0.035)*4)
+		Worlds.KNIGHTS:
+			return roundi(494 + 26*sin(t*0.009) + 8*sin(t*0.023))
 	var base := 500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10
 	var dunes := 526 + 18 * sin(x * 0.021) + 8 * sin(x * 0.041)
 	var peaks := 440 - 145 * absf(sin(x * 0.008)) + 12 * sin(x * 0.045)
@@ -83,7 +107,13 @@ func generate_terrain():
 		# Luft ist bereits transparent und hat die Material-ID null.
 		for y in range(surface,768):
 			var layer := MaterialType.GRAS if y < surface+5 else MaterialType.ERDE
-			if biome(x) == 2 and y < surface + 60:
+			if profile == Worlds.WEST and y < surface + 6:
+				layer = MaterialType.SAND
+			elif profile == Worlds.OCEAN and y >= Worlds.SEA_LEVEL and y < surface+12:
+				layer = MaterialType.SAND
+			elif profile == Worlds.DESERT and y < surface+88:
+				layer = MaterialType.SAND
+			elif profile == Worlds.MIXED and biome(x) == 2 and y < surface + 60:
 				layer = MaterialType.SAND
 			elif biome(x) == 3 and y < surface + 30:
 				layer = MaterialType.SCHNEE
@@ -97,8 +127,43 @@ func generate_terrain():
 		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
 			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
 		place_deposit(ore, i < 20)
+	if profile == Worlds.WEST:
+		for i in 12:
+			place_deposit(MaterialType.GOLD,true)
 	for i in STONE_COUNT:
 		place_deposit(MaterialType.STEIN, i < 52)
+	if profile == Worlds.KNIGHTS:
+		for x in Worlds.KEEPS:
+			build_keep(x)
+	elif profile == Worlds.WEST:
+		for x in Worlds.MINES:
+			build_mine(x)
+	elif profile == Worlds.MIXED:
+		build_keep(Worlds.MIXED_KEEP)
+		build_mine(Worlds.MIXED_MINE)
+
+func build_mine(start: int):
+	var base := surface_height(start)
+	for dx in 180:
+		var x := start + dx
+		var floor_y := base + mini(65,roundi(dx*0.52))
+		for y in range(floor_y-36,floor_y):
+			set_terrain_material(x,y,MaterialType.LUFT)
+		if dx >= 155:
+			for y in range(floor_y,floor_y+6):
+				set_terrain_material(x,y,MaterialType.GOLD)
+
+func build_keep(center: int):
+	var base := surface_height(center)
+	for dx in range(-65,66):
+		var tower := absi(dx) > 46
+		var height := 58 if tower else 30
+		var top := base-height
+		for y in range(top-6,maxi(base+1,surface_height(center)+1)):
+			var solid := y >= base or (y < top and (dx+65)%10 < 5) or (y >= top and y < top+5)
+			if absi(dx) >= 61 or absi(absi(dx)-46) < 3:
+				solid = solid or (y >= top and y < base-29)
+			set_terrain_material(center+dx,y,MaterialType.ZIEGEL if solid else MaterialType.LUFT)
 
 
 func place_deposit(material: int, shallow: bool):
@@ -134,6 +199,8 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
 			color = SOIL[biome(x)] if y < 680 else Color("#684336")
+			if profile == Worlds.WEST and y < 720:
+				color = Color("#a95135") if y%32 < 23 else Color("#d57744")
 		MaterialType.EIS:
 			color = Color("#84d8fa")
 		MaterialType.SAND:
@@ -243,7 +310,7 @@ func dig(pos: Vector2, radius: int, allowed_materials: Array) -> Dictionary:
 
 
 # Uebernimmt zuvor gepruefte Materialdaten und aktualisiert nur Aenderungen.
-func restore_materials(data: PackedByteArray) -> int:
+func restore_materials(data: PackedByteArray, recolor := false) -> int:
 	if data.size() != WIDTH * HEIGHT or materials.size() != data.size():
 		return -1
 	# Auch direkte Aufrufe duerfen keine ungueltigen Materialien setzen.
@@ -255,7 +322,7 @@ func restore_materials(data: PackedByteArray) -> int:
 		var row_start: int = y * WIDTH
 		for x in range(WIDTH):
 			var index: int = row_start + x
-			if materials[index] != data[index]:
+			if materials[index] != data[index] or (recolor and y < 768 and data[index] != MaterialType.LUFT):
 				set_terrain_material(x, y, data[index])
 				changed += 1
 	update_chunks()

@@ -340,7 +340,28 @@ func create_save_menu() -> void:
 	resume.shortcut = Shortcut.new()
 	resume.shortcut.events = [escape]
 	resume.pressed.connect(close_save_menu)
-	column.add_child(resume)
+	var navigation := HBoxContainer.new()
+	column.add_child(navigation)
+	navigation.add_child(resume)
+	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var home := Button.new()
+	home.text = "Hauptmenü"
+	style_button(home)
+	navigation.add_child(home)
+	var leave := ConfirmationDialog.new()
+	leave.title = "Zum Hauptmenü?"
+	leave.dialog_text = "Nicht gespeicherter Fortschritt geht verloren."
+	leave.ok_button_text = "Verlassen"
+	leave.cancel_button_text = "Abbrechen"
+	save_menu.add_child(leave)
+	home.pressed.connect(func(): leave.popup_centered())
+	leave.confirmed.connect(func():
+		var lan = get_parent().get_node("Coop")
+		if lan.peer:
+			lan.peer.close()
+			multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		Worlds.return_to_menu()
+	)
 	for action in [save_button, load_button, controls, resume, slot_picker]:
 		style_button(action)
 		action.custom_minimum_size.y = 36
