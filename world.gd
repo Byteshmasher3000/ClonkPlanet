@@ -10,6 +10,8 @@ const COAL_POWER_PLANT_SCENE = preload("res://power/coal_power_plant.tscn")
 const BATTERY_SCENE = preload("res://power/battery.tscn")
 const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 
+@export var test_buildings_on_start := true
+
 @onready var terrain = $Terrain
 var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
@@ -48,6 +50,8 @@ func _ready():
 	spawn_coal_power_plant(600)
 	spawn_battery(160)
 	spawn_water_pump(800)
+	if test_buildings_on_start:
+		spawn_test_buildings()
 	generate_trees()
 
 	# Auch beim Spielstart isolierte Stromanschluesse eindeutig zuordnen.
@@ -112,10 +116,44 @@ func spawn_workshop(x: int):
 	add_child(workshop)
 	return workshop
 
+func spawn_test_buildings():
+	for model in range(3):
+		var factory = preload("res://buildings/factory.tscn").instantiate()
+		factory.model = model
+		place_test_object(factory, 1220 + model * 110, 45)
+
+	# Der erste See wird nach _ready erzeugt. Das Rad ragt ins Becken.
+	var generator = $WaterGenerator
+	var section: float = (terrain.WIDTH - generator.SAFE_START_X - 150) / float(generator.LAKE_COUNT)
+	var lake_x := roundi(generator.SAFE_START_X + section * 0.5)
+	var bank_y := prepare_ground(lake_x - 40, 85)
+	place_test_object(preload("res://power/hydro.tscn").instantiate(), lake_x - 86, 39)
+	if bank_y >= 0:
+		var boat = CART_SCENE.instantiate()
+		boat.model = 2
+		boat.position = to_local(terrain.to_global(Vector2(lake_x, bank_y)))
+		add_child(boat)
+
+	for mode in range(3):
+		var transport = preload("res://gameplay/transport.tscn").instantiate()
+		transport.mode = mode
+		place_test_object(transport, 1520 + mode * 80, 24)
+	var motor_cart = CART_SCENE.instantiate()
+	motor_cart.model = 1
+	place_test_object(motor_cart, 1760, 18)
+
+func place_test_object(object: Node2D, x: int, half_width: int):
+	var y := prepare_ground(x, half_width)
+	if y < 0:
+		object.free()
+		return
+	object.position = to_local(terrain.to_global(Vector2(x, y)))
+	add_child(object)
+
 func generate_trees():
 	spawn_tree(65)
 	spawn_tree(525)
-	var x := 700
+	var x := 1820 if test_buildings_on_start else 700
 	while x < terrain.WIDTH - 50:
 		spawn_tree(x)
 		x += randi_range(65, 140)
