@@ -7,6 +7,7 @@ const FALL_TIME = 0.8
 const WOOD_AMOUNT = 3
 
 var health := MAX_HEALTH
+var burning := false
 var growth := 1.0
 
 var is_cut := false
@@ -37,6 +38,26 @@ func _ready():
 
 	queue_redraw()
 
+
+func check_fire(nature, water):
+	if is_cut or is_falling:
+		burning = false
+		return
+	var root := Vector2i(position)
+	var hot := false
+	var wet: bool = nature.weather != 0
+	for x in range(-4,5):
+		for y in range(-16,1):
+			var p := root + Vector2i(x,y)
+			hot = hot or nature.fluids.get(p) == nature.LAVA
+			wet = wet or water.water_pixels.has(p)
+	burning = (burning or hot) and not wet
+	if burning:
+		health -= 1
+		if health <= 0:
+			burning = false
+			is_cut = true
+	queue_redraw()
 
 func schedule_breeze(delay: float, strength: float):
 	if breeze_time < 4.0 or is_cut or is_falling or growth < 1.0:
@@ -259,6 +280,12 @@ func _draw():
 		)
 
 	draw_set_transform(Vector2.ZERO)
+	if burning:
+		for i in 5:
+			var base := Vector2(i * 3 - 6, -2)
+			var tip := base + Vector2(sin(sway_phase * 10 + i) * 3, -16 + 6 * cos(sway_phase * 14 + i))
+			draw_colored_polygon(PackedVector2Array([base - Vector2(4,0), tip, base + Vector2(4,0)]), Color("#f65b1e"))
+			draw_circle(base + Vector2.UP * 4, 3, Color("#ffd451"))
 
 	if not is_falling and breeze_time > 0.0 and breeze_time < 4.0:
 		if breeze_variant < 0.85 * breeze_strength:

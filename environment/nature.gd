@@ -13,6 +13,9 @@ var clock := 0.0
 var tick := 0.0
 var step := 0
 var fluids := {}
+var loose := {}
+var ice := {}
+const Ground = preload("res://environment/terrain.gd").MaterialType
 var flowers: Array[Vector2i] = []
 var animals: Array[Vector2] = []
 var surface := PackedInt32Array()
@@ -47,11 +50,23 @@ func populate():
 			while y < terrain.HEIGHT and not data[y*terrain.WIDTH+x]:
 				y += 1
 			surface[x] = y
+	loose.clear()
+	ice.clear()
+	var ground: PackedByteArray = terrain.materials
+	for material in [Ground.SAND, Ground.EIS]:
+		var index := ground.find(material)
+		while index >= 0:
+			var p := Vector2i(index % terrain.WIDTH, floori(float(index) / terrain.WIDTH))
+			if material == Ground.EIS:
+				ice[p] = true
+			elif not terrain.is_solid(p.x, p.y + 1):
+				loose[p] = true
+			index = ground.find(material, index + 1)
 	flowers.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
 		var y := surface[x]
-		if terrain.get_terrain_material(x,y) != terrain.MaterialType.GRAS:
+		if terrain.get_terrain_material(x,y) not in [Ground.GRAS, Ground.SAND]:
 			continue
 		if x % 5 == 0 or terrain.biome(x) == 1 or x < 200:
 			flowers.append(Vector2i(x,y))
@@ -62,6 +77,16 @@ func populate():
 func on_terrain(p: Vector2i, solid: bool):
 	if solid:
 		fluids.erase(p)
+		var material: int = terrain.get_terrain_material(p.x,p.y)
+		if material == Ground.SAND:
+			loose[p] = true
+		elif material == Ground.EIS:
+			ice[p] = true
+	else:
+		ice.erase(p)
+		for x in range(p.x-1,p.x+2):
+			if terrain.get_terrain_material(x,p.y-1) == Ground.SAND:
+				loose[Vector2i(x,p.y-1)] = true
 	if surface.is_empty():
 		return
 	if solid and p.y < surface[p.x]:
@@ -97,7 +122,7 @@ func update_light():
 	tint.color = light.lerp(Color.WHITE,flash*4)
 
 	var x := clampi(int(player.position.x),0,terrain.WIDTH-1)
-	caption.text = "%02d:%02d   ·   %s   ·   %s" % [int(hour),int(hour*60)%60,terrain.BIOMES[terrain.biome(x)],WEATHER[weather]]
+	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,terrain.BIOMES[terrain.biome(x)],WEATHER[weather],temperature(x)]
 
 func _physics_process(delta):
 	tick += delta
@@ -105,12 +130,88 @@ func _physics_process(delta):
 		return
 	tick = 0
 	step += 1
+	settle_sand()
+	if step % 8 == 0:
+		phase_changes()
+		for tree in get_tree().get_nodes_in_group("trees"):
+			tree.check_fire(self,water)
 	simulate()
 	if weather and step % 3 == 0 and water.water_pixels.size() < 26000:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		water.add_water(x,surface[x]-2)
 	check_lava(player)
 	check_lava(get_node_or_null("../Partner"))
+
+func temperature(x: int) -> int:
+	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2
+
+func occupied(p: Vector2i) -> bool:
+	for actor in [player, get_node_or_null("../Partner")]:
+		if actor and not actor.is_dead and not is_instance_valid(actor.inside):
+			var offset := p - Vector2i(actor.position)
+			if absi(offset.x) <= actor.HALF_WIDTH and offset.y < 0 and offset.y >= -actor.BODY_HEIGHT:
+				return true
+	return false
+
+func settle_sand():
+	var batch: Array[Vector2i] = []
+	for p in loose:
+		batch.append(p)
+		if batch.size() >= 384:
+			break
+	for p in batch:
+		loose.erase(p)
+	for p in batch:
+		if terrain.get_terrain_material(p.x,p.y) != Ground.SAND:
+			continue
+		var side := 1 if (step + p.x) % 2 else -1
+		for dx in [0, side, -side]:
+			var q := p + Vector2i(dx,1)
+			if not water.can_flow_to(q) or (dx and terrain.is_solid(q.x,p.y)):
+				continue
+			if occupied(q):
+				loose[p] = true
+				continue
+			terrain.set_terrain_material(p.x,p.y,Ground.LUFT)
+			terrain.set_terrain_material(q.x,q.y,Ground.SAND)
+			break
+
+func thaw(p: Vector2i):
+	if water.water_pixels.size() >= water.MAX_WATER_PIXELS:
+		return
+	terrain.set_terrain_material(p.x,p.y,Ground.LUFT)
+	water.add_water(p.x,p.y)
+
+func phase_changes():
+	var heat_budget := 24
+	for p in fluids:
+		if fluids[p] != LAVA or fluids.has(p + Vector2i.UP):
+			continue
+		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+			var q: Vector2i = p + d * 2
+			if not terrain.is_solid(p.x+d.x,p.y+d.y) and terrain.get_terrain_material(q.x,q.y) in [Ground.SCHNEE,Ground.EIS]:
+				thaw(q)
+				heat_budget -= 1
+		if heat_budget <= 0:
+			break
+	var budget := 96
+	for p in ice.keys():
+		if temperature(p.x) > 0:
+			thaw(p)
+			budget -= 1
+			if budget <= 0:
+				break
+	if temperature(terrain.WIDTH-1) >= 0:
+		return
+	for p in water.water_pixels.keys():
+		if p.y > 680 or terrain.biome(p.x) != 3 or water.active_pixels.has(p):
+			continue
+		if not water.can_flow_to(p + Vector2i.UP) or occupied(p):
+			continue
+		terrain.set_terrain_material(p.x,p.y,Ground.EIS)
+		budget -= 1
+		if budget <= 0:
+			break
 
 func check_lava(actor):
 	if actor and not is_instance_valid(actor.inside):
@@ -130,6 +231,8 @@ func simulate():
 		if kind == LAVA:
 			for d in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
 				var q: Vector2i = p+d
+				if terrain.get_terrain_material(q.x,q.y) in [Ground.SCHNEE, Ground.EIS]:
+					thaw(q)
 				if water.water_pixels.has(q):
 					water.remove_water(q.x,q.y)
 					terrain.set_terrain_material(p.x,p.y,terrain.MaterialType.STEIN)

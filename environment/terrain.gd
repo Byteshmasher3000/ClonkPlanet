@@ -11,7 +11,7 @@ const CHUNK_SIZE = 128
 const ORE_COUNT := 60
 const STONE_COUNT := 180
 
-enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE }
+enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS }
 
 var materials := PackedByteArray()
 var chunk_images: Dictionary = {}
@@ -134,6 +134,8 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
 			color = SOIL[biome(x)] if y < 680 else Color("#684336")
+		MaterialType.EIS:
+			color = Color("#84d8fa")
 		MaterialType.SAND:
 			color = Color("#f3cc78")
 		MaterialType.SCHNEE:

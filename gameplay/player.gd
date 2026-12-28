@@ -649,7 +649,7 @@ func swing_at(delta: float, pointer: Vector2):
 		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE]
 	else:
 		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
-			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN]
+			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN, terrain.MaterialType.EIS]
 	var removed: Dictionary
 	if tunneling:
 		removed = terrain.cut_tunnel(cut, allowed_materials)
@@ -672,7 +672,7 @@ func swing_at(delta: float, pointer: Vector2):
 			break
 	var colors := {
 		terrain.MaterialType.ERDE: Color("#ac6c40"), terrain.MaterialType.GRAS: Color("#91ad46"),
-		terrain.MaterialType.SAND: Color("#f3cc78"), terrain.MaterialType.SCHNEE: Color("#e0f4ff"),
+		terrain.MaterialType.EIS: Color("#84d8fa"), terrain.MaterialType.SAND: Color("#f3cc78"), terrain.MaterialType.SCHNEE: Color("#e0f4ff"),
 		terrain.MaterialType.EISEN: Color("#d28b6a"),
 		terrain.MaterialType.STEIN: Color("#aeb6c5"), terrain.MaterialType.GOLD: Color("#ffca43"),
 		terrain.MaterialType.ZIEGEL: Color("#d37551"), terrain.MaterialType.KOHLE: Color("#454353")
@@ -687,7 +687,7 @@ func credit_mining(soil: int, removed: Dictionary, miner):
 	mining_actor = miner
 	earth_buffer += soil
 	sand_buffer += int(removed.get(terrain.MaterialType.SAND, 0))
-	snow_buffer += int(removed.get(terrain.MaterialType.SCHNEE, 0))
+	snow_buffer += int(removed.get(terrain.MaterialType.SCHNEE, 0)) + int(removed.get(terrain.MaterialType.EIS, 0))
 
 	# Rohstoffe zwischenspeichern
 	iron_buffer += int(removed.get(terrain.MaterialType.EISEN, 0))

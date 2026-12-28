@@ -14,6 +14,38 @@ func run():
 		assert(terrain.biome([100,1400,2600,3600][i])==i)
 	assert(terrain.get_terrain_material(2600,terrain.surface_height(2600)+10) == terrain.MaterialType.SAND)
 	assert(terrain.get_terrain_material(3600,terrain.surface_height(3600)+10) == terrain.MaterialType.SCHNEE)
+	var sand := Vector2i(2500,100)
+	terrain.set_terrain_material(sand.x,sand.y,terrain.MaterialType.SAND)
+	n.settle_sand()
+	assert(not terrain.is_solid(sand.x,sand.y))
+	assert(terrain.get_terrain_material(sand.x,sand.y+1) == terrain.MaterialType.SAND)
+	var lake := Vector2i(3500,200)
+	terrain.set_terrain_material(lake.x,lake.y+1,terrain.MaterialType.STEIN)
+	assert(water.add_water(lake.x,lake.y))
+	water.active_pixels.erase(lake)
+	n.hour = 0.0
+	n.update_light()
+	n.phase_changes()
+	assert(terrain.get_terrain_material(lake.x,lake.y) == terrain.MaterialType.EIS and not water.water_pixels.has(lake))
+	n.hour = 12.0
+	n.update_light()
+	n.phase_changes()
+	assert(water.water_pixels.has(lake) and not terrain.is_solid(lake.x,lake.y))
+	var hot_spot := Vector2i(3500,120)
+	n.fluids[hot_spot] = n.LAVA
+	terrain.set_terrain_material(hot_spot.x,hot_spot.y-2,terrain.MaterialType.SCHNEE)
+	n.phase_changes()
+	assert(water.has_water(hot_spot.x,hot_spot.y-2))
+	n.fluids.erase(hot_spot)
+	var tree = get_tree().get_first_node_in_group("trees")
+	var root := Vector2i(tree.position) + Vector2i.UP * 5
+	n.fluids[root] = n.LAVA
+	tree.check_fire(n,water)
+	assert(tree.burning)
+	n.fluids.erase(root)
+	assert(water.add_water(root.x,root.y))
+	tree.check_fire(n,water)
+	assert(not tree.burning)
 	var player = $"../Player"
 	var goods = player.Goods
 	player.credit_mining(0, {terrain.MaterialType.SAND: 300, terrain.MaterialType.SCHNEE: 300}, player)

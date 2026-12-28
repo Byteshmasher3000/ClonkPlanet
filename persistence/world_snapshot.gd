@@ -28,7 +28,7 @@ const FIELDS = {
 	"pole": "",
 	"transport": "mode depth direction",
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
-	"tree": "health growth is_cut is_falling fall_progress fall_direction hit_timer",
+	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
 	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "model production_active job production_timer production_duration status_text stock",
 	"hydro": "current_power angle",
@@ -115,6 +115,8 @@ static func valid_fields(node, kind, values) -> bool:
 		values.build_mode = false
 	if kind == "BuildManager" and values.get("selected_building") not in node.BuildingType.values():
 		return false
+	if kind == "tree" and not values.has("burning"):
+		values.burning = false
 	if kind == "cart" and not values.has("model"):
 		values.model = 0
 		values.automatic = false

@@ -18,6 +18,17 @@ const ICONS = {
 }
 @onready var hud = get_parent()
 @onready var builder = hud.get_parent().get_node("BuildManager")
+const Plan = preload("res://buildings/build_manager.gd").BuildingType
+const CATEGORIES = {
+	"Alle": [],
+	"Produktion": [Plan.LAGERHAUS, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
+	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
+	"Transport": [Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.MOTORLORE, Plan.BOOT]
+}
+var filters := HBoxContainer.new()
+var category := OptionButton.new()
+var search := LineEdit.new()
+var available := CheckBox.new()
 var list := GridContainer.new()
 var title := Label.new()
 var hint := Label.new()
@@ -53,6 +64,19 @@ func _ready():
 	title.add_theme_font_size_override("font_size", 22)
 	column.add_child(title)
 	column.add_child(hint)
+	column.add_child(filters)
+	for label in CATEGORIES:
+		category.add_item(label)
+	category.item_selected.connect(filter_plans)
+	filters.add_child(category)
+	search.placeholder_text = "Bauplan oder Material"
+	search.clear_button_enabled = true
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.text_changed.connect(filter_plans)
+	filters.add_child(search)
+	available.text = "Baubar"
+	available.toggled.connect(filter_plans)
+	filters.add_child(available)
 	var scroll := ScrollContainer.new()
 	column.add_child(scroll)
 	scroll.custom_minimum_size = Vector2(692, 318)
@@ -75,7 +99,7 @@ func fit_dialog():
 	var compact := get_viewport().get_visible_rect().size.x < 750
 	list.columns = (1 if editing else 2) if compact else (2 if editing else 3)
 	var width := 424 if compact else 718
-	list.get_parent().custom_minimum_size = Vector2(width, 286 if compact else 318)
+	list.get_parent().custom_minimum_size = Vector2(width, minf(286 if compact else 318, maxf(110, get_viewport().get_visible_rect().size.y - 210)))
 	hint.custom_minimum_size.x = width
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for b in list.get_children():
@@ -83,6 +107,10 @@ func fit_dialog():
 
 func begin(keys: bool):
 	editing = keys
+	filters.visible = not keys
+	category.select(0)
+	search.clear()
+	available.set_pressed_no_signal(false)
 	pending = 0
 	rows.clear()
 	for child in list.get_children():
@@ -117,6 +145,7 @@ func open_build():
 		var plan = builder.PLANS[id]
 		var b := row(select_plan.bind(id))
 		b.custom_minimum_size = Vector2(196 if list.columns == 2 else 224, 96)
+		b.set_meta("plan", id)
 		b.icon = icon_for(id)
 		b.add_theme_font_size_override("font_size", 13)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -126,12 +155,25 @@ func open_build():
 		if not builder.stock.enough(plan[1]):
 			b.add_theme_color_override("font_color", hud.GOLD)
 
+func filter_plans(_value = null):
+	if editing or not visible:
+		return
+	var group: Array = CATEGORIES[category.get_item_text(category.selected)]
+	var query := search.text.strip_edges().to_lower()
+	var count := 0
+	for b in list.get_children():
+		var id = b.get_meta("plan")
+		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or builder.stock.enough(builder.PLANS[id][1]))
+		count += int(b.visible)
+	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
+	list.get_parent().scroll_vertical = 0
+
 func icon_for(id: int) -> Texture2D:
 	var img := Image.create_empty(8,8,false,Image.FORMAT_RGBA8)
 	var palette := {"y":hud.GOLD,"b":Color("#b47e57"),"w":Color("#9ddfea")}
 	for y in 8:
 		for x in 8:
-			var pixel = ICONS[id][y][x]
+			var pixel = ICONS.get(id, ICONS[0])[y][x]
 			if palette.has(pixel):
 				img.set_pixel(x,y,palette[pixel])
 	img.resize(40,40,Image.INTERPOLATE_NEAREST)

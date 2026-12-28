@@ -34,7 +34,7 @@ Keine Portweiterleitung ins Internet einrichten.
 ## Welt und Natur · Option E
 
 Eine neue Welt beginnt um 08:00 Uhr. Ein Spieltag dauert acht Minuten.
-Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom und Wetter.
+Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom, Wetter und Temperatur.
 Im Pausenmenü steht die Zeit still. Regen hinterlässt Wasser in der Nähe
 der Spielfigur, Gewitter erhellen kurz die Landschaft.
 
@@ -53,13 +53,24 @@ um y = 1780 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
 verursacht bei Kontakt 30 Schaden und erstarrt an Wasser zu Stein.
 Die Wasserpumpe fördert weiterhin ausschließlich Wasser.
 
-Spielstände speichern Wetter, Tageszeit und Flüssigkeiten.
+Sand rieselt beim Untergraben nach unten und kann seitlich abrutschen.
+In den Schneebergen gefriert ruhendes Oberflächenwasser bei Minusgraden.
+Bei Plusgraden taut die Eisdecke wieder auf. Die Spitzhacke zerkleinert Eis
+zu Schnee. Lava schmilzt Schnee und Eis. Bei direktem Kontakt mit dem
+Schmelzwasser erstarrt die Lava zu Stein.
+
+Lava am Stamm entzündet Bäume. Wasser am Stamm oder Regen löscht das Feuer.
+Ein vollständig verbrannter Baum liefert kein Holz.
+
+Spielstände speichern Wetter, Tageszeit, brennende Bäume und Flüssigkeiten.
 Beim Laden älterer Welten bleiben die Geländeformen erhalten.
 Neue Höhlen und Flüssigkeitsvorkommen entstehen nur beim Weltstart
 in einer frisch generierten Welt.
 
 ## Bedienung · Option D
 
+- Im Baumenü kannst du nach Gebäuden und Materialien suchen, nach Produktion,
+  Energie oder Transport filtern und mit **Baubar** nur finanzierbare Pläne anzeigen.
 - **B** oder **Inventar → Bauen** öffnet die Baupläne. Die Simulation pausiert
   bis zur Auswahl. Goldene Einträge zeigen fehlendes Material an.
   Auch diese Pläne lassen sich zur Vorschau auswählen.
