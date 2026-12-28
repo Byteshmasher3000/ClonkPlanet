@@ -9,13 +9,18 @@ func run():
 	reparent(tree.root)
 	var menu = tree.current_scene
 	menu.cards[Worlds.WEST].pressed.emit()
+	menu.seed_input.text = "ungueltig"
+	menu.start.pressed.emit()
+	assert(not menu.busy)
+	menu.seed_input.text = "183762"
 	menu.start.pressed.emit()
 	await tree.scene_changed
 	await tree.process_frame
 	var world = tree.current_scene
 	var terrain = world.get_node("Terrain")
 	assert(terrain.profile == Worlds.WEST)
-	var mine: int = Worlds.MINES[0]
+	assert(terrain.map_seed == 183762)
+	var mine: int = terrain.landmarks[0]
 	assert(terrain.get_terrain_material(mine+160,terrain.surface_height(mine)+65) == terrain.MaterialType.GOLD)
 	var hud = world.get_node("HUD")
 	var variation: int = terrain.variation
@@ -38,7 +43,7 @@ func run():
 	await tree.scene_changed
 	await tree.process_frame
 	terrain = tree.current_scene.get_node("Terrain")
-	assert(terrain.profile == Worlds.WEST and terrain.variation == variation)
+	assert(terrain.profile == Worlds.WEST and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks[0] == mine)
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(2)) == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_directory) == OK)
 	print("PASS menu flow")

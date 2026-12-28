@@ -13,6 +13,10 @@ const STONE_COUNT := 360
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS }
 
+var map_seed: int = Worlds.map_seed
+var deposits := RandomNumberGenerator.new()
+var landmarks: Array[int] = []
+var islands: Array[int] = []
 var profile: int = Worlds.selected
 var variation: int = Worlds.variation
 var materials := PackedByteArray()
@@ -25,6 +29,10 @@ var ore_bounds: Array[Rect2i] = []
 var track_terrain_changes := false
 
 func _ready():
+	# Auch beim direkten Start der Spielszene im Editor eine neue Karte würfeln.
+	if map_seed < 0 and Worlds.pending.is_empty():
+		map_seed = randi() & Worlds.MAX_SEED
+		variation = Worlds.generator(map_seed,profile,4).randi_range(0,9999)
 	centered = false
 	texture = null
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -56,6 +64,18 @@ const BIOMES = ["Wiesen", "Mischwald", "Dünen", "Schneeberge"]
 const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")]
 const SOIL = [Color("#805333"),Color("#644431"),Color("#ce9350"),Color("#79859d")]
 
+func configure_map():
+	var layout := Worlds.generator(map_seed,profile,0)
+	deposits = Worlds.generator(map_seed,profile,1)
+	landmarks.clear()
+	islands.assign([320,450,600,800])
+	if profile == Worlds.OCEAN:
+		for x in [1360,2010,2730,3490,4150,4860,5540]:
+			islands.append(x + (layout.randi_range(-160,160) if map_seed >= 0 else 0))
+	if profile in [Worlds.KNIGHTS,Worlds.WEST]:
+		for x in (Worlds.KEEPS if profile == Worlds.KNIGHTS else Worlds.MINES):
+			landmarks.append(x + (layout.randi_range(-42,42) if map_seed >= 0 else 0))
+
 func biome(x: int) -> int:
 	match profile:
 		Worlds.SNOW: return 3
@@ -76,7 +96,7 @@ func surface_height(x: int) -> int:
 		Worlds.OCEAN:
 			var floor_y := 557 + 19*sin(t*0.014) + 7*sin(t*0.053)
 			var shore := 1.0 - smoothstep(180,245,x)
-			for center in [320,450,600,800,1360,2010,2730,3490,4150,4860,5540]:
+			for center in islands:
 				shore = maxf(shore, 1.0-smoothstep(42,95,absf(x-center)))
 			return roundi(lerpf(floor_y,467+4*sin(t*0.03),shore))
 		Worlds.WEST:
@@ -84,14 +104,15 @@ func surface_height(x: int) -> int:
 			return roundi(517 - mesa*104 + sin(t*0.035)*4)
 		Worlds.KNIGHTS:
 			return roundi(494 + 26*sin(t*0.009) + 8*sin(t*0.023))
-	var base := 500 + sin(x * 0.006) * 62 + sin(x * 0.025) * 10
-	var dunes := 526 + 18 * sin(x * 0.021) + 8 * sin(x * 0.041)
-	var peaks := 440 - 145 * absf(sin(x * 0.008)) + 12 * sin(x * 0.045)
+	var base := 500 + sin(t * 0.006) * 62 + sin(t * 0.025) * 10
+	var dunes := 526 + 18 * sin(t * 0.021) + 8 * sin(t * 0.041)
+	var peaks := 440 - 145 * absf(sin(t * 0.008)) + 12 * sin(t * 0.045)
 	var mixed := lerpf(lerpf(base, dunes, smoothstep(2140,2260,x)), peaks, smoothstep(3000,3250,x))
 	return roundi(lerpf(mixed, 491 + 45*sin(t*0.008) + 10*sin(t*0.03), smoothstep(4000,4360,x)))
 
 
 func generate_terrain():
+	configure_map()
 	# Die tiefe Erdschicht wird als Texturblock kopiert. Erze folgen separat.
 	var deep := Image.create_empty(CHUNK_SIZE, CHUNK_SIZE, false, Image.FORMAT_RGBA8)
 	for y in CHUNK_SIZE:
@@ -136,14 +157,12 @@ func generate_terrain():
 	for i in STONE_COUNT:
 		place_deposit(MaterialType.STEIN, i < 104)
 	if profile == Worlds.KNIGHTS:
-		for x in Worlds.KEEPS:
+		for x in landmarks:
 			build_keep(x)
 	elif profile == Worlds.WEST:
-		for x in Worlds.MINES:
+		for x in landmarks:
 			build_mine(x)
-	elif profile == Worlds.MIXED:
-		build_keep(Worlds.MIXED_KEEP)
-		build_mine(Worlds.MIXED_MINE)
+
 
 func build_mine(start: int):
 	var base := surface_height(start)
@@ -171,15 +190,15 @@ func build_keep(center: int):
 
 func place_deposit(material: int, shallow: bool):
 	var stone := material == MaterialType.STEIN
-	var rx := randi_range(27, 46) if stone else randi_range(35, 46)
-	var ry := randi_range(13, 23) if stone else randi_range(12, 16)
-	var slope := randf_range(-0.4, 0.4)
-	var phase := randf_range(0, TAU)
+	var rx := deposits.randi_range(27, 46) if stone else deposits.randi_range(35, 46)
+	var ry := deposits.randi_range(13, 23) if stone else deposits.randi_range(12, 16)
+	var slope := deposits.randf_range(-0.4, 0.4)
+	var phase := deposits.randf_range(0, TAU)
 	var padding := Vector2i(rx + 3, ry + ceili(absf(slope) * rx) + 10)
 	for attempt in 300:
-		var x := randi_range(60, WIDTH - 60)
+		var x := deposits.randi_range(60, WIDTH - 60)
 		var surface := surface_height(x)
-		var y := surface + randi_range(100, 330) if shallow and attempt < 150 else randi_range(surface + 350, HEIGHT - 110)
+		var y := surface + deposits.randi_range(100, 330) if shallow and attempt < 150 else deposits.randi_range(surface + 350, HEIGHT - 110)
 		var bounds := Rect2i(Vector2i(x, y) - padding, padding * 2 + Vector2i.ONE)
 		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other)):
 			continue
@@ -224,7 +243,7 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			color = Color("#303238")
 		_:
 			return Color.MAGENTA
-	color = color * randf_range(0.85, 1.15)
+	color = color * (0.85 + 0.3 * float(hash(Vector3i(x,y,map_seed)) & 255) / 255.0)
 	color.a = 1.0
 	return color
 

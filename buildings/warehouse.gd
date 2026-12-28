@@ -141,6 +141,9 @@ func withdraw_item(type: int):
 	queue_redraw()
 
 func _draw():
+	if terrain.profile in Worlds.THEMES:
+		preload("res://environment/theme_skins.gd").facade(self,terrain.profile,false)
+		return
 	# Schatten und Holzwand
 	draw_rect(Rect2(-34, -3, 68, 3), Color("#44352A"))
 	draw_rect(Rect2(-32, -36, 64, 36), Color("#A57849"))

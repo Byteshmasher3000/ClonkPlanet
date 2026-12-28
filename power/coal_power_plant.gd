@@ -84,6 +84,9 @@ func _draw():
 			draw_line(Vector2(x, y), Vector2(x, y + 6), Color("#85432E"))
 	draw_colored_polygon(PackedVector2Array([Vector2(-44,-36), Vector2(-30,-49), Vector2(30,-49), Vector2(44,-36)]), Color("#50555B"))
 	draw_rect(Rect2(-40,-4,80,4), Color("#777B80"))
+	var profile: int = $"../Terrain".profile
+	if profile in Worlds.THEMES:
+		preload("res://environment/theme_skins.gd").wall(self,profile,40)
 	# Feuerkammer
 	draw_rect(Rect2(-32,-26,24,22), Color("#303238"))
 	draw_rect(Rect2(-29,-23,18,16), Color("#181A1E"))

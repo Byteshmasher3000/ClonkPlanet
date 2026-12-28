@@ -42,16 +42,15 @@ func _ready():
 	if not Worlds.pending.is_empty():
 		terrain.z_index = -2
 		return
-	if terrain.profile != Worlds.MIXED:
+	if terrain.profile != Worlds.MIXED or terrain.map_seed >= 0:
 		var start_y := prepare_ground(100,14)
 		$Player.spawn_position = Vector2(100,start_y-1)
 		$Player.position = $Player.spawn_position
 		$Player/Camera2D.reset_smoothing()
-	spawn_item(0, Vector2(130, 450))
-	spawn_item(0, Vector2(160, 450))
-	spawn_item(1, Vector2(190, 450))
-	spawn_item(2, Vector2(220, 450))
-	spawn_item(2, Vector2(250, 450))
+	var goods := [0,0,1,2,2]
+	for i in goods.size():
+		var x := 130 + 30*i
+		spawn_item(goods[i],Vector2(x,mini(450,find_surface(x)-24)))
 	spawn_warehouse(320)
 	spawn_workshop(450)
 	spawn_cart(270)
@@ -160,13 +159,14 @@ func place_test_object(object: Node2D, x: int, half_width: int):
 	add_child(object)
 
 func generate_trees():
+	var trees := Worlds.generator(terrain.map_seed,terrain.profile,3)
 	spawn_tree(65)
 	spawn_tree(525)
 	var x := 1820 if test_buildings_on_start and terrain.profile == Worlds.MIXED else 700
 	while x < terrain.WIDTH - 50:
 		if terrain.biome(x) != 2 and (terrain.profile != Worlds.OCEAN or find_surface(x) < Worlds.SEA_LEVEL) and terrain.get_terrain_material(x,find_surface(x)) != terrain.MaterialType.ZIEGEL:
 			spawn_tree(x)
-		x += randi_range(44, 80) if terrain.biome(x) == 1 else randi_range(85, 145)
+		x += trees.randi_range(44, 80) if terrain.biome(x) == 1 else trees.randi_range(85, 145)
 
 func spawn_tree(x: int, surface_y := -1):
 	if surface_y < 0:

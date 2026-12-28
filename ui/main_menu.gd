@@ -13,6 +13,8 @@ var start := Button.new()
 var title := Label.new()
 var subtitle := Label.new()
 var detail := Label.new()
+var seed_input := LineEdit.new()
+var themes := Label.new()
 var choice := 0
 var busy := false
 
@@ -44,7 +46,21 @@ func _ready():
 	title.text = "ClonkWorld"
 	title.add_theme_font_size_override("font_size",36)
 	title.add_theme_color_override("font_color",GOLD)
-	subtitle.text = "Wähle deine Welt"
+	subtitle.text = "NATURWELTEN"
+	themes.text = "THEMENWELTEN"
+	add_child(themes)
+	for heading in [subtitle,themes]:
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heading.add_theme_color_override("font_color",GOLD)
+		heading.add_theme_font_size_override("font_size",13)
+	add_child(seed_input)
+	seed_input.placeholder_text = "Seed · leer für Zufall"
+	seed_input.tooltip_text = "Zahl von 0 bis 2147483647. Gleicher Welttyp und Seed ergeben dieselbe Startkarte."
+	seed_input.clear_button_enabled = true
+	seed_input.add_theme_stylebox_override("normal",box(Color("#173345"),Color("#557489")))
+	seed_input.add_theme_stylebox_override("focus",box(Color("#173345"),GOLD))
+	seed_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	seed_input.text_submitted.connect(func(_value): launch(false))
 	for i in Worlds.NAMES.size():
 		var b := Button.new()
 		style_button(b)
@@ -91,15 +107,19 @@ func arrange():
 	var top := (size.y-526)/2
 	title.position = Vector2(left,top)
 	title.size.x = width
-	subtitle.position = Vector2(left,top+49)
+	subtitle.position = Vector2(left,top+46)
 	subtitle.size.x = width
+	themes.position = Vector2(left,top+200)
+	themes.size.x = width
 	var w := floorf((width-28)/3)
 	for i in cards.size():
-		cards[i].position = Vector2(left+(i%3)*(w+14),top+85+floori(i/3.0)*135)
+		cards[i].position = Vector2(left+(i%3)*(w+14),top+69+floori(i/3.0)*155)
 		cards[i].size = Vector2(w,123)
 	detail.position = Vector2(left,top+355)
 	detail.size.x = width
-	start.position = Vector2(size.x/2-164,top+389)
+	seed_input.position = Vector2(size.x/2-294,top+389)
+	seed_input.size = Vector2(246,46)
+	start.position = Vector2(size.x/2-34,top+389)
 	start.size = Vector2(328,46)
 	slots.position = Vector2(left,top+466)
 	slots.size = Vector2(width-268,40)
@@ -122,6 +142,12 @@ func select(i: int):
 func launch(saved: bool):
 	if busy or (saved and slots.disabled):
 		return
+	var input := seed_input.text.strip_edges()
+	if not saved and not input.is_empty() and (not input.is_valid_int() or input.length() > 10 or input.to_int() < 0 or input.to_int() > Worlds.MAX_SEED):
+		detail.text = "Seed von 0 bis 2147483647 eingeben oder das Feld leer lassen."
+		seed_input.grab_focus()
+		return
+	seed_input.editable = false
 	busy = true
 	start.text = "Spielstand wird geladen …" if saved else "Welt wird erzeugt …"
 	for b in cards + [start,load_button,slots,exit_button]:
@@ -129,8 +155,8 @@ func launch(saved: bool):
 	await get_tree().process_frame
 	await get_tree().process_frame
 	Worlds.pending = {}
-	Worlds.selected = choice
-	Worlds.variation = 0 if choice == Worlds.MIXED else randi_range(0,9999)
+	if not saved:
+		Worlds.choose(choice,input.to_int() if not input.is_empty() else -1)
 	if saved:
 		Worlds.pending = SaveManager.read_slot(SaveManager.slot_path(slots.get_selected_id()))
 		if Worlds.pending.is_empty() or not Worlds.valid_profile(Worlds.pending):
@@ -138,6 +164,7 @@ func launch(saved: bool):
 			Worlds.return_to_menu()
 			return
 		Worlds.selected = Worlds.pending.get("profile",0)
+		Worlds.map_seed = Worlds.pending.get("map_seed",-1)
 		Worlds.variation = Worlds.pending.get("variation",0)
 	SaveManager.elapsed = 0
 	get_tree().change_scene_to_file("res://world.tscn")

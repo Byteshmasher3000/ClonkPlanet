@@ -12,14 +12,17 @@ func run():
 		assert(menu.choice == i)
 	menu.free()
 	for id in [Worlds.OCEAN,Worlds.KNIGHTS,Worlds.WEST,Worlds.SNOW,Worlds.DESERT,Worlds.MIXED]:
-		Worlds.selected = id
-		Worlds.variation = 0 if id == Worlds.MIXED else 647
+		Worlds.choose(id,647)
 		var world = preload("res://world.tscn").instantiate()
 		add_child(world)
 		world.get_node("WaterGenerator").generate_water_world()
 		var t = world.get_node("Terrain")
 		var player = world.get_node("Player")
 		assert(t.profile == id and not player.collides(player.position))
+		if id != Worlds.KNIGHTS:
+			assert(t.materials.count(t.MaterialType.ZIEGEL) == 0)
+		if id not in [Worlds.KNIGHTS,Worlds.WEST]:
+			assert(t.landmarks.is_empty())
 		match id:
 			Worlds.OCEAN:
 				assert(world.get_node("Water").water_pixels.size() > 100000)
@@ -41,6 +44,7 @@ func run():
 			add_child(world)
 			world.get_node("WaterGenerator").generate_water_world()
 			assert(Worlds.pending.is_empty() and world.get_node("Water").water_pixels.size() == state.water.size())
+		await get_tree().process_frame
 		print("PASS ",Worlds.NAMES[id])
 		world.free()
 		await get_tree().process_frame

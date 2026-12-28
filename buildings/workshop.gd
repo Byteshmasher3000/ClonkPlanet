@@ -264,6 +264,11 @@ func finish_cart_production():
 
 # Werkstatt zeichnen
 func _draw():
+	if world.terrain.profile in Worlds.THEMES:
+		preload("res://environment/theme_skins.gd").facade(self,world.terrain.profile,true)
+		if production_powered:
+			draw_smoke()
+		return
 
 	# Holzwand
 	draw_rect(

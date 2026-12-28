@@ -71,6 +71,9 @@ func _draw():
 	draw_rect(Rect2(15,-55,10,20), Color("#464450"))
 	draw_rect(Rect2(-37,-42,74,7), accent)
 	draw_rect(Rect2(-36,-36,72,3), Color("#372d30"))
+	if world.terrain.profile in Worlds.THEMES:
+		preload("res://environment/theme_skins.gd").wall(self,world.terrain.profile,33)
+		draw_rect(Rect2(-19,-36,38,3),accent)
 	draw_rect(Rect2(9,-27,15,22), Color("#28262b"))
 	draw_rect(Rect2(11,-25,11,20), Color("#916143"))
 	draw_circle(Vector2(19,-14), 1.5, Color.GOLD)

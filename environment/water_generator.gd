@@ -9,6 +9,7 @@ const SAFE_START_X = 700
 const WATER_BUDGET = 36000
 
 var generated := false
+var rng := RandomNumberGenerator.new()
 
 @onready var world = get_parent()
 @onready var terrain = $"../Terrain"
@@ -27,6 +28,7 @@ func generate_water_world():
 		return
 
 	generated = true
+	rng = Worlds.generator(terrain.map_seed,terrain.profile,2)
 
 	if not Worlds.pending.is_empty():
 		var state := Worlds.pending
@@ -89,13 +91,18 @@ func generate_lakes():
 			x = 1860 if terrain.profile != Worlds.WEST else 1610
 		if i == 3:
 			x = 3650 if terrain.profile != Worlds.WEST else 3860
-		var half_width = randi_range(30, 45)
-		var depth = randi_range(18, 30)
+		var half_width = rng.randi_range(30, 45)
+		var depth = rng.randi_range(18, 30)
 		if terrain.profile == Worlds.MIXED and i == 2:
 			x = 2780
 			half_width = 100
 			depth = 48
 
+		if i > 0:
+			x += rng.randi_range(-50,50)
+		for landmark in terrain.landmarks:
+			if abs(x-landmark) < 225:
+				x = landmark-240 if terrain.profile == Worlds.WEST else landmark+190
 		create_lake(
 			x,
 			half_width,
@@ -190,7 +197,7 @@ func generate_reservoirs():
 
 	for i in range(RESERVOIR_COUNT):
 
-		var x = randi_range(
+		var x = rng.randi_range(
 			SAFE_START_X,
 			terrain.WIDTH - 100
 		)
@@ -200,13 +207,13 @@ func generate_reservoirs():
 		if surface < 0:
 			continue
 
-		var y = randi_range(
+		var y = rng.randi_range(
 			surface + 100,
 			terrain.HEIGHT - 150
 		)
 
-		var radius_x = randi_range(18, 32)
-		var radius_y = randi_range(12, 22)
+		var radius_x = rng.randi_range(18, 32)
+		var radius_y = rng.randi_range(12, 22)
 
 		create_underground_cavity(
 			Vector2i(x, y),
@@ -220,13 +227,13 @@ func generate_reservoirs():
 func generate_caves():
 	for i in CAVE_COUNT:
 		var x := 240 + (i % 6) * 960
-		var y: int = [870, 1530, 2310][floori(i/6.0)] + randi_range(-65,65)
-		var phase := randf_range(0, TAU)
+		var y: int = [870, 1530, 2310][floori(i/6.0)] + rng.randi_range(-65,65)
+		var phase := rng.randf_range(0, TAU)
 		for step in 92:
 			var p := Vector2i(x + step * 9, y + roundi(52 * sin(step * 0.075 + phase) + 10 * sin(step * 0.2)))
 			carve(p, 8, 15 + roundi(4 * sin(step * 0.33)))
 			if step % 30 == 12:
-				carve(p, 47, randi_range(27,44))
+				carve(p, 47, rng.randi_range(27,44))
 				var sign_y := -1 if step == 42 else 1
 				for j in 24:
 					carve(p + Vector2i(j * 5, sign_y * j * 5), 10, 12)
@@ -236,7 +243,7 @@ func generate_pools():
 		var kind := 1 if i % 2 else 2
 		var y := (2670 if i % 4 == 3 else 1860) if kind == 1 else 1150
 		for attempt in 40:
-			var p := Vector2i(250 + i * 480 + randi_range(-150,150), y + randi_range(-80,80))
+			var p := Vector2i(250 + i * 480 + rng.randi_range(-150,150), y + rng.randi_range(-80,80))
 			if terrain.ore_bounds.any(func(r): return r.intersects(Rect2i(p - Vector2i(43,26),Vector2i(86,52)))):
 				continue
 			if not sealed(p):
@@ -282,7 +289,7 @@ func create_underground_cavity(
 			break
 		if attempt == 23:
 			return
-		center.x = randi_range(SAFE_START_X, terrain.WIDTH - 100)
+		center.x = rng.randi_range(SAFE_START_X, terrain.WIDTH - 100)
 		center.y = maxi(origin.y, terrain.surface_height(center.x) + 60)
 
 	for x in range(

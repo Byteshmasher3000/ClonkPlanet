@@ -556,6 +556,7 @@ func _draw():
 		2.0
 	)
 
+	preload("res://environment/theme_skins.gd").cart(self,terrain.profile)
 	# Raeder
 	if model == Model.BOAT:
 		draw_colored_polygon(PackedVector2Array([Vector2(-24,-15), Vector2(24,-15), Vector2(13,0), Vector2(-13,0)]), Color("#2e6577"))

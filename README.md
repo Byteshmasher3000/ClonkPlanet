@@ -18,15 +18,26 @@ zusätzliches Gelände. Beim nächsten Speichern wird die größere Karte gesich
 
 | Welt | Besonderheiten |
 |---|---|
-| Mischwelt | Vier Biome, Testanlagen, eine Burg, eine Goldmine und eine tiefe Bucht |
+| Mischwelt | Vier Biome, Testanlagen und eine tiefe Bucht |
 | Schneewelt | Schneeberge, Schneefall und gefrierende Seen |
 | Wüstenwelt | Tiefe Sandschichten, Dünen und zwei Oasen |
 | Unterwasserwelt | Inseln, Meer, Startboot und trockener Landepunkt |
 | Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
 | Ritterwelt | Bewaldete Hügel und sechs abbaubare Ziegelburgen |
 
-Die Themenwelten variieren bei jedem Start. Die Spielregeln und verfügbaren
-Baupläne sind in allen Welten gleich. Über **Esc → Hauptmenü** kannst du
+**Naturwelten** sind Mischwelt, Schneewelt und Wüstenwelt. Die drei
+**Themenwelten** haben eigene Fassaden und Fahrzeuge. Burgruinen entstehen
+nur in der Ritterwelt, ausgebaute Goldminen nur im Wilden Westen und die
+Inselkette mit Startboot nur in der Unterwasserwelt. Die Spielregeln und
+verfügbaren Baupläne sind in allen Welten gleich.
+
+Lass das **Seed-Feld** leer, um eine zufällige Karte zu erzeugen. Eine Zahl
+von 0 bis 2147483647 erzeugt mit demselben Welttyp und derselben Spielversion
+die gleiche Startkarte mit denselben Rohstoffen, Bäumen und Gewässern.
+Im Pausenmenü (**Esc**) stehen Welttyp und Seed. Der Seed wird mitgespeichert.
+Ältere Spielstände ohne Seed behalten ihre bisherigen Bauwerke und ihr Gelände.
+
+Über **Esc → Hauptmenü** kannst du
 zur Auswahl zurückkehren. Speichere vorher manuell, wenn du den Fortschritt
 behalten möchtest. Spielstände ohne Welttyp werden als Mischwelt geladen.
 

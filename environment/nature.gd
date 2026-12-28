@@ -287,8 +287,8 @@ func _draw():
 			if not hot:
 				color = Color("#9485bf") if edge else Color("#302741")
 			draw_rect(Rect2(p,Vector2.ONE),color)
-	if terrain.profile in [Worlds.WEST,Worlds.MIXED]:
-		for x in (Worlds.MINES if terrain.profile == Worlds.WEST else [Worlds.MIXED_MINE]):
+	if terrain.profile == Worlds.WEST:
+		for x in terrain.landmarks:
 			var base := Vector2(x,terrain.surface_height(x))
 			if terrain.get_terrain_material(x+160,int(base.y)+65) != Ground.GOLD:
 				continue
@@ -299,8 +299,8 @@ func _draw():
 				draw_rect(Rect2(foot-Vector2(2,34),Vector2(4,34)),Color("#744126"))
 				draw_rect(Rect2(foot-Vector2(12,35),Vector2(24,4)),Color("#b77943"))
 				draw_circle(foot-Vector2(6,27),3,Color("#ffcc58"))
-	if terrain.profile in [Worlds.KNIGHTS,Worlds.MIXED]:
-		for x in (Worlds.KEEPS if terrain.profile == Worlds.KNIGHTS else [Worlds.MIXED_KEEP]):
+	if terrain.profile == Worlds.KNIGHTS:
+		for x in terrain.landmarks:
 			for dx in [-55,55]:
 				var base := Vector2(x+dx,terrain.surface_height(x)-58)
 				if terrain.get_terrain_material(int(base.x),int(base.y)) != Ground.ZIEGEL:

@@ -75,6 +75,7 @@ static func capture(world, live := false) -> Dictionary:
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
+		"map_seed": world.get_node("Terrain").map_seed,
 		"terrain": world.get_node("Terrain").materials.duplicate() if not live else null,
 		"nature": world.get_node("Nature").snapshot() if not live else null,
 		"water": water.water_pixels.keys() if not live else null,
@@ -325,9 +326,11 @@ static func restore(world, state: Dictionary) -> bool:
 	# Vollständiger Austausch: Wasser und Oberflächen folgen direkt danach.
 	var terrain = world.get_node("Terrain")
 	terrain.track_terrain_changes = false
-	var recolor: bool = terrain.profile != state.get("profile",0)
+	var recolor: bool = terrain.profile != state.get("profile",0) or terrain.map_seed != state.get("map_seed",-1)
 	terrain.profile = state.get("profile",0)
 	terrain.variation = state.get("variation",0)
+	terrain.map_seed = state.get("map_seed",-1)
+	terrain.configure_map()
 	var changed = terrain.restore_materials(state.terrain,recolor)
 	terrain.track_terrain_changes = true
 	if changed < 0:

@@ -49,6 +49,7 @@ var slots: Array[Panel] = []
 
 @onready var player = $"../Player"
 var save_menu := CanvasLayer.new()
+var world_info := Label.new()
 var save_status := Label.new()
 var load_button := Button.new()
 var confirmation := ConfirmationDialog.new()
@@ -302,9 +303,8 @@ func create_save_menu() -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", GOLD)
 	column.add_child(title)
-	var hint := Label.new()
-	hint.text = "Automatische Sicherung alle 5 Spielminuten"
-	column.add_child(hint)
+	column.add_child(world_info)
+	world_info.tooltip_text = "Automatische Sicherung alle 5 Spielminuten"
 	column.add_child(slot_picker)
 	slot_picker.item_selected.connect(select_slot)
 	notification.add_theme_constant_override("outline_size", 4)
@@ -371,6 +371,8 @@ func create_save_menu() -> void:
 
 
 func open_menu() -> void:
+	var terrain = get_parent().get_node("Terrain")
+	world_info.text = Worlds.NAMES[terrain.profile] + (" · Seed %d" % terrain.map_seed if terrain.map_seed >= 0 else " · Ohne Seed")
 	fingers.clear()
 	update_movement()
 	get_tree().paused = true
