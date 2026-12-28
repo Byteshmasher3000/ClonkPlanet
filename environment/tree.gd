@@ -26,6 +26,8 @@ var breeze_rate := 1.0
 var breeze_strength := 1.0
 var leaf_delay := 0.0
 var show_streaks := false
+var shape := 0
+var proportions := Vector2.ONE
 @onready var streaks = $Streaks
 
 @onready var world = get_parent()
@@ -34,6 +36,8 @@ var show_streaks := false
 
 func _ready():
 	add_to_group("trees")
+	shape = hash(Vector2i(roundi(position.x),world.terrain.map_seed))
+	proportions = Vector2(0.84+0.04*(shape%9),0.84+0.035*((shape>>5)%10))
 
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -197,10 +201,11 @@ func _draw():
 			var phase := breeze_time / 2.2
 			angle += 0.014 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
 
+	var size := proportions*growth
 	draw_set_transform(
 		Vector2.ZERO,
 		angle,
-		Vector2(growth, growth)
+		size
 	)
 
 	# Baumstamm
@@ -223,13 +228,15 @@ func _draw():
 
 	# Die Krone federt etwas stärker als der Stamm.
 	if not is_falling and nature.wind > 0.0:
-		var pivot := Vector2(0,-37).rotated(angle)*growth
+		var pivot := Vector2(0,-37).rotated(angle)*size.y
 		var crown := angle + weather_angle()*0.55
-		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*growth,crown,Vector2.ONE*growth)
+		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*size.y,crown,size)
 	if is_spruce():
 		draw_spruce()
 	else:
 		draw_deciduous()
+		if shape%3 == 0 and growth >= 1 and not is_falling and not burning:
+			draw_songbird(angle,size)
 
 	# Beschaedigter Stamm
 	if health < MAX_HEALTH:
@@ -272,14 +279,14 @@ func _draw():
 	# Lebensanzeige des Baumes
 	if health < MAX_HEALTH and not is_falling:
 		draw_rect(
-			Rect2(-15, -84 if is_spruce() else -73, 30, 4),
+			Rect2(-15, (-84 if is_spruce() else -73)*proportions.y, 30, 4),
 			Color("#333333")
 		)
 
 		draw_rect(
 			Rect2(
 				-15,
-				-84 if is_spruce() else -73,
+				(-84 if is_spruce() else -73)*proportions.y,
 				30.0 * health / MAX_HEALTH,
 				4
 			),
@@ -289,6 +296,28 @@ func _draw():
 
 func is_spruce() -> bool:
 	return world.terrain.biome(int(position.x)) == 3
+
+func draw_songbird(angle: float, size: Vector2):
+	if nature.weather or nature.daylight < 0.3 or nature.surface.is_empty():
+		return
+	var phase := fposmod(nature.clock+shape%17,19)
+	var flight := clampf((phase-6)/13,0,1)
+	var p := (Vector2(9,-68)*size).rotated(angle)
+	p += Vector2(58*sin(TAU*flight),-34*sin(PI*flight))
+	var x := roundi(position.x+p.x)
+	if x < 7 or x >= nature.surface.size()-7 or position.y+p.y >= nature.flight_height(x)-6:
+		return
+	var side := 1 if cos(TAU*flight) > 0 else -1
+	draw_set_transform(p,0,Vector2(side,1))
+	draw_line(Vector2(-2,0),Vector2(-6,-1),Color("#28354a"),1.8)
+	draw_circle(Vector2.ZERO,3,Color("#344866"))
+	draw_circle(Vector2(1,1),2,Color("#ffac57"))
+	draw_circle(Vector2(2,-2),2.1,Color("#29334a"))
+	draw_circle(Vector2(2.6,-2.5),0.55,Color.WHITE)
+	draw_colored_polygon([Vector2(4,-2),Vector2(6,-1),Vector2(4,-0.5)],Color("#ffc95c"))
+	var lift := sin(nature.clock*19)*5 if flight > 0 else 0.5
+	draw_colored_polygon([Vector2(0,-1),Vector2(-5,lift),Vector2(-1,1.5)],Color("#7194a6"))
+	draw_set_transform(Vector2.ZERO,angle,size)
 
 func draw_spruce():
 	var variant := hash(Vector2i(int(position.x),world.terrain.map_seed))
@@ -333,42 +362,17 @@ func draw_deciduous():
 		4.0
 	)
 
-	# Baumkrone
-	draw_rect(
-		Rect2(-23, -57, 46, 22),
-		Color("#38763A")
-	)
-
-	draw_rect(
-		Rect2(-16, -65, 32, 30),
-		Color("#43883E")
-	)
-
-	draw_rect(
-		Rect2(-25, -51, 15, 12),
-		Color("#38763A")
-	)
-
-	draw_rect(
-		Rect2(10, -53, 16, 15),
-		Color("#38763A")
-	)
-
-	# Helle Blaetter
-	draw_rect(
-		Rect2(-14, -61, 20, 8),
-		Color("#579B42")
-	)
-
-	draw_rect(
-		Rect2(-19, -51, 12, 6),
-		Color("#4C913C")
-	)
-
-	draw_rect(
-		Rect2(8, -56, 10, 7),
-		Color("#579B42")
-	)
+	var green: Color = [Color("#508f41"),Color("#3a905b"),Color("#779d37")][(shape>>9)%3]
+	var clusters := [Vector2(-14,-45),Vector2(13,-46),Vector2(0,-43),Vector2(-7,-55),Vector2(8,-55)]
+	for i in clusters.size():
+		var p: Vector2 = clusters[i]
+		var r := 10+((shape>>(i*3))%4)
+		draw_circle(p,r+1,green.darkened(0.38))
+		draw_circle(p+Vector2(-1,-2),r-1,green)
+		draw_circle(p+Vector2(-4,-5),r*0.52,green.lightened(0.12))
+		for j in 5:
+			var leaf := p+Vector2(-3,-6)+Vector2(cos(j*4+i)*6,sin(j*3.5+i)*4)
+			draw_rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
 
 func draw_leaf(age: float, variant: float, tint: Color):
 	if age <= 0.0 or age >= 3.3:

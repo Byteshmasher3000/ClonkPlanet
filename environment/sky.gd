@@ -6,14 +6,19 @@ func _draw():
 	if nature.surface.is_empty():
 		return
 	var screen := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if screen.position.y >= 800:
+		draw_cavern(screen)
+		return
 	var start := screen.position
 	var size := screen.size
 	var time: float = nature.clock
 	var sun: float = nature.daylight
 	var storm: float = nature.wind * 0.38
 	var top := Color("#233261").lerp(Color("#317fc6"),sun).lerp(Color("#41536e"),storm)
-	var dusk := 1.0-absf(2*sun-1)
-	var bottom := Color("#636194").lerp(Color("#c9f1fb"),sun).lerp(Color("#ff986b"),dusk)
+	var dusk := 4*sun*(1-sun)
+	var dawn: bool = nature.hour < 12
+	var amber := Color("#ffc481") if dawn else Color("#ff8552")
+	var bottom := Color("#636194").lerp(Color("#c9f1fb"),sun).lerp(amber,dusk)
 	match nature.terrain.profile:
 		Worlds.WEST, Worlds.DESERT:
 			top = top.lerp(Color("#e5935a"),sun*0.55)
@@ -24,18 +29,25 @@ func _draw():
 		Worlds.OCEAN:
 			top = top.lerp(Color("#1eafb9"),sun*0.6)
 	bottom = bottom.lerp(Color("#7587a3"),storm)
+	top = top.lerp(Color("#776bb7") if dawn else Color("#58458e"),dusk*(1-storm))
 	for i in 48:
-		draw_rect(Rect2(start+Vector2(0,size.y*i/48),Vector2(size.x,size.y/48+1)),top.lerp(bottom,i/47.0))
+		var h := i/47.0
+		var band := top.lerp(bottom,smoothstep(0,0.68,h))
+		band = band.lerp(Color("#ff899e") if dawn else Color("#f25770"),dusk*(1-storm)*0.46*exp(-48*(h-0.37)*(h-0.37)))
+		draw_rect(Rect2(start+Vector2(0,size.y*i/48),Vector2(size.x,size.y/48+1)),band)
 	if sun < 1:
 		for i in 87:
 			var star := start+size*Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64))
 			draw_circle(star,0.85,Color(1,1,1,1-sun))
 	var arc := fposmod(nature.hour-6,12)/12
-	var orb := start+size*Vector2(0.08+0.84*arc,0.65-0.47*sin(arc*PI))
+	var orb := start+size*Vector2(0.14+0.72*arc,0.49-0.31*sin(arc*PI))
 	var scale_factor := clampf(size.y / 360.0, 0.65, 2.4)
 	var daytime: bool = nature.hour >= 6 and nature.hour < 18
 	var glow := Color("#ffd978").lerp(Color("#ff7946"), dusk) if daytime else Color("#abdfff")
 	var radius := scale_factor * (17 if daytime else 12)
+	var water: ShaderMaterial = nature.water.water_material
+	water.set_shader_parameter("sky_light",Vector4(orb.x,radius,storm,dusk))
+	water.set_shader_parameter("reflection",glow)
 	for i in range(18, 0, -1):
 		draw_circle(orb, radius * (1 + i * 0.26), Color(glow, (0.055 - i*0.0025)*(1-storm)))
 	draw_circle(orb, radius, glow.lerp(top, storm), true, -1, true)
@@ -50,7 +62,7 @@ func _draw():
 		var light := Color("#868ab1").lerp(Color("#fffef6"), sun).lerp(Color("#ffbb93"), dusk*0.7).lerp(Color("#657892"), storm)
 		for i in 5:
 			var id := i + layer * 5
-			var x := fposmod(span*(i*0.2 + layer*0.11) - time*(3+layer*5+i%2) - start.x*(0.05+layer*0.07), span)
+			var x := fposmod(span*(i*0.2 + layer*0.11) - nature.cloud_drift*(3+layer*5+i%2) - start.x*(0.05+layer*0.07), span)
 			var y := size.y * (0.09 + fposmod(id*0.137, 0.32))
 			var zoom := scale_factor * (0.46 + layer*0.36 + 0.19*sin(id*7.1))
 			draw_cloud(start + Vector2(x - 120*scale_factor, y), zoom, id, shade, light)
@@ -66,10 +78,18 @@ func _draw():
 	var left := maxi(0,floori(start.x))
 	var right := mini(nature.surface.size(),ceili(screen.end.x))
 	if nature.flash > 0.08:
-		var bolt := start+Vector2(size.x*0.63,0)
+		var seed_id := int(nature.next_bolt*1000)
+		var bolt := start+Vector2(size.x*(0.25+seed_id%50*0.01),0)
 		for i in 16:
-			var target := bolt+Vector2(sin(i*12.7)*11+3,size.y/20)
+			var target := bolt+Vector2(sin(i*4.2+seed_id)*size.x*0.042,size.y/23)
+			draw_line(bolt,target,Color(0.68,0.79,1,0.24),6,true)
 			draw_line(bolt,target,Color.WHITE,2)
+			if i in [3,7,10]:
+				var branch := bolt
+				for k in 5:
+					var fork := branch+Vector2((1 if i%2 else -1)*(5+4*sin(i+k)),size.y/34)
+					draw_line(branch,fork,Color(0.8,0.9,1,1-k*0.16),1,true)
+					branch = fork
 			bolt = target
 	if nature.weather and start.y < 800:
 		draw_precipitation(screen,time)
@@ -83,6 +103,53 @@ func _draw():
 				break
 		if y < screen.end.y:
 			draw_rect(Rect2(x,y,3,screen.end.y-y+1),Color("#352c39"))
+	if screen.end.y > 800:
+		draw_cavern(screen)
+
+# Distant limestone ridges move more slowly than the playable terrain.
+func draw_cavern(screen: Rect2):
+	var depth := smoothstep(900,4000,screen.get_center().y)
+	var fade := smoothstep(750,990,screen.get_center().y)
+	var base := Color("#352c39").lerp(Color("#27394d").lerp(Color("#462634"),depth),fade)
+	var top := maxf(screen.position.y,800)
+	draw_rect(Rect2(screen.position.x,top,screen.size.x,screen.end.y-top),base)
+	for layer in 2:
+		var shift := screen.position * (0.78-layer*0.26)
+		var shade := base.darkened((0.26+layer*0.23)*fade)
+		var spacing := 108+layer*48
+		var first := floori((screen.position.x-shift.x)/spacing)-1
+		var last := ceili((screen.end.x-shift.x)/spacing)
+		for i in range(first,last):
+			var code := hash(Vector3i(i,layer,nature.terrain.map_seed))
+			var x := shift.x+i*spacing
+			var width := spacing*(0.14+(code%28)*0.01)
+			var mid := shift.y+floorf((screen.get_center().y-shift.y)/200)*200+code%193
+			var bands := ceili(screen.size.y/400)+1
+			for j in range(-bands,bands+1):
+				var y := mid+j*200
+				if y < top-100 or y > screen.end.y+100:
+					continue
+				var a := Vector2(x,maxf(800,y-104))
+				var b := Vector2(x,y+104)
+				if y <= 800:
+					continue
+				var left := PackedVector2Array()
+				var right := PackedVector2Array()
+				var ridge := PackedVector2Array()
+				for k in 17:
+					var t := k/16.0
+					var point := a.lerp(b,t)
+					var phase := point.y-shift.y
+					var noise := sin(phase*0.19+i)+0.4*sin(phase*0.57)
+					point.x += sin(phase*0.035+i)*width*0.31
+					var span := width*(1.0-0.65*sin(t*PI)+0.10*noise)
+					left.append(point-Vector2.RIGHT*span)
+					right.append(point+Vector2.RIGHT*span*(0.88-0.14*noise))
+					ridge.append(point-Vector2.RIGHT*span*0.56)
+				right.reverse()
+				ridge.reverse()
+				draw_colored_polygon(left+right,shade)
+				draw_colored_polygon(left+ridge,shade.lightened(0.045*fade))
 
 func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Color):
 	# Draw each entire silhouette before the next highlight to keep a shared shadow.
@@ -97,17 +164,19 @@ func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Colo
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func draw_precipitation(view: Rect2, time: float):
-	var snow: bool = nature.terrain.profile == Worlds.SNOW and nature.weather == 1
 	var density := clampf(view.get_area()/225000.0,0.65,2.0)
-	var count := roundi(density * (250 if nature.weather == 1 else 460))
+	var count := roundi(density * (250 if nature.weather == 1 else 460)*minf(nature.wind,1))
 	var breeze: float = nature.wind_at(view.get_center().x)
 	for i in count:
 		var depth := fposmod(i*0.75488,1.0)
+		var drift: float = (time*0.06+nature.cloud_drift*0.09)*lerpf(140,310,depth)
+		var x := view.position.x + fposmod(i*97.33-drift-view.position.x,view.size.x)
+		if x < 0 or x >= nature.surface.size():
+			continue
+		var snow: bool = nature.snowing(int(x))
 		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
 		var y := view.position.y + fposmod(i*i*11.31 + time*speed-view.position.y,view.size.y)
-		var drift: float = time*speed*(0.14+0.12*nature.weather)
-		var x := view.position.x + fposmod(i*97.33-drift-view.position.x,view.size.x)
-		if x < 0 or x >= nature.surface.size() or y >= nature.surface[int(x)]:
+		if y >= nature.surface[int(x)]:
 			continue
 		if snow:
 			draw_circle(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))

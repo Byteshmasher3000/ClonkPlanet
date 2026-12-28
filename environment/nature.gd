@@ -29,11 +29,22 @@ var flight_heights := {}
 var surface_water := {}
 var daylight := 1.0
 var wind := 0.0
+var cloud_drift := 0.0
+
+func snowing(x: int) -> bool:
+	return weather > 0 and terrain.biome(x) == 3
 
 func wind_at(x: float) -> float:
 	var gust := 0.5 + 0.5 * sin(clock*2.7 + x*0.012 + sin(clock*0.9))
 	return wind * (0.6 + 0.65*gust)
 var tint := CanvasModulate.new()
+var lamps: Array[PointLight2D] = []
+var rock_mask := LightOccluder2D.new()
+var shadow_dirty := true
+var shadow_origin := Vector2.INF
+var shadow_time := -1.0
+const ROCK_MASK := 2
+var sources := {}
 var caves := preload("res://environment/cave_art.gd").new()
 var sky := preload("res://environment/sky.gd").new()
 @onready var generator = $"../WaterGenerator"
@@ -45,6 +56,28 @@ var sky := preload("res://environment/sky.gd").new()
 func _ready():
 	z_index = -1
 	add_child(tint)
+	var falloff := GradientTexture2D.new()
+	falloff.width = 256
+	falloff.height = 256
+	falloff.fill = GradientTexture2D.FILL_RADIAL
+	falloff.fill_from = Vector2(0.5,0.5)
+	falloff.fill_to = Vector2(1,0.5)
+	falloff.gradient = Gradient.new()
+	falloff.gradient.offsets = PackedFloat32Array([0,0.25,0.65,1])
+	falloff.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0.82),Color(1,1,1,0.18),Color(1,1,1,0)])
+	for i in 8:
+		var lamp := PointLight2D.new()
+		lamp.texture = falloff
+		lamp.enabled = false
+		add_child(lamp)
+		lamps.append(lamp)
+	rock_mask.occluder = OccluderPolygon2D.new()
+	rock_mask.occluder_light_mask = ROCK_MASK
+	add_child(rock_mask)
+	lamps[0].shadow_item_cull_mask = ROCK_MASK
+	lamps[0].shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	lamps[0].shadow_filter_smooth = 2.0
+	lamps[0].shadow_color = Color(0.06,0.07,0.12,0.84)
 	add_child(sky)
 	add_child(caves)
 	sky.z_as_relative = false
@@ -59,6 +92,7 @@ func _ready():
 	update_light()
 
 func populate():
+	shadow_dirty = true
 	flight_heights.clear()
 	surface_water.clear()
 	for p in water.water_pixels:
@@ -167,6 +201,8 @@ func water_changed(p: Vector2i, wet: bool):
 			frost_edges[below] = true
 
 func on_terrain(p: Vector2i, solid: bool):
+	if Vector2(p).distance_squared_to(shadow_origin) < 160*160:
+		shadow_dirty = true
 	wake_fluids(p)
 	if not solid:
 		caves.plants.erase(p)
@@ -195,6 +231,7 @@ func on_terrain(p: Vector2i, solid: bool):
 func _process(delta):
 	clock += delta
 	wind = move_toward(wind, float(weather), delta * 0.85)
+	cloud_drift += delta*(1.0+wind*1.6)
 	hour = fposmod(hour + 24.0 * delta / DAY,24.0)
 	remaining -= delta
 	if remaining <= 0:
@@ -223,12 +260,72 @@ func advance_weather(roll: float):
 		remaining = randf_range(140, 240)
 		flash = 0.0
 
+# Gruppiere benachbarte Lichtquellen, besonders an Lavaoberflächen.
+func request_light(p: Vector2, color: Color):
+	var key := Vector2i(p/40.0)
+	if not sources.has(key):
+		sources[key] = [p,color]
+
+# A local silhouette follows the lamp. Leave a lit rim on the diggable face.
+func update_shadow(origin: Vector2):
+	var distance := origin.distance_squared_to(shadow_origin)
+	if distance < 16 and not shadow_dirty:
+		return
+	if distance < 144 and clock >= shadow_time and clock-shadow_time < 0.06:
+		return
+	shadow_origin = origin
+	shadow_time = clock
+	shadow_dirty = false
+	var outline := PackedVector2Array()
+	var ground: PackedByteArray = terrain.materials
+	var width: int = terrain.WIDTH
+	var height: int = terrain.HEIGHT
+	for i in 144:
+		var ray := Vector2.RIGHT.rotated(i*TAU/144)
+		var reach := 160
+		for radius in range(4,148,4):
+			var sample := Vector2i(origin+ray*radius)
+			if sample.x < 0 or sample.y < 0 or sample.x >= width or sample.y >= height:
+				break
+			if ground[sample.y*width+sample.x] != 0:
+				reach = radius+10
+				break
+		outline.append(ray*reach)
+	rock_mask.position = origin
+	rock_mask.occluder.polygon = outline
+
+func update_lamps(depth: float):
+	var origin: Vector2 = player.position + Vector2.UP*17
+	var head := lamps[0]
+	head.position = origin
+	head.color = Color("#ffdfae")
+	head.energy = maxf(depth*0.79,(1-daylight)*0.46)
+	head.enabled = head.energy > 0.01
+	head.texture_scale = 1.15
+	head.shadow_enabled = depth > 0.01
+	if head.shadow_enabled:
+		update_shadow(origin)
+	var nearby := sources.values()
+	sources.clear()
+	nearby.sort_custom(func(a,b): return origin.distance_squared_to(a[0]) < origin.distance_squared_to(b[0]))
+	for i in range(1,lamps.size()):
+		var lamp := lamps[i]
+		lamp.enabled = i <= nearby.size()
+		if lamp.enabled:
+			lamp.position = nearby[i-1][0]
+			lamp.color = nearby[i-1][1]
+			lamp.texture_scale = 0.58
+			lamp.energy = 0.66 + 0.09*sin(clock*2.4+lamp.position.x)
+
 func update_light():
 	daylight = smoothstep(-0.2,0.28,sin((hour-6)*TAU/24))
 	var light := Color("#6979ac").lerp(Color.WHITE,daylight)
-	if weather:
-		light = light.lerp(Color("#737f99"),0.22 * weather)
-	tint.color = light.lerp(Color.WHITE,flash*4)
+	var twilight := 4*daylight*(1-daylight)
+	light = light.lerp(Color("#ffc195"),twilight*0.42)
+	light = light.lerp(Color("#737f99"),0.22 * wind)
+	var depth := smoothstep(610,830,player.position.y)
+	tint.color = light.lerp(Color.WHITE,flash*4).lerp(Color("#606588"),depth)
+	update_lamps(depth)
 
 	var x := clampi(int(player.position.x),0,terrain.WIDTH-1)
 	var region: String = terrain.BIOMES[terrain.biome(x)]
@@ -236,7 +333,7 @@ func update_light():
 		region = ["Inselmeer","Wilder Westen","Ritterland"][terrain.profile-Worlds.OCEAN]
 	if player.position.y > 680:
 		region = caves.REGIONS[caves.region_at(x, int(player.position.y))]
-	var conditions: String = "Schnee" if weather == 1 and terrain.profile == Worlds.SNOW else WEATHER[weather]
+	var conditions: String = ("Schneesturm" if weather == 2 else "Schnee") if snowing(x) else WEATHER[weather]
 	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,region,conditions,temperature(x)]
 
 func _exit_tree():
@@ -258,7 +355,7 @@ func _physics_process(delta):
 	simulate()
 	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
-		if terrain.profile == Worlds.SNOW and weather == 1:
+		if snowing(x):
 			var p := Vector2i(x,surface[x]-1)
 			if not occupied(p) and water.can_flow_to(p):
 				terrain.set_terrain_material(p.x,p.y,Ground.SCHNEE)
@@ -394,21 +491,34 @@ func simulate():
 			water.activate_incoming(p)
 			break
 
+func visible_fluids(view: Rect2) -> Dictionary:
+	for x in range(floori(view.position.x/64),ceili(view.end.x/64)):
+		for y in range(floori(view.position.y/64),ceili(view.end.y/64)):
+			if fluid_chunks.has(Vector2i(x,y)):
+				return fluids
+	return {}
+
 func _draw():
 	if surface.is_empty():
 		return
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	view = view.grow(40)
-	if weather and not (terrain.profile == Worlds.SNOW and weather == 1):
+	if view.position.y < 780 and weather:
 		draw_splashes(view)
-	for p in fluids:
+	if view.position.y < 780:
+		draw_meadow(view)
+	for p in visible_fluids(view):
 		if view.has_point(p):
 			var hot: bool = fluids[p] == LAVA
 			var edge := not fluids.has(p+Vector2i.UP)
+			if edge and hot:
+				request_light(p,Color("#ff7138"))
 			var color := Color("#ffc44d") if edge else Color("#ff5020")
 			if not hot:
 				color = Color("#9485bf") if edge else Color("#302741")
 			draw_rect(Rect2(p,Vector2.ONE),color)
+	if view.position.y >= 800:
+		return
 	if terrain.profile == Worlds.WEST:
 		for x in terrain.landmarks:
 			var base := Vector2(x,terrain.surface_height(x))
@@ -445,22 +555,66 @@ func _draw():
 		draw_circle(tip,2,[Color("#ffce56"),Color("#ffe6ed"),Color("#f77d74")][p.x%3])
 	for a in animals:
 		var bird := int(a.x)%2 == 0
+		if bird:
+			if wind < 1.5 and daylight > 0.12 and absf(a.x-view.get_center().x) < view.size.x/2+175:
+				draw_flock(a,view)
+			continue
 		var pos := a + Vector2(sin(clock*0.55+a.x)*62,sin(clock*1.6+a.x)*7)
 		if pos.x < view.position.x or pos.x >= view.end.x or view.position.y > 770:
 			continue
 		var ceiling := flight_height(roundi(pos.x))
-		pos.y = minf(pos.y,ceiling-20) if bird else ceiling-14+sin(clock*3)*4
+		pos.y = ceiling-14+sin(clock*3)*4
 		if not view.has_point(pos):
 			continue
-		if bird:
-			var wing := sin(clock*9+a.x)*4
-			draw_polyline(PackedVector2Array([pos+Vector2(-6,wing),pos,pos+Vector2(6,wing)]),Color("#283149"),1.5)
-		elif daylight > 0.25 and not weather:
-			var w := 1.0+absf(sin(clock*10))*2
+		if daylight > 0.25 and not weather and terrain.biome(int(pos.x)) != 3:
+			var w := 0.65+absf(sin(clock*10+a.x))*2
+			var tint: Color = [Color("#ffb246"),Color("#7ce4ff"),Color("#ff9bc3")][int(a.x)%3]
 			for side in [-1,1]:
-				draw_circle(pos+Vector2(w*side,0),w,Color("#ffb246"))
+				draw_circle(pos+Vector2(w*side,-1),w,tint)
+				draw_circle(pos+Vector2(w*side,1.3),w*0.66,tint.darkened(0.18))
+				draw_circle(pos+Vector2(w*side,-1),w*0.36,Color("#fff6c1"))
 			draw_line(pos-Vector2.DOWN*2,pos+Vector2.DOWN*2,Color("#492c38"),1)
 
+func draw_flock(home: Vector2, view: Rect2):
+	var phase := clock*0.28+home.x
+	var leader := home+Vector2(115*sin(phase),-34+sin(phase*3)*10)
+	var count := 3+int(home.x)%3
+	for i in count:
+		var rank := ceili(i/2.0)
+		var x := leader.x-18*rank*cos(phase)
+		if x < 8 or x >= surface.size()-8 or x < view.position.x-8 or x > view.end.x+8:
+			continue
+		var y := leader.y+rank*(9 if i%2 else -9)+sin(clock*2+i)*3
+		var p := Vector2(x,minf(y,flight_height(roundi(x))-22))
+		var wing := sin(clock*9+home.x+i)*3.7*(0.6+0.4*sin(clock*1.2+i))-1
+		var ink := Color("#233248")
+		for side in [-1,1]:
+			draw_colored_polygon([p,p+Vector2(side*3,wing-1),p+Vector2(side*6,wing*0.8),p+Vector2(side*3,wing+0.5),p+Vector2(0,1.3)],ink)
+		draw_circle(p,1.2,ink)
+
+
+func draw_meadow(view: Rect2):
+	var start := maxi(0,floori(view.position.x/7)*7)
+	for x in range(start,mini(surface.size(),ceili(view.end.x)),7):
+		var y := surface[x]
+		if y > 780 or y < view.position.y or y > view.end.y or water.has_water(x,y-1):
+			continue
+		if terrain.get_terrain_material(x,y) != Ground.GRAS:
+			continue
+		var code := hash(Vector2i(x,terrain.map_seed))
+		var base := Vector2(x,y)
+		var sway := sin(clock*2.1+x*0.09)*0.75 - wind_at(x)*1.6
+		for i in 3:
+			var root := base + Vector2(i-1,0)
+			var tip := root + Vector2(sway+i-1,-2-((code>>(i*3))%5))
+			draw_line(root,tip,Color("#679441") if i != 1 else Color("#a6c85a"),1)
+		if daylight < 0.5 and not weather and code%6 == 0:
+			var bug := base + Vector2(sin(clock+x)*7,-19+sin(clock*1.6+x)*6)
+			if bug.y > flight_height(x)-4:
+				continue
+			var pulse := (1-daylight*2)*(0.58+0.42*sin(clock*2+x))
+			draw_circle(bug,4,Color(0.75,1,0.25,pulse*0.18))
+			draw_circle(bug,1.1,Color(1,1,0.43,pulse))
 
 # Cache the top of each water column. Both wings must clear the bank.
 func flight_height(x: int) -> int:
@@ -513,7 +667,7 @@ func draw_splashes(view: Rect2):
 		var phase := clock*3.4 + i*0.618
 		var t := fposmod(phase,1.0)
 		var x := i*spacing + posmod(i*37 + floori(phase)*17,spacing)
-		if x >= terrain.WIDTH:
+		if x >= terrain.WIDTH or snowing(x):
 			continue
 		var y := surface[x]
 		var wet: bool = water.has_water(x,y-1)
@@ -534,7 +688,7 @@ func draw_splashes(view: Rect2):
 			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
-	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,
+	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
@@ -563,7 +717,9 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	for point in finds:
 		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or finds[point] != true or data.get("collection",{}).has(point):
 			return false
-	for key in ["hour","remaining","clock","bolt","flash","tick"]:
+	for key in ["hour","remaining","clock","bolt","flash","tick","drift"]:
+		if key == "drift" and not data.has(key):
+			continue
 		if not data.get(key) is float or not is_finite(data[key]) or data[key] < 0:
 			return false
 	if data.hour >= 24 or not data.get("weather") is int or data.weather not in [0,1,2]:
@@ -583,6 +739,7 @@ func restore(data: Dictionary):
 	wind = float(weather)
 	remaining = data.get("remaining",150.0)
 	clock = data.get("clock",0.0)
+	cloud_drift = data.get("drift",clock)
 	next_bolt = data.get("bolt",4.0)
 	flash = data.get("flash",0.0)
 	step = data.get("step",0)

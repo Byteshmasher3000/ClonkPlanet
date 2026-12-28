@@ -20,6 +20,20 @@ und lass vorher die Lore los.
 
 ## Höhlen und unterirdische Seen
 
+Nachts und in tiefen Höhlen geht das Licht des aktiven Arbeiters automatisch
+an. Fels wirft im Schein der Grubenlampe weiche Schatten. Beim Graben
+wandert das Licht durch neue Öffnungen. Kristalle, Pilze und Lava beleuchten
+den Fels in ihrer Umgebung. Bei klarem Wetter kannst du nachts über den
+Wiesen Glühwürmchen entdecken.
+
+Im Lampenlicht schwebt Staub. Von Höhlendecken und Tropfsteinen fallen
+Tropfen, über manchen Seen auch kleine Wasserfälle. Diese Effekte füllen
+die Seen nicht auf und verändern die Wassersimulation nicht.
+
+Wasser auf ebenem Boden kommt zur Ruhe. Wenn du darunter gräbst oder
+von oben Wasser nachfließt, bewegt es sich wieder. Große Wassermengen
+verteilen sich über mehrere Simulationsschritte.
+
 Auf neuen Karten führen gewundene Gänge zu Kuppelhallen, übereinanderliegenden
 Galerien, verzweigten Kammern und schrägen Schächten. Länge, Steigung und Höhe
 der Gänge variieren. Unter Tage wechselt die Musik zu „Kristallgrotte“.

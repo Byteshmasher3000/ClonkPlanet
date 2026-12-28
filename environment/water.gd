@@ -5,7 +5,8 @@ signal wet_changed(pos: Vector2i, wet: bool)
 const CHUNK_SIZE = 128
 const SIMULATION_INTERVAL = 0.04
 const MAX_WATER_PIXELS = 520000
-const MAX_MOVES_PER_STEP = 6000
+const MAX_MOVES_PER_STEP = 2048
+const STEP_BUDGET_USEC = 3000
 const TEST_RADIUS = 12
 
 # Oberer Rand fuer die Tiefenabfragen des Shaders am Chunk-Uebergang.
@@ -115,6 +116,7 @@ func add_water(x: int, y: int) -> bool:
 	water_pixels[pos] = true
 	active_pixels[pos] = true
 	draw_water_pixel(pos, true)
+	activate_water(pos + Vector2i.DOWN)
 
 	return true
 
@@ -141,6 +143,7 @@ func move_water(from: Vector2i, to: Vector2i):
 
 	water_pixels[to] = true
 	active_pixels[to] = true
+	activate_water(to + Vector2i.DOWN)
 
 	draw_water_pixel(from, false)
 	draw_water_pixel(to, true)
@@ -168,6 +171,9 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 	if can_flow_to(target):
 		return target
 
+	# Ohne Druck von oben pendelt eine freie Oberfläche sonst endlos hin und her.
+	if not water_pixels.has(pos + Vector2i.UP):
+		return pos
 	target = pos + Vector2i(direction, 0)
 	if can_flow_to(target):
 		return target
@@ -187,12 +193,18 @@ func simulate_water():
 
 	# Snapshot nur der aktiven Menge, nicht aller Wasserpixel.
 	# Nicht bearbeitete Eintraege bleiben fuer den naechsten Schritt erhalten.
-	var positions := active_pixels.keys()
-	var count := mini(positions.size(), MAX_MOVES_PER_STEP)
+	var deadline := Time.get_ticks_usec() + STEP_BUDGET_USEC
+	var positions: Array[Vector2i] = []
+	for cell in active_pixels:
+		positions.append(cell)
+		if positions.size() == MAX_MOVES_PER_STEP:
+			break
 
 	flow_direction *= -1
 
-	for i in range(count):
+	for i in positions.size():
+		if i > 0 and i % 8 == 0 and Time.get_ticks_usec() >= deadline:
+			break
 		var pos: Vector2i = positions[i]
 
 		# Danach wird der Pixel nur bei Bewegung oder einer

@@ -129,6 +129,7 @@ func _draw():
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if view.end.y < 680:
 		return
+	draw_motes()
 	var built: Array[Rect2] = []
 	for rig in get_tree().get_nodes_in_group("transport"):
 		if view.grow(65).has_point(rig.global_position):
@@ -163,6 +164,10 @@ func _draw():
 			if not floor_edge:
 				if value % (4 if region == 4 else 19) == 0:
 					dripstone(p, 1, h, value)
+				elif value%7 == 2 and draw_cascade(x,y,value):
+					continue
+				elif value%9 == 1:
+					drip(p, value)
 				continue
 			if nature.water.has_water(x, y-3):
 				for i in 3:
@@ -176,6 +181,7 @@ func _draw():
 					if value%3 != 0 or terrain.is_solid(x,y-h):
 						continue
 					var tint: Color = GEMS[(value >> 5)%GEMS.size()]
+					nature.request_light(p+Vector2.UP*h*0.5,tint)
 					glow(p+Vector2.UP*h*0.5, tint, h)
 					for i in range(-1, 2):
 						var length := h if i == 0 else 4+(value >> (4+i))%8
@@ -192,6 +198,7 @@ func mushroom(p: Vector2, scale_factor: float, code: int):
 	var pulse := 0.5+0.5*sin(nature.clock*1.7+p.x)
 	draw_set_transform(p, 0, Vector2.ONE*scale_factor)
 	var cap := Vector2(1,-10)
+	nature.request_light(p+cap*scale_factor,tint)
 	glow(cap,tint,12+pulse*2)
 	draw_colored_polygon([Vector2(-3,1),Vector2(-1,-5),Vector2(-2,-11),Vector2(3,-11),Vector2(2,-4),Vector2(3,1)], Color("#af8d96"))
 	draw_line(Vector2(-1,0),Vector2(0,-9),Color("#ffe7c0"),2,true)
@@ -229,10 +236,87 @@ func dripstone(p: Vector2, side: int, height: int, code: int):
 	for i in 3:
 		var w := 6-i*1.4
 		draw_line(Vector2(-w,1+i*2),Vector2(w,2+i*2),Color("#987050"),1,true)
-	if side > 0:
-		var drop := fposmod(nature.clock*0.4+code%10*0.1,1.0)
-		draw_circle(tip+Vector2(0,1+pow(drop,6)*12),1.2,Color(0.6,0.88,1,1-pow(drop,4)))
 	draw_set_transform(Vector2.ZERO)
+	if side > 0:
+		drip(p+tip,code)
+
+func draw_motes():
+	var center: Vector2 = nature.player.position + Vector2.UP*17
+	if center.y < 650:
+		return
+	var time: float = nature.clock
+	var anchor := Vector2i((center/40).floor())
+	for i in range(-3,4):
+		for j in range(-2,3):
+			var cell := anchor+Vector2i(i,j)
+			var code := hash(cell)
+			var p := Vector2(cell*40)+Vector2(code%40,(code>>8)%40)
+			p += Vector2(sin(time*0.49+i+j)*8,cos(time*0.38+i-j)*6)
+			var alpha := 1.0-smoothstep(28,108,p.distance_to(center))
+			if alpha <= 0 or terrain.is_solid(int(p.x),int(p.y)) or nature.water.has_water(int(p.x),int(p.y)):
+				continue
+			alpha *= 0.47+0.28*sin(time*1.6+code%100)
+			draw_circle(p,0.45+0.18*(code%3),Color(1,0.87,0.64,alpha),true,-1,true)
+
+# Only draw a spring where an uninterrupted shaft ends in a pool.
+func draw_cascade(x: int, y: int, code: int) -> bool:
+	if x < 3 or x >= terrain.WIDTH-3:
+		return false
+	for bottom in range(y,mini(y+128,terrain.HEIGHT)):
+		if nature.water.has_water(x,bottom):
+			if bottom-y < 23 or not nature.water.has_water(x-2,bottom) or not nature.water.has_water(x+2,bottom):
+				return false
+			var pool := Vector2(x,bottom)
+			var source := Vector2(x,y)
+			var mist := Color("#a1efff")
+			draw_line(source,pool,Color("#4cb1d64a"),4)
+			for i in 9:
+				var phase := fposmod(nature.clock*1.35+code%61+i*0.387,1)
+				var pos := source.lerp(pool,phase*phase)
+				pos.x += sin(i*4.3)*1.5
+				mist.a = 0.32+0.38*phase
+				draw_line(pos,pos+Vector2.UP*minf(pos.y-y,phase*8),mist,0.8,true)
+				var spray := Vector2((i%5-2)*phase*4,-phase*(1-phase)*(9+i))
+				draw_circle(pool+spray,1.3-phase,Color(0.75,0.94,1,1-phase))
+			draw_line(pool-Vector2(6,0),pool+Vector2(6,0),Color("#c1f5ffad"),1)
+			return true
+		if terrain.is_solid(x,bottom) or nature.fluids.has(Vector2i(x,bottom)):
+			return false
+	return false
+
+# Decorative drops never create water cells or wake a resting lake.
+func drip(start: Vector2, code: int):
+	var x := int(start.x)
+	var y := int(start.y)
+	if nature.water.has_water(x,y) or terrain.is_solid(x,y) or nature.fluids.has(Vector2i(x,y)):
+		return
+	var period := 2.4+(code%17)*0.14
+	var t := fposmod(nature.clock+code%193*0.37,period)
+	var blue := Color("#a0e5ff")
+	if t < 0.8:
+		draw_circle(start+Vector2.DOWN*t,1.4*t,blue)
+		return
+	t -= 0.8
+	if t > 1.22:
+		return
+	var fall := 200*t*t
+	for d in range(1,mini(161,ceili(fall)+1)):
+		var wet: bool = nature.water.has_water(x,y+d)
+		if not wet and not terrain.is_solid(x,y+d) and not nature.fluids.has(Vector2i(x,y+d)):
+			continue
+		var age := t-sqrt(d/200.0)
+		if age < 0 or age > 0.32:
+			return
+		var hit := start+Vector2.DOWN*(d-1)
+		blue.a = 1-age/0.32
+		if wet:
+			draw_line(hit-Vector2.RIGHT*age*22,hit+Vector2.RIGHT*age*22,blue,0.75)
+		for side in [-1,1]:
+			draw_circle(hit+Vector2(side*age*16,age*(age*108-32)),0.85,blue)
+		return
+	if fall < 160:
+		var end := start+Vector2.DOWN*fall
+		draw_line(end,end+Vector2.UP*(1+t*3),blue,1.2,true)
 
 func crystal(p: Vector2, axis: Vector2, tint: Color):
 	var side := axis.orthogonal().normalized()*2.6

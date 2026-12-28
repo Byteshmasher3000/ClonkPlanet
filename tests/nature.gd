@@ -19,6 +19,17 @@ func run():
 	assert(n.flight_height(100) == 120)
 	water.remove_water(107,120)
 	assert(n.flight_height(100) == ceiling)
+	# Einzelne Tropfen schlafen auf ebenem Boden und reagieren auf Druck.
+	for x in range(99,102):
+		terrain.set_terrain_material(x,121,terrain.MaterialType.STEIN)
+	assert(water.add_water(100,120))
+	water.simulate_water()
+	assert(water.has_water(100,120) and not water.active_pixels.has(Vector2i(100,120)))
+	assert(water.add_water(100,119))
+	assert(water.active_pixels.has(Vector2i(100,120)))
+	assert(water.get_flow_target(Vector2i(100,120)) != Vector2i(100,120))
+	water.remove_water(100,119)
+	water.remove_water(100,120)
 	var point: Vector2i = n.caves.fossil_anchor(Vector2i(3,12))
 	terrain.set_terrain_material(point.x,point.y,terrain.MaterialType.ERDE)
 	assert(n.caves.fossils.is_empty())
@@ -56,10 +67,32 @@ func run():
 	water.active_pixels.erase(lake)
 	n.hour = 0.0
 	n.update_light()
+	assert(n.lamps[0].enabled)
+	for i in 12:
+		n.request_light(Vector2(i*50,1300),Color.CYAN)
+	n.update_light()
+	assert(n.lamps.size() == 8 and n.lamps.back().enabled)
 	n.phase_changes()
 	assert(terrain.get_terrain_material(lake.x,lake.y) == terrain.MaterialType.EIS and not water.water_pixels.has(lake))
 	n.hour = 12.0
 	n.update_light()
+	assert(not n.lamps[0].enabled and not n.lamps.back().enabled)
+	var old_position: Vector2 = n.player.position
+	n.player.position = Vector2(500,1517)
+	for x in range(500,553):
+		terrain.set_terrain_material(x,1500,terrain.MaterialType.LUFT)
+	terrain.set_terrain_material(520,1500,terrain.MaterialType.STEIN)
+	n.update_light()
+	assert(n.lamps[0].shadow_enabled)
+	var wall: float = n.rock_mask.occluder.polygon[0].x
+	terrain.set_terrain_material(520,1500,terrain.MaterialType.LUFT)
+	assert(n.shadow_dirty)
+	n.clock += 0.1
+	n.update_light()
+	assert(n.rock_mask.occluder.polygon[0].x > wall)
+	n.player.position = old_position
+	n.update_light()
+	assert(not n.lamps[0].shadow_enabled)
 	n.phase_changes()
 	assert(water.water_pixels.has(lake) and not terrain.is_solid(lake.x,lake.y))
 	var hot_spot := Vector2i(3500,120)
@@ -110,18 +143,23 @@ func run():
 	n.remaining = 0.1
 	n._process(1.0)
 	assert(n.hour<1 and n.weather==1 and n.daylight==0)
+	assert(n.snowing(3600) and not n.snowing(1400))
+	var drift_before: float = n.cloud_drift
 	n._process(1.5)
+	assert(n.cloud_drift > drift_before+1.5)
 	assert(n.wind > 0.0)
 	var rain_angle: float = tree.weather_angle()
 	n.wind = 2.0
 	assert(is_equal_approx(tree.weather_angle(),rain_angle*2))
 	n.advance_weather(0.5)
 	assert(n.weather == 0 and n.remaining >= 140)
+	assert(not n.snowing(3600))
 	n.advance_weather(0.0)
 	n.advance_weather(0.1)
 	n.next_bolt = 0.1
 	n._process(1.0)
 	assert(n.weather==2 and n.flash>0)
+	assert(n.snowing(3600))
 	var p := Vector2i(250,110)
 	n.fluids[p] = n.LAVA
 	n.register_fluid(p)

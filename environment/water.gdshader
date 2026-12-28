@@ -1,6 +1,8 @@
 shader_type canvas_item;
 
 varying vec2 world_px;
+uniform vec4 sky_light;
+uniform vec4 reflection : source_color;
 
 void vertex() {
 	world_px = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
@@ -31,6 +33,13 @@ void fragment() {
 		sin(0.44 * p.y + 0.4 * swell - 1.4 * t));
 	col += vec3(0.08, 0.14, 0.14) * (1.0 - smoothstep(0.0, 0.19, caustic)) * (1.0 - 0.75 * depth);
 	col = mix(col, vec3(0.80, 1.0, 0.99), crest * (0.56 + glint * 0.44));
+	if (p.y < 780.0 && depth < 0.99) {
+		float spread = max(1.0, sky_light.y) * (1.3 + depth * 2.8);
+		float ripple = sin(p.y * 1.8 + t * 1.7) * (0.25 + depth);
+		float stripe = 1.0 - smoothstep(0.05, 1.0, abs((p.x - sky_light.x) / spread + ripple));
+		float shine = stripe * (0.37 + glint * 0.63) * (1.0 - depth * 0.87);
+		col = mix(col, reflection.rgb, (shine + 0.10 * sky_light.w) * (1.0 - sky_light.z));
+	}
 	float alpha = 0.78 + 0.17 * crest + 0.07 * depth;
 	COLOR = vec4(col, alpha * (1.0 - 0.88 * trough * (1.0 - a)));
 }
