@@ -12,7 +12,7 @@ enum ItemType {
 	ERDE,
 	SETZLING,
 	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
-	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER
+	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL
 }
 
 const GRAVITY = 600.0
@@ -253,6 +253,11 @@ static func draw_icon(canvas: CanvasItem, kind: int):
 				var v = Vector2.RIGHT.rotated(i * PI / 4) * 5
 				canvas.draw_line(-v, v, Color("#88a1ad"), 3)
 			canvas.draw_circle(Vector2.ZERO, 2, Color("#273342"))
+		ItemType.SILBER, ItemType.KUPFER, ItemType.SCHWEFEL:
+			var mineral: Color = [Color("#d3eaff"), Color("#ef8747"), Color("#ddec46")][kind - ItemType.SILBER]
+			canvas.draw_colored_polygon([Vector2(-6, 2), Vector2(-3, -4), Vector2(3, -5), Vector2(6, 2), Vector2(1, 5)], mineral.darkened(0.35))
+			canvas.draw_colored_polygon([Vector2(-5, 1), Vector2(-3, -4), Vector2(3, -5), Vector2(1, 2)], mineral)
+			canvas.draw_line(Vector2(-3, -3), Vector2(2, -4), mineral.lightened(0.6), 1.5)
 		ItemType.EISEN:
 			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(-2, -5),
 				Vector2(4, -3), Vector2(5, 2), Vector2(1, 5), Vector2(-4, 3)]), Color("#ac6148"))
@@ -441,7 +446,7 @@ func get_buoyancy() -> float:
 		ItemType.BRETT:
 			return 1400.0
 
-		ItemType.STEIN, ItemType.EISEN:
+		ItemType.STEIN, ItemType.EISEN, ItemType.SILBER, ItemType.KUPFER, ItemType.SCHWEFEL:
 			return 250.0
 
 		ItemType.GOLD:

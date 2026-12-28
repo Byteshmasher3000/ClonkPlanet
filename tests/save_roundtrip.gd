@@ -50,11 +50,17 @@ func run():
 	cart.cargo[7] = 2
 	cart.cargo[9] = 3
 	player.iron_buffer = 57
+	player.silber_buffer = 27
+	player.kupfer_buffer = 83
+	player.schwefel_buffer = 1
+	cart.cargo[cart.CARGO_TYPES.find(player.Goods.KUPFER)] = 2
 	player.fall_jump_used = true
 	world.spawn_item(player.ITEM_IRON, Vector2(63, 24))
 	var warehouse = get_tree().get_first_node_in_group("warehouses")
 	warehouse.charges.append(214.5)
 	warehouse.pumps = 2
+	warehouse.silver = 1
+	warehouse.sulfur = 1
 	warehouse.stored_earth = 3
 	warehouse.stored_iron = 5
 	warehouse.stored_wood = 14

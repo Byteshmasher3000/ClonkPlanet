@@ -31,6 +31,11 @@ func run():
 	player.swing_at(0.23, target)
 	assert(player.iron_buffer == 0)
 	assert(get_tree().get_nodes_in_group("items").back().item_type == player.ITEM_IRON)
+	for mineral in ["SILBER", "KUPFER", "SCHWEFEL"]:
+		var pixels := {}
+		pixels[terrain.MaterialType[mineral]] = 100
+		player.credit_mining(0, pixels, player)
+		assert(get_tree().get_nodes_in_group("items").back().item_type == player.Goods[mineral])
 	player.handle_digging(0.01)
 	player.selected_slot = 0
 	terrain.set_terrain_material(100, 60, terrain.MaterialType.ERDE)
@@ -154,6 +159,8 @@ func check_landscape(world, player, terrain):
 	assert(deposits.get(terrain.MaterialType.EISEN) == 48)
 	assert(deposits.get(terrain.MaterialType.KOHLE) == 48)
 	assert(deposits.get(terrain.MaterialType.GOLD) == 24)
+	for ore in [terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL]:
+		assert(deposits.get(ore) == 24)
 	assert(deposits.get(terrain.MaterialType.STEIN) == 360)
 	assert(gold > 0 and coal > 0)
 	var event := InputEventMouseButton.new()

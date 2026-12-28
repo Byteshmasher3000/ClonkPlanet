@@ -17,6 +17,7 @@ var network_timer := 0.0
 
 @onready var world = get_parent()
 @onready var player = $"../Player"
+@onready var terrain = $"../Terrain"
 @onready var power = $"../PowerManager"
 
 
@@ -252,27 +253,37 @@ func remove_invalid_cables():
 # Kabelkurve berechnen
 func get_cable_points(
 	start: Vector2,
-	end: Vector2
+	end: Vector2,
+	paint_posts := false
 ) -> PackedVector2Array:
-
-	var points := PackedVector2Array()
-
-	var sag = minf(
-		start.distance_to(end) * 0.15,
-		30.0
-	)
-
-	for i in range(25):
-
-		var t = float(i) / 24.0
-
-		var pos = start.lerp(end, t)
-
-		pos.y += sin(t * PI) * sag
-
-		points.append(pos)
-
+	var points := PackedVector2Array([start])
+	var spans := clampi(ceili(absf(end.x - start.x) / 82.0), 1, 5)
+	for i in range(1, spans):
+		var anchor := start.lerp(end, float(i) / spans).round()
+		var x := int(anchor.x)
+		var y := int(anchor.y)
+		# Follow the local floor, including excavated tunnels.
+		while y > anchor.y - 36 and terrain.is_solid(x, y):
+			y -= 1
+		while y < anchor.y + 82 and not terrain.is_solid(x, y):
+			y += 1
+		if not terrain.is_solid(x, y) or terrain.is_solid(x, y - 1):
+			continue
+		var height := 42
+		for h in range(2, 43):
+			if terrain.is_solid(x, y - h):
+				height = h - 2
+				break
+		if height < 16:
+			continue
+		var top := Vector2(x, y - height)
+		points.append(top)
+		if paint_posts:
+			preload("res://power/pole.gd").draw_post(self, to_local(top), height)
+	points.append(end)
 	return points
+
+
 
 
 # Kabel mit rechter Maustaste entfernen
@@ -404,7 +415,7 @@ func _draw():
 
 		var points = get_cable_points(
 			get_connection_position(cable["a"]),
-			get_connection_position(cable["b"])
+			get_connection_position(cable["b"]), true
 		)
 
 		var local_points := PackedVector2Array()
@@ -416,13 +427,13 @@ func _draw():
 		draw_polyline(
 			local_points,
 			Color("#34383E"),
-			3.0
+			2.0
 		)
 
 		draw_polyline(
 			local_points,
-			Color("#D5AD45"),
-			1.0
+			Color("#92734d"),
+			0.65
 		)
 
 	if player.selected_slot != CABLE_SLOT:

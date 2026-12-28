@@ -22,14 +22,18 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 
-func layout(bounds: Rect2):
-	position = bounds.position + Vector2(0, 120)
-	size = Vector2(160,80) if bounds.size.x >= 800 else Vector2(124,62)
+func layout(bounds: Rect2, touch: bool):
+	var diameter := 164.0 if bounds.size.x >= 880 else 116.0
+	size = Vector2.ONE * diameter
+	var clearance := 142 if touch else (62 if bounds.size.x < 880 else 0)
+	position = Vector2(bounds.position.x, bounds.end.y - diameter - clearance)
 	visible = enabled
 
 func map_point(point: Vector2) -> Vector2:
-	return point * size / Vector2(terrain.WIDTH, terrain.HEIGHT)
+	var uv := point / Vector2(terrain.WIDTH, terrain.HEIGHT)
+	return size * (Vector2(0.5, 0.5) + (uv - Vector2(0.5, 0.5)) * Vector2(0.76, 0.4))
 
 func refresh():
 	var data: PackedByteArray = terrain.materials
@@ -61,20 +65,49 @@ func _process(delta):
 	queue_redraw()
 
 func _draw():
-	var rect := Rect2(Vector2.ZERO, size)
-	draw_texture_rect(map_texture, rect, false)
+	var center := size * 0.5
+	var radius := center.x
+	var brass := Color("#ebc67b")
+	var ink := Color("#11202b")
+	draw_circle(center, radius, ink, true, -1, true)
+	var rim := PackedVector2Array()
+	var uv := PackedVector2Array()
+	# Extend the sky and bedrock into the curved caps without cropping the map.
+	for i in 96:
+		var offset := Vector2.RIGHT.rotated(TAU * i / 96) * radius * 0.87
+		rim.append(center + offset)
+		uv.append(Vector2(0.5, 0.5) + offset / (size * Vector2(0.76, 0.4)))
+	draw_polygon(rim, PackedColorArray([Color.WHITE]), uv, map_texture)
 	for building in get_tree().get_nodes_in_group("buildings"):
 		draw_rect(Rect2(map_point(building.position)-Vector2(1,3), Vector2(3,3)), Color("#ffca63"))
 	var camera := get_viewport().get_camera_2d()
 	if camera:
-		var extent := map_point(get_viewport_rect().size / camera.zoom)
+		var extent := map_point(get_viewport_rect().size / camera.zoom) - map_point(Vector2.ZERO)
 		draw_rect(Rect2(map_point(camera.get_screen_center_position()) - extent/2, extent), Color("#ffffffbf"), false, 1)
 	for actor in [hud.player, world.get_node_or_null("Partner")]:
 		if actor:
 			var point := map_point(actor.position)
 			draw_circle(point, 3.5, Color("#102131"))
 			draw_circle(point, 2.5, Color.WHITE if actor == hud.player else Color.CYAN)
-	draw_rect(rect, Color("#91b3c9"), false, 2)
+	for ring in [0.87, 0.98]:
+		draw_arc(center, radius * ring, 0, TAU, 96, brass, 1.5, true)
+	for i in 48:
+		var axis := Vector2.UP.rotated(TAU * i / 48)
+		var inner := 0.88 if i % 3 == 0 else 0.92
+		draw_line(center + axis * radius * inner, center + axis * radius * 0.96, brass, 1, true)
+	for i in 4:
+		var axis := Vector2.UP.rotated(PI * i / 2)
+		var base := center + axis * radius * 0.88
+		var wing := axis.orthogonal() * radius * 0.075
+		var tip := base + axis * radius * 0.115
+		var tail := base - axis * radius * 0.1
+		draw_colored_polygon([tip, base + wing, tail], Color("#eb6045") if i == 0 else brass)
+		draw_colored_polygon([tip, base - wing, tail], Color("#fff1bc"))
+	for i in [0, 2]:
+		var label := "N" if i == 0 else "S"
+		var font := ThemeDB.fallback_font
+		var pos := center + Vector2(-12, radius * (i - 1) * 0.65 + 4)
+		draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_CENTER, 24, 12, brass)
 
 func handle_key(key: int) -> bool:
 	if key == KEY_0:

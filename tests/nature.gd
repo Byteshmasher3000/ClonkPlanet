@@ -83,7 +83,10 @@ func run():
 	var rain_angle: float = tree.weather_angle()
 	n.wind = 2.0
 	assert(is_equal_approx(tree.weather_angle(),rain_angle*2))
-	n.remaining = 0.1
+	n.advance_weather(0.5)
+	assert(n.weather == 0 and n.remaining >= 140)
+	n.advance_weather(0.0)
+	n.advance_weather(0.1)
 	n.next_bolt = 0.1
 	n._process(1.0)
 	assert(n.weather==2 and n.flash>0)

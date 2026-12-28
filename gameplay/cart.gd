@@ -12,6 +12,8 @@ const STEP_HEIGHT = 6
 const INTERACTION_REACH = 36.0
 const MAX_HANDLE_DISTANCE = 42.0
 
+# Die ersten 13 Frachtplätze bleiben mit alten Spielständen kompatibel.
+const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22]
 const ITEM_NAMES = [
 	"Stein",
 	"Gold",
@@ -19,7 +21,7 @@ const ITEM_NAMES = [
 	"Brett",
 	"Ziegel",
 	"Goldbarren",
-	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil"
+	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel"
 ]
 
 const ITEM_COLORS = [
@@ -29,10 +31,11 @@ const ITEM_COLORS = [
 	Color("#D6A579"),
 	Color("#B75E43"),
 	Color("#FFE394"),
-	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")
+	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad"),
+	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46")
 ]
 
-var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 enum Model { HAND, MOTOR, BOAT }
 var model := 0
@@ -47,7 +50,7 @@ func transfer():
 		if depot.is_queued_for_deletion() or global_position.distance_to(depot.global_position) > 48:
 			continue
 		for i in cargo.size():
-			if cargo[i] > 0 and depot.change_stock(i, 1):
+			if cargo[i] > 0 and depot.change_stock(CARGO_TYPES[i], 1):
 				cargo[i] -= 1
 				depot.queue_redraw()
 				return
@@ -57,10 +60,11 @@ func transfer():
 			continue
 		if global_position.distance_to(item.global_position) > 26:
 			continue
-		if item.item_type >= cargo.size():
+		var slot := CARGO_TYPES.find(item.item_type)
+		if slot < 0:
 			continue
 		var amount := mini(CAPACITY - get_total_cargo(), item.stack_count)
-		cargo[item.item_type] += amount
+		cargo[slot] += amount
 		item.stack_count -= amount
 		if item.stack_count == 0:
 			item.queue_free()
@@ -429,7 +433,7 @@ func load_item():
 		return
 
 	var item = player.carried_item
-	var type = item.item_type
+	var type := CARGO_TYPES.find(item.item_type)
 
 	if type < 0 or type >= cargo.size():
 		return
@@ -444,7 +448,7 @@ func load_item():
 # Gegenstand ausladen
 func unload_item():
 
-	if player.slot_for(selected_cargo) < 0:
+	if player.slot_for(CARGO_TYPES[selected_cargo]) < 0:
 
 		show_status("Inventar voll")
 		return
@@ -460,7 +464,7 @@ func unload_item():
 	)
 
 	var item = world.spawn_item(
-		selected_cargo,
+		CARGO_TYPES[selected_cargo],
 		spawn_pos
 	)
 
@@ -661,12 +665,12 @@ func draw_cargo():
 func draw_cargo_display():
 
 	draw_rect(
-		Rect2(-67, -220, 134, 182),
+		Rect2(-67, -250, 134, 212),
 		Color("#202830EE")
 	)
 
 	draw_rect(
-		Rect2(-67, -220, 134, 182),
+		Rect2(-67, -250, 134, 212),
 		Color("#E7C56D"),
 		false,
 		1.0
@@ -675,7 +679,7 @@ func draw_cargo_display():
 	draw_info_line(
 		["Lore", "Motorlore", "Boot"][model] + ": " + str(get_total_cargo())
 		+ "/" + str(CAPACITY),
-		-208,
+		-238,
 		Color.WHITE
 	)
 
@@ -689,7 +693,7 @@ func draw_cargo_display():
 		draw_info_line(
 			prefix + ITEM_NAMES[i]
 			+ ": " + str(cargo[i]),
-			-196 + i * 10,
+			-226 + i * 10,
 			Color("#A0A4AC") if i == 6 else ITEM_COLORS[i]
 		)
 
@@ -757,7 +761,7 @@ func get_cargo_weight() -> float:
 		1.5,  # Kohle
 		1.0,  # Erde
 		0.5,  # Setzling
-		4.0, 3.0, 2.0, 2.0  # Erz, Barren, Werkzeug, Bauteil
+		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5  # Erz, Barren, Werkzeug, Bauteil
 	]
 
 	var total := 0.0

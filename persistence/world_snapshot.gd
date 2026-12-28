@@ -19,7 +19,7 @@ const SCENES = {
 }
 const FIELDS = {
 	"fluid_station": "kind amount valves branch_a branch_b",
-	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer coal_buffer brick_mining_buffer",
+	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
 	"BuildManager": "selected_building build_mode",
 	"BuildingManager": "check_timer",
@@ -31,7 +31,7 @@ const FIELDS = {
 	"transport": "mode depth direction",
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
@@ -145,15 +145,17 @@ static func valid_fields(node, kind, values) -> bool:
 	if kind == "Player" and not values.has("sand_buffer"):
 		values.sand_buffer = 0
 		values.snow_buffer = 0
-	if kind == "Player" and not values.has("iron_buffer"):
-		values.iron_buffer = 0
+	if kind == "Player":
+		for field in ["iron_buffer", "silber_buffer", "kupfer_buffer", "schwefel_buffer"]:
+			if not values.has(field):
+				values[field] = 0
 	if kind == "item" and not values.has("charge"):
 		values.charge = 0.0
 	if kind == "warehouse":
 		if not values.has("charges"):
 			values.charges = node.charges.duplicate()
 			values.pumps = 0
-		for field in ["ingots", "tools", "parts", "sand", "snow", "buckets", "water_buckets", "lava_buckets"]:
+		for field in ["ingots", "tools", "parts", "sand", "snow", "buckets", "water_buckets", "lava_buckets", "silver", "copper", "sulfur"]:
 			if not values.has(field):
 				values[field] = 0
 		if not values.has("stored_iron"):
@@ -242,7 +244,7 @@ static func validate(world, state: Dictionary) -> bool:
 		if record.kind == "cart":
 			if record.values.model not in range(3):
 				return false
-			if record.values.cargo.size() in [7, 8, 9, 10]:
+			if record.values.cargo.size() in [7, 8, 9, 10, 13]:
 				while record.values.cargo.size() < types:
 					record.values.cargo.append(0)
 			if record.values.cargo.size() != types or record.values.selected_cargo not in range(types):

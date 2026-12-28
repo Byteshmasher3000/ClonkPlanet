@@ -14,7 +14,7 @@ const ITEM_EARTH = 7
 const ITEM_COAL = 6
 const ITEM_SAPLING = 8
 const ITEM_IRON = 9
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer"]
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer", "Silber", "Kupfer", "Schwefel"]
 const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M", "B", "P"]
 const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 
@@ -25,6 +25,9 @@ var snow := 0
 var buckets := 0
 var water_buckets := 0
 var lava_buckets := 0
+var silver := 0
+var copper := 0
+var sulfur := 0
 var stored_stone := 0
 var stored_gold := 0
 var stored_wood := 0
@@ -50,7 +53,7 @@ func _ready():
 	queue_redraw()
 
 func get_total_stock() -> int:
-	return sand + snow + buckets + water_buckets + lava_buckets + charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
+	return silver + copper + sulfur + sand + snow + buckets + water_buckets + lava_buckets + charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
 
 func get_stock(type: int) -> int:
 	match type:
@@ -68,6 +71,9 @@ func get_stock(type: int) -> int:
 		13: return charges.size()
 		14: return pumps
 		19: return lava_buckets
+		20: return silver
+		21: return copper
+		22: return sulfur
 		18: return water_buckets
 		17: return buckets
 		16: return snow
@@ -97,6 +103,9 @@ func change_stock(type: int, amount: int) -> bool:
 		13: charges.resize(next_stock)
 		14: pumps = next_stock
 		19: lava_buckets = next_stock
+		20: silver = next_stock
+		21: copper = next_stock
+		22: sulfur = next_stock
 		18: water_buckets = next_stock
 		17: buckets = next_stock
 		16: snow = next_stock

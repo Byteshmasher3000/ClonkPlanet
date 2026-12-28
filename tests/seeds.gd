@@ -12,7 +12,12 @@ func run():
 		world.get_node("WaterGenerator").generate_water_world()
 		var state = SaveManager.Snapshot.capture(world)
 		assert(state.map_seed == value)
-		var lakes = world.get_node("WaterGenerator").lake_centers
+		var generator = world.get_node("WaterGenerator")
+		var lakes = generator.lake_centers
+		print("Seen ", lakes.size(), " Tauchzugänge ", generator.dives.size(), " Meer ", generator.sea)
+		assert(generator.sea.size.x >= 680 and generator.dives.size() == 4)
+		for mouth in generator.dives:
+			assert(world.get_node("Water").has_water(mouth.x, mouth.y + 5))
 		assert(lakes.size() == 6 and state.nature.fluids.size() <= 6000)
 		for center in lakes:
 			for dx in range(-20, 21):

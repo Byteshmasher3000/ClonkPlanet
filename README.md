@@ -21,7 +21,8 @@ und lass vorher die Lore los.
 ## Höhlen und unterirdische Seen
 
 Auf neuen Karten führen gewundene Gänge zu Kuppelhallen, übereinanderliegenden
-Galerien und schrägen Schächten. In den beiden oberen Höhlenebenen kannst du
+Galerien, verzweigten Kammern und schrägen Schächten. Länge, Steigung und Höhe
+der Gänge variieren. In den beiden oberen Höhlenebenen kannst du
 Wasserseen finden. In der tiefsten Ebene liegen Lavaseen. Die Lage hängt vom
 Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
@@ -82,9 +83,12 @@ Keine Portweiterleitung ins Internet einrichten.
 
 Eine neue Welt beginnt um 08:00 Uhr. Ein Spieltag dauert acht Minuten.
 Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom, Wetter und Temperatur.
-Im Pausenmenü steht die Zeit still. Regen hinterlässt Wasser in der Nähe
+Im Pausenmenü steht die Zeit still. Nach 150 Sekunden beginnt die erste
+Regenphase. Regen dauert 22 bis 38 Sekunden und geht mit 20 % Wahrscheinlichkeit
+in ein 12 bis 21 Sekunden langes Gewitter über. Danach bleibt es jeweils
+140 bis 240 Sekunden trocken. Regen hinterlässt Wasser in der Nähe
 der Spielfigur, Gewitter erhellen kurz die Landschaft. Bei Regen bewegen sich
-Stämme und Kronen im Wind. Böen treiben die Blätter mit. Tropfen erzeugen
+Stämme und Kronen im Wind, bei Gewitter schwingen sie stärker. Böen treiben die Blätter mit. Tropfen erzeugen
 Spritzer und kleine Wellen auf offenen Wasserflächen.
 
 | Gebiet von West nach Ost | Besonderheiten |
@@ -120,7 +124,7 @@ in einer frisch generierten Welt.
 
 ## Bedienung · Option D
 
-- **0** blendet die Minimap ein oder aus. Weiß markiert deine Figur, Türkis
+- **0** blendet die runde Minimap unten links ein oder aus. Weiß markiert deine Figur, Türkis
   den Partner, Gold die Gebäude. Der Rahmen zeigt den Kameraausschnitt.
 - **Bild ↑ / Bild ↓** oder **+ / −** vergrößern und verkleinern die Ansicht.
   **Pos1** stellt den Standardzoom von 1,5 wieder her. Das Mausrad bleibt für

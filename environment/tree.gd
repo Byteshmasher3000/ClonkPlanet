@@ -173,7 +173,8 @@ func finish_felling():
 # Baum zeichnen
 func weather_angle() -> float:
 	var gust: float = nature.wind_at(position.x)
-	return gust * (-0.042 + 0.035*sin(sway_phase*5) + 0.014*sin(sway_phase*9))
+	var bend := -0.048 + 0.025*sin(sway_phase*4) + 0.015*sin(sway_phase*9)
+	return gust * bend
 
 func _draw():
 	if is_cut:
@@ -194,7 +195,7 @@ func _draw():
 		angle = weather_angle() + 0.006 * sin(sway_phase * 2.0) + 0.003 * sin(sway_phase * 3.0)
 		if breeze_time > 0.0 and breeze_time < 2.2:
 			var phase := breeze_time / 2.2
-			angle += 0.042 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
+			angle += 0.014 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
 
 	draw_set_transform(
 		Vector2.ZERO,

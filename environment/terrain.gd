@@ -11,7 +11,7 @@ const CHUNK_SIZE = 128
 const ORE_COUNT := 120
 const STONE_COUNT := 360
 
-enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS }
+enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS, SILBER, KUPFER, SCHWEFEL }
 
 var map_seed: int = Worlds.map_seed
 var deposits := RandomNumberGenerator.new()
@@ -154,6 +154,9 @@ func generate_terrain():
 	if profile == Worlds.WEST:
 		for i in 12:
 			place_deposit(MaterialType.GOLD,true)
+	for ore in [MaterialType.SILBER, MaterialType.KUPFER, MaterialType.SCHWEFEL]:
+		for i in 24:
+			place_deposit(ore, i < 6)
 	for i in STONE_COUNT:
 		place_deposit(MaterialType.STEIN, i < 104)
 	if profile == Worlds.KNIGHTS:
@@ -233,6 +236,12 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			color = TOP[biome(x)]
 		MaterialType.STEIN:
 			color = Color("#777B80")
+		MaterialType.SILBER:
+			color = Color("#d3eaff")
+		MaterialType.KUPFER:
+			color = Color("#ef8747")
+		MaterialType.SCHWEFEL:
+			color = Color("#ddec46")
 		MaterialType.GOLD:
 			color = Color("#DCB74A")
 		MaterialType.ZIEGEL:

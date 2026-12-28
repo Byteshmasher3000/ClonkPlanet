@@ -153,7 +153,7 @@ func layout_hud() -> void:
 func arrange_controls(area: Rect2) -> void:
 	var bounds := area.grow(-8)
 	safe_bounds = bounds
-	minimap.layout(bounds)
+	minimap.layout(bounds, touch)
 	layout_frame = -1
 	var left := bounds.position.x
 	var top := bounds.position.y
@@ -182,7 +182,7 @@ func arrange_controls(area: Rect2) -> void:
 	pack_button.size = Vector2(cell * 3 - 4, 48)
 	pack_button.position = Vector2(right - pack_button.size.x, bottom - 48)
 	rooms.layout(bounds)
-	notification.position = Vector2(left, bottom - (174 if touch else 86))
+	notification.position = Vector2(minimap.position.x + minimap.size.x + 6, bottom - (174 if touch else 86))
 	var slot_scale := 0.94 if touch else 0.82
 	var width := 62 if touch else 54
 	if narrow:

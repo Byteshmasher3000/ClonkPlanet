@@ -6,7 +6,7 @@ const DAY := 480.0
 const WEATHER = ["Klar", "Regen", "Gewitter"]
 var hour := 8.0
 var weather := 0
-var remaining := 45.0
+var remaining := 150.0
 var flash := 0.0
 var next_bolt := 4.0
 var clock := 0.0
@@ -108,8 +108,7 @@ func _process(delta):
 	hour = fposmod(hour + 24.0 * delta / DAY,24.0)
 	remaining -= delta
 	if remaining <= 0:
-		weather = (weather + 1) % 3
-		remaining = randf_range(24,42) if weather else randf_range(55,105)
+		advance_weather(randf())
 	flash = maxf(0, flash-delta)
 	if weather == 2:
 		next_bolt -= delta
@@ -119,6 +118,19 @@ func _process(delta):
 	update_light()
 	sky.queue_redraw()
 	queue_redraw()
+
+func advance_weather(roll: float):
+	if weather == 0:
+		weather = 1
+		remaining = randf_range(22, 38)
+	elif weather == 1 and roll < 0.2:
+		weather = 2
+		remaining = randf_range(12, 21)
+		next_bolt = randf_range(1, 3)
+	else:
+		weather = 0
+		remaining = randf_range(140, 240)
+		flash = 0.0
 
 func update_light():
 	daylight = smoothstep(-0.2,0.28,sin((hour-6)*TAU/24))
@@ -134,19 +146,24 @@ func update_light():
 	var conditions: String = "Schnee" if weather == 1 and terrain.profile == Worlds.SNOW else WEATHER[weather]
 	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,region,conditions,temperature(x)]
 
+func _exit_tree():
+	GameAudio.set_underground(false)
+
 func _physics_process(delta):
 	tick += delta
 	if tick < 0.12 or surface.is_empty():
 		return
 	tick = 0
 	step += 1
+	var depth: float = player.position.y - terrain.surface_height(int(player.position.x))
+	GameAudio.set_underground(depth > (114 if GameAudio.underground else 160))
 	settle_sand()
 	if step % 8 == 0:
 		phase_changes()
 		for tree in get_tree().get_nodes_in_group("trees"):
 			tree.check_fire(self,water)
 	simulate()
-	if weather and step % 3 == 0 and water.water_pixels.size() < 40000:
+	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		if terrain.profile == Worlds.SNOW and weather == 1:
 			var p := Vector2i(x,surface[x]-1)
@@ -391,7 +408,7 @@ func restore(data: Dictionary):
 	hour = data.get("hour",8.0)
 	weather = data.get("weather",0)
 	wind = float(weather)
-	remaining = data.get("remaining",45.0)
+	remaining = data.get("remaining",150.0)
 	clock = data.get("clock",0.0)
 	next_bolt = data.get("bolt",4.0)
 	flash = data.get("flash",0.0)

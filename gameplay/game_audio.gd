@@ -9,6 +9,8 @@ const TRACKS := [
 	"res://audio/kristallgrotte.mp3",
 ]
 var next_track := 0
+var underground := false
+var transition: Tween
 var music: AudioStreamPlayer
 var settings := ConfigFile.new()
 
@@ -33,14 +35,28 @@ func _ready() -> void:
 
 func play_next() -> void:
 	for attempt in TRACKS.size():
-		var path: String = TRACKS[next_track]
-		next_track = (next_track + 1) % TRACKS.size()
+		var path: String = TRACKS[2 if underground else next_track]
+		if not underground:
+			next_track = (next_track + 1) % 2
 		var stream := load(path) as AudioStream
 		if stream:
 			music.stream = stream
 			music.play()
 			return
 
+
+func set_underground(active: bool):
+	if active == underground:
+		return
+	underground = active
+	if not music:
+		return
+	if transition:
+		transition.kill()
+	transition = create_tween()
+	transition.tween_property(music, "volume_db", -48.0, 0.8)
+	transition.tween_callback(play_next)
+	transition.tween_property(music, "volume_db", 0.0, 1.4)
 
 func volume(channel: String) -> float:
 	return clampf(settings.get_value(channel, "volume", 35 if channel == MUSIC else 80), 0, 100)

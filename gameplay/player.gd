@@ -262,6 +262,9 @@ const ITEM_COAL = 6
 var stone_buffer := 0
 var gold_buffer := 0
 var iron_buffer := 0
+var silber_buffer := 0
+var kupfer_buffer := 0
+var schwefel_buffer := 0
 const ITEM_IRON = preload("res://gameplay/item.gd").ItemType.EISEN
 var coal_buffer := 0
 
@@ -651,7 +654,8 @@ func swing_at(delta: float, pointer: Vector2):
 		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE]
 	else:
 		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
-			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN, terrain.MaterialType.EIS]
+			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN, terrain.MaterialType.EIS,
+			terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL]
 	var removed: Dictionary
 	if tunneling:
 		removed = terrain.cut_tunnel(cut, allowed_materials)
@@ -676,6 +680,9 @@ func swing_at(delta: float, pointer: Vector2):
 		terrain.MaterialType.ERDE: Color("#ac6c40"), terrain.MaterialType.GRAS: Color("#91ad46"),
 		terrain.MaterialType.EIS: Color("#84d8fa"), terrain.MaterialType.SAND: Color("#f3cc78"), terrain.MaterialType.SCHNEE: Color("#e0f4ff"),
 		terrain.MaterialType.EISEN: Color("#d28b6a"),
+		terrain.MaterialType.SILBER: Color("#d3eaff"),
+		terrain.MaterialType.KUPFER: Color("#ef8747"),
+		terrain.MaterialType.SCHWEFEL: Color("#ddec46"),
 		terrain.MaterialType.STEIN: Color("#aeb6c5"), terrain.MaterialType.GOLD: Color("#ffca43"),
 		terrain.MaterialType.ZIEGEL: Color("#d37551"), terrain.MaterialType.KOHLE: Color("#454353")
 	}
@@ -692,6 +699,9 @@ func credit_mining(soil: int, removed: Dictionary, miner):
 	snow_buffer += int(removed.get(terrain.MaterialType.SCHNEE, 0)) + int(removed.get(terrain.MaterialType.EIS, 0))
 
 	# Rohstoffe zwischenspeichern
+	silber_buffer += int(removed.get(terrain.MaterialType.SILBER, 0))
+	kupfer_buffer += int(removed.get(terrain.MaterialType.KUPFER, 0))
+	schwefel_buffer += int(removed.get(terrain.MaterialType.SCHWEFEL, 0))
 	iron_buffer += int(removed.get(terrain.MaterialType.EISEN, 0))
 	stone_buffer += int(
 		removed.get(terrain.MaterialType.STEIN, 0)
@@ -1043,6 +1053,12 @@ func create_mined_items():
 
 		stone_buffer -= PIXELS_PER_ITEM
 
+	while silber_buffer >= PIXELS_PER_ITEM and spawn_mined_item(Goods.SILBER):
+		silber_buffer -= PIXELS_PER_ITEM
+	while kupfer_buffer >= PIXELS_PER_ITEM and spawn_mined_item(Goods.KUPFER):
+		kupfer_buffer -= PIXELS_PER_ITEM
+	while schwefel_buffer >= PIXELS_PER_ITEM and spawn_mined_item(Goods.SCHWEFEL):
+		schwefel_buffer -= PIXELS_PER_ITEM
 	while iron_buffer >= PIXELS_PER_ITEM:
 		if not spawn_mined_item(ITEM_IRON):
 			break
