@@ -40,6 +40,7 @@ var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
+var minimap = preload("res://ui/minimap.gd").new()
 var dialogs = preload("res://ui/dialogs.gd").new()
 var rooms = preload("res://ui/rooms.gd").new()
 
@@ -80,6 +81,7 @@ func _ready():
 	pack_button.add_theme_font_size_override("font_size", 13)
 	pack_button.pressed.connect(rooms.toggle_pack)
 	add_child(pack_button)
+	add_child(minimap)
 	add_child(rooms)
 	add_child(dialogs)
 	create_save_menu()
@@ -150,6 +152,7 @@ func layout_hud() -> void:
 func arrange_controls(area: Rect2) -> void:
 	var bounds := area.grow(-8)
 	safe_bounds = bounds
+	minimap.layout(bounds)
 	layout_frame = -1
 	var left := bounds.position.x
 	var top := bounds.position.y
@@ -370,6 +373,9 @@ func _input(event: InputEvent) -> void:
 		update_movement()
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if not get_tree().paused and not player.inventory_open and not event.ctrl_pressed and minimap.handle_key(Bindings.logical(event)):
+		get_viewport().set_input_as_handled()
+		return
 	var quick: bool = event.ctrl_pressed and event.keycode in [KEY_F11, KEY_F12]
 	if get_tree().paused or (event.keycode not in [KEY_F1, KEY_ESCAPE] and not quick):
 		return
@@ -547,6 +553,9 @@ func create_hotbar():
 		var panel = create_panel(Vector2.ZERO, Vector2(60, 62))
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.gui_input.connect(select_tool.bind(i))
+		if i == 3:
+			panel.tooltip_text = "Reparieren: %s · Abriss: %s 1,5 s halten" % [Bindings.caption(KEY_R), Bindings.caption(KEY_X)]
+			Bindings.changed.connect(func(): panel.tooltip_text = "Reparieren: %s · Abriss: %s 1,5 s halten" % [Bindings.caption(KEY_R), Bindings.caption(KEY_X)])
 		slots.append(panel)
 
 		var number := create_label(panel, Bindings.caption(KEY_1 + i), Vector2(6, 3))

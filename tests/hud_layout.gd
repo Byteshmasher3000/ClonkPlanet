@@ -78,6 +78,9 @@ func run() -> void:
 	var hydro = preload("res://power/hydro.tscn").instantiate()
 	hydro.position = Vector2(1150, 400)
 	get_parent().add_child(hydro)
+	var tank = preload("res://buildings/fluid_station.tscn").instantiate()
+	tank.position = Vector2(1340,300)
+	get_parent().add_child(tank)
 	for group in rooms.TYPES:
 		var target = get_tree().get_first_node_in_group(group)
 		player.global_position = target.global_position

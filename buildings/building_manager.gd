@@ -1,5 +1,14 @@
 extends Node2D
 
+const Plan = preload("res://buildings/build_manager.gd").BuildingType
+const GROUP_PLAN = {
+	"warehouses": Plan.LAGERHAUS, "workshops": Plan.WERKSTATT,
+	"coal_power_plants": Plan.KOHLEKRAFTWERK, "hydro": Plan.WASSERKRAFT,
+	"wind_turbines": Plan.WINDRAD, "power_poles": Plan.STROMMAST
+}
+const DISMANTLE_TIME := 1.5
+var target: Node2D
+var dismantle_time := 0.0
 const CHECK_INTERVAL = 0.25
 const MIN_SUPPORT = 0.60
 const FOUNDATION_DAMAGE = 20.0
@@ -40,6 +49,11 @@ func _ready():
 
 func _process(delta):
 
+	if is_instance_valid(target):
+		if not get_window().has_focus() or not Bindings.held(KEY_X) or get_viewport().gui_get_hovered_control():
+			cancel_dismantle()
+		else:
+			advance_dismantle(delta, get_global_mouse_position())
 	check_timer += delta
 
 	if check_timer >= CHECK_INTERVAL:
@@ -164,7 +178,65 @@ func calculate_support(building: Node2D) -> float:
 
 
 # Tastatursteuerung
+func plan_id(node) -> int:
+	if node.is_in_group("fluid_stations"):
+		return Plan.WASSERTANK + node.kind
+	if node.is_in_group("transport"):
+		return Plan.AUFZUG + node.mode
+	if node.is_in_group("factories"):
+		return Plan.OFEN + node.model
+	for group in GROUP_PLAN:
+		if node.is_in_group(group):
+			return GROUP_PLAN[group]
+	return -1
+
+func find_target(point: Vector2) -> Node2D:
+	if player.is_dead or player.inventory_open or is_instance_valid(player.inside) or player.carried_item or player.selected_slot != 3 or build_manager.build_mode:
+		return null
+	var closest: Node2D
+	var distance := INF
+	for group in ["buildings", "transport", "power_poles", "fluid_stations"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node.is_queued_for_deletion() or plan_id(node) < 0 or player.global_position.distance_to(node.global_position) > REPAIR_REACH:
+				continue
+			var offset: Vector2 = point - node.global_position
+			var width := 36 if group == "buildings" else 14
+			var height := 85 if group == "buildings" else 38
+			if absf(offset.x) <= width and offset.y >= -height and offset.y <= 4 and offset.length() < distance:
+				closest = node
+				distance = offset.length()
+	return closest
+
+func cancel_dismantle():
+	target = null
+	dismantle_time = 0.0
+
+func advance_dismantle(delta: float, point: Vector2):
+	if not is_instance_valid(target) or find_target(point) != target:
+		cancel_dismantle()
+		return
+	var partner = world.get_node_or_null("Partner")
+	if partner and partner.inside == target:
+		show_status("Gebäude besetzt")
+		cancel_dismantle()
+		return
+	if (target.is_in_group("workshops") or target.is_in_group("factories")) and target.production_active:
+		show_status("Produktion läuft")
+		cancel_dismantle()
+		return
+	if target.is_in_group("fluid_stations") and target.amount > 0:
+		show_status("Tank zuerst leeren")
+		cancel_dismantle()
+		return
+	dismantle_time += delta
+	if dismantle_time >= DISMANTLE_TIME:
+		var building := target
+		cancel_dismantle()
+		destroy_building(building, true)
+
 func _input(event):
+	if event is InputEventKey and not event.pressed and Bindings.logical(event) == KEY_X:
+		cancel_dismantle()
 	if is_instance_valid(player.inside):
 		return
 
@@ -181,6 +253,11 @@ func _input(event):
 
 		if event.pressed and not event.echo:
 
+			if Bindings.logical(event) == KEY_X and not get_viewport().gui_get_hovered_control():
+				cancel_dismantle()
+				target = find_target(get_global_mouse_position())
+				if not target:
+					show_status("Auf ein nahes Gebäude zeigen")
 			if Bindings.logical(event) == KEY_R:
 				repair_nearest_building()
 
@@ -340,7 +417,7 @@ func find_repair_material(
 
 
 # Gebaeude zerstoeren
-func destroy_building(building: Node2D):
+func destroy_building(building: Node2D, manual := false):
 
 	# Verhindert doppelte Bergung beim erneuten Aufruf.
 	if not is_instance_valid(building) or building.is_queued_for_deletion():
@@ -419,6 +496,13 @@ func destroy_building(building: Node2D):
 		spawn_salvage(0, origin)
 		spawn_salvage(3, origin)
 
+	# Bei weiteren Bauplänen die Hälfte je Material abrunden.
+	if manual and not (building.is_in_group("warehouses") or building.is_in_group("workshops") or is_coal_plant):
+		var recipe: Dictionary = build_manager.PLANS[plan_id(building)][1]
+		for id in recipe:
+			for i in floori(recipe[id] * 0.5):
+				spawn_salvage(id, origin)
+
 	# Einsturzpartikel
 	var debris_color := Color("#A57849")
 
@@ -441,18 +525,22 @@ func destroy_building(building: Node2D):
 
 	building_states.erase(building)
 
+	if building.is_in_group("fluid_stations"):
+		building.detach()
 	building.queue_free()
 
-	if building.is_in_group("power_producers") or building.is_in_group("power_consumers") or is_battery:
+	if building.is_in_group("power_producers") or building.is_in_group("power_consumers") or is_battery or building.is_in_group("power_poles"):
 		# KabelManager ignoriert zur Loeschung vorgemerkte Anlagen.
 		# Netz sofort neu berechnen; _exit_tree meldet das Objekt ab.
 		var cable_manager = world.get_node_or_null("CableManager")
 
 		if is_instance_valid(cable_manager):
+			if cable_manager.selected_connection == building:
+				cable_manager.selected_connection = null
 			cable_manager.remove_invalid_cables()
 			cable_manager.update_networks()
 
-	show_status("Gebaeude eingestuerzt")
+	show_status("Abgebaut" if manual else "Gebäude eingestürzt")
 
 
 # Gegenstaende beim Einsturz erzeugen
@@ -555,6 +643,12 @@ func show_status(content: String):
 
 # Anzeigen und Beschaedigungen zeichnen
 func _draw():
+	if is_instance_valid(target) and not target.is_queued_for_deletion():
+		var marker := to_local(target.global_position) - Vector2(40,54)
+		var label: String = build_manager.PLANS[plan_id(target)][0]
+		draw_rect(Rect2(marker,Vector2(80,18)),Color("#202830ee"))
+		draw_string(ThemeDB.fallback_font,marker+Vector2(0,10),label,HORIZONTAL_ALIGNMENT_CENTER,80,8)
+		draw_rect(Rect2(marker+Vector2(0,14),Vector2(80*dismantle_time/DISMANTLE_TIME,4)),Color("#ff825a"))
 
 	for building in building_states.keys():
 

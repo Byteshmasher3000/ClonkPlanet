@@ -27,7 +27,9 @@ static func in_front(building: Node2D, player: Node2D) -> bool:
 	if absf(feet.y) > 10:
 		return false
 	var half_width := 32
-	if building.is_in_group("workshops"):
+	if building.is_in_group("fluid_stations"):
+		half_width = 16
+	elif building.is_in_group("workshops"):
 		half_width = 37
 	elif building.is_in_group("coal_power_plants"):
 		half_width = 40

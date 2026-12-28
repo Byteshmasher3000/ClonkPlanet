@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://buildings/fluid_station.gd" id="1"]
+
+[node name="FluidStation" type="Node2D" groups=["fluid_stations"]]
+z_index = -1
+script = ExtResource("1")

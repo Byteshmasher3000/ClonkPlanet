@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER
 }
 
 const Materials = preload("res://gameplay/materials.gd")
@@ -19,6 +19,10 @@ const PLANS = {
 	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
 	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
 	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
+	BuildingType.WASSERTANK: ["Wassertank", {10: 2, 3: 2}],
+	BuildingType.LAVATANK: ["Lavatank", {10: 3, 4: 4}],
+	BuildingType.OELTANK: ["Öltank", {10: 3, 3: 1}],
+	BuildingType.VERTEILER: ["Rohrverteiler", {10: 1, 12: 1}],
 	BuildingType.STROMMAST: ["Strommast", {3: 2, 10: 1}],
 	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
@@ -163,6 +167,8 @@ func get_building_name() -> String:
 
 
 func equipment_height() -> int:
+	if selected_building >= BuildingType.WASSERTANK:
+		return 18 if selected_building == BuildingType.VERTEILER else 38
 	if selected_building == BuildingType.STROMMAST:
 		return 37
 	return 4 if selected_building == BuildingType.BAND else 24
@@ -243,8 +249,9 @@ func update_preview():
 			for y in range(base.y - height, base.y):
 				if not terrain.is_inside(x, y) or terrain.is_solid(x, y):
 					return
-		for rig in get_tree().get_nodes_in_group("transport") + get_tree().get_nodes_in_group("power_poles"):
-			if rig.global_position.distance_to(preview_position) < 16:
+		for rig in get_tree().get_nodes_in_group("transport") + get_tree().get_nodes_in_group("power_poles") + get_tree().get_nodes_in_group("fluid_stations"):
+			var clearance := 36 if rig.is_in_group("fluid_stations") or selected_building >= BuildingType.WASSERTANK else 16
+			if rig.global_position.distance_to(preview_position) < clearance:
 				return
 		can_build = stock.enough(costs())
 		status_text = "Linksklick: Bauen" if can_build else "Baumaterial fehlt"
@@ -426,6 +433,9 @@ func place_building():
 
 	match selected_building:
 
+		BuildingType.WASSERTANK, BuildingType.LAVATANK, BuildingType.OELTANK, BuildingType.VERTEILER:
+			building = preload("res://buildings/fluid_station.tscn").instantiate()
+			building.kind = selected_building - BuildingType.WASSERTANK
 		BuildingType.STROMMAST:
 			building = preload("res://power/pole.tscn").instantiate()
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:

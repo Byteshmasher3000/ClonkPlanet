@@ -3,6 +3,7 @@ extends CanvasLayer
 const Item = preload("res://gameplay/item.gd")
 const Display = preload("res://ui/building_display.gd")
 const TYPES := {
+	"fluid_stations": "Rohranlage",
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
@@ -342,7 +343,18 @@ func enter():
 				option([KEY_U, KEY_I, KEY_O][i], ["Bretter · 1 Holz", "Ziegel · 2 Erde", "Barren · 2 Gold"][i], target.start_production.bind(i))
 				option([KEY_J, KEY_N, KEY_M][i], ITEMS[i+3], target.withdraw_product.bind(i+3))
 			option(KEY_F6, "Lore bauen", target.start_cart_production)
+		"fluid_stations":
+			title.text = "Rohrverteiler" if target.kind == target.SPLITTER else target.NAMES[target.kind] + "tank"
+			option(KEY_U, "Ventil", target.toggle.bind(0))
+			if target.kind == target.SPLITTER:
+				option(KEY_I, "Ventil B", target.toggle.bind(1))
+				option(KEY_F2, "Rohr A", start_hose.bind(0))
+				option(KEY_F3, "Rohr B", start_hose.bind(1))
+				option(KEY_F4, "Rohre trennen", target.disconnect_pipes)
+			elif target.kind in [0,1]:
+				option(KEY_E, "Metalleimer", target.use_bucket.bind(player))
 		"water_pumps":
+			option(KEY_U, "Flüssigkeit", target.cycle_fluid)
 			option(KEY_F2, "Einlass setzen", start_hose.bind(0))
 			option(KEY_F3, "Auslass setzen", start_hose.bind(1))
 			option(KEY_F4, "Modus", target.switch_mode)
@@ -557,11 +569,23 @@ func refresh(b):
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[i+3], stock]
 				keys[key].visible = stock > 0
 				keys[key].disabled = player.slot_for(i + 3) < 0 or stock == 0
+		"fluid_stations":
+			keys[KEY_U].text = Bindings.caption(KEY_U) + " · Ventil A " + ("schließen" if b.valves & 1 else "öffnen")
+			if b.kind == b.SPLITTER:
+				keys[KEY_I].text = Bindings.caption(KEY_I) + " · Ventil B " + ("schließen" if b.valves & 2 else "öffnen")
+				status.text = "A: %s   ·   B: %s   ·   max. 400 px" % ["frei" if b.branch_a == b.NONE else "verbunden", "frei" if b.branch_b == b.NONE else "verbunden"]
+			else:
+				if keys.has(KEY_E):
+					var change: int = b.bucket_delta(player)
+					keys[KEY_E].disabled = change == 0
+					keys[KEY_E].text = Bindings.caption(KEY_E) + " · " + ("Eimer füllen" if change < 0 else ("Eimer leeren" if change > 0 else "Metalleimer"))
+				status.text = "%s   ·   %d / %d px   ·   %d %%   ·   %s" % [b.NAMES[b.kind],b.amount,b.CAPACITY,100.0*b.amount/b.CAPACITY,"Offen" if b.valves & 1 else "Geschlossen"]
 		"water_pumps":
+			keys[KEY_U].text = Bindings.caption(KEY_U) + " · " + b.Station.NAMES[b.fluid]
 			keys[KEY_F4].text = "F4 · " + ("Bewässern" if b.irrigating else "Umpumpen")
 			keys[KEY_F10].text = "F10 · Ausschalten" if b.enabled else "F10 · Einschalten"
 			status.text = "%s   ·   %d E   ·   max. %d px" % [b.message_text if b.message_timer > 0 else b.status_text, b.requested_power, b.MAX_HOSE_LENGTH]
-			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else "F4 wechselt zur Bewässerung")
+			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else Bindings.caption(KEY_U) + " wechselt die Flüssigkeit · F4 bewässert")
 		"coal_power_plants":
 			status.text = "%d E   ·   Kohle %d / %d   ·   %d s Restzeit" % [b.current_power, b.stored_coal, b.CAPACITY, b.burn_remaining]
 			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(6)
@@ -611,12 +635,17 @@ func draw_hose():
 	var error = pump.endpoint_error(target, inlet)
 	var color: Color = hud.MINT if error.is_empty() else hud.CORAL
 	preview.draw_arc(port, pump.MAX_HOSE_LENGTH * camera.zoom.x, 0, TAU, 96, Color("#85d9ff99"), 2, true)
-	if not inlet and pump.irrigating:
+	if kind == "water_pumps" and not inlet and pump.irrigating:
 		preview.draw_circle(point, pump.SPRAY_RADIUS * camera.zoom.x, Color(color, 0.12))
 		preview.draw_arc(point, pump.SPRAY_RADIUS * camera.zoom.x, 0, TAU, 64, color, 2)
 	preview.draw_dashed_line(port, point, color, 3, 7)
 	preview.draw_circle(point, 11, color, false, 2, true)
-	hint.text = ("Einlass" if inlet else "Auslass") + " · " + ("Ziel anklicken" if error.is_empty() else error)
+	var label := ("Rohr A" if inlet else "Rohr B") if kind == "fluid_stations" else ("Einlass" if inlet else "Auslass")
+	var station = preload("res://buildings/fluid_station.gd").at(get_tree(),target,true)
+	var destination := "Ziel anklicken"
+	if station:
+		destination = "Verteiler" if station.kind == station.SPLITTER else station.NAMES[station.kind] + "tank"
+	hint.text = label + " · " + (destination if error.is_empty() else error)
 
 
 func place_hose(event):

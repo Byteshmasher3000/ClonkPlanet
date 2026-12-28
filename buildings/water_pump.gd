@@ -1,5 +1,20 @@
 extends Node2D
 
+const Station = preload("res://buildings/fluid_station.gd")
+var fluid := 0
+var inlet_link := false
+var outlet_link := false
+@onready var nature = $"../Nature"
+
+func cycle_fluid():
+	fluid = (fluid + 1) % Station.NAMES.size()
+	irrigating = false
+	stop_pumping("Aus")
+	message_timer = 0.0
+	if enabled:
+		update_pump()
+	queue_redraw()
+
 const POWER_DEMAND = 40.0
 const PIXELS_PER_SECOND = 120.0
 const CHECK_INTERVAL = 0.10
@@ -92,6 +107,8 @@ func make_circle_offsets(radius: int) -> Array[Vector2i]:
 
 func switch_mode():
 	irrigating = not irrigating
+	if irrigating:
+		fluid = 0
 	stop_pumping("Aus")
 	message_timer = 0.0
 	check_timer = 0.0
@@ -135,6 +152,9 @@ func get_hose_length(pos: Vector2i, is_intake: bool) -> float:
 
 
 func endpoint_error(pos: Vector2i, is_intake: bool) -> String:
+	var station = Station.at(get_tree(),pos,true)
+	if station:
+		pos = station.port()
 	if not terrain.is_inside(pos.x, pos.y):
 		return "Ausserhalb Welt"
 
@@ -172,9 +192,14 @@ func set_hose_endpoint(is_intake: bool, target: Vector2i):
 	# Bei einer gueltigen Aenderung alten Pumpfortschritt verwerfen.
 	# Dadurch kann keine gespeicherte Arbeitszeit auf die neue Leitung
 	# uebertragen werden.
+	var station = Station.at(get_tree(),target,true)
+	if station:
+		target = station.port()
 	if is_intake:
+		inlet_link = station != null
 		intake_position = target
 	else:
+		outlet_link = station != null
 		outlet_position = target
 
 	pumping = false
@@ -187,7 +212,7 @@ func set_hose_endpoint(is_intake: bool, target: Vector2i):
 	else:
 		status_text = "Aus"
 
-	show_message("Einlass gesetzt" if is_intake else "Auslass gesetzt", false)
+	show_message("Rohr angeschlossen" if station else ("Einlass gesetzt" if is_intake else "Auslass gesetzt"), false)
 
 
 # Auch eine ausgeschaltete Pumpe muss ihre Bedienhinweise anzeigen,
@@ -270,7 +295,7 @@ func find_intake_pixels(center: Vector2i, limit: int) -> Array[Vector2i]:
 
 		var pos: Vector2i = center + offset
 
-		if water.has_water(pos.x, pos.y):
+		if (fluid == 0 and water.has_water(pos.x, pos.y)) or (fluid != 0 and nature.fluids.get(pos) == fluid):
 
 			result.append(pos)
 
@@ -344,17 +369,56 @@ func update_pump():
 	var count := mini(floori(transfer_credit), MAX_TRANSFER_PER_STEP)
 	var search_count := maxi(1, count)
 
-	var sources := find_intake_pixels(intake, search_count)
+	var source_station = Station.at(get_tree(),intake) if inlet_link else null
+	var sink_station = Station.at(get_tree(),outlet) if outlet_link else null
+	if (inlet_link and not source_station) or (outlet_link and not sink_station):
+		stop_pumping("Anschluss fehlt")
+		return
+	var inputs: Array = source_station.tanks(fluid) if source_station else []
+	var outputs: Array = sink_station.tanks(fluid) if sink_station else []
+	if (inlet_link and inputs.is_empty()) or (outlet_link and outputs.is_empty()):
+		stop_pumping("Ventil zu oder falscher Tank")
+		return
+	for tank in inputs:
+		if tank in outputs:
+			stop_pumping("Gleicher Tank")
+			return
+	var sources: Array[Vector2i] = []
+	if inlet_link:
+		for tank in inputs:
+			for i in mini(tank.amount,search_count-sources.size()):
+				sources.append(tank.port())
+	else:
+		sources = find_intake_pixels(intake, search_count)
 
 	if sources.is_empty():
-		stop_pumping("Kein Wasser")
+		stop_pumping("Kein " + Station.NAMES[fluid])
 		return
 
 	if irrigating:
+		if outlet_link:
+			stop_pumping("Freien Sprühpunkt wählen")
+			return
 		water_saplings(sources, outlet, count)
 		return
 
-	var targets := find_outlet_pixels(outlet, search_count)
+	var targets: Array[Vector2i] = []
+	if outlet_link:
+		while targets.size() < search_count:
+			var before := targets.size()
+			for tank in outputs:
+				if tank.amount + targets.count(tank.port()) < Station.CAPACITY:
+					targets.append(tank.port())
+				if targets.size() == search_count:
+					break
+			if before == targets.size():
+				break
+	else:
+		if inlet_link:
+			var space: int = water.MAX_WATER_PIXELS - water.water_pixels.size() if fluid == 0 else 6000 - nature.fluids.size()
+			search_count = mini(space,search_count)
+		if search_count > 0:
+			targets = find_outlet_pixels(outlet, search_count)
 
 	if targets.is_empty():
 		stop_pumping("Auslass voll")
@@ -378,17 +442,25 @@ func update_pump():
 		var source: Vector2i = sources[i]
 		var target: Vector2i = targets[i]
 
-		# Erneut pruefen und den vorhandenen Wasserpixel verschieben.
-		# Es wird kein zusaetzliches Wasser erzeugt, auch am Wasserlimit nicht.
-		if water.has_water(source.x, source.y) and water.can_flow_to(target):
-			water.move_water(source, target)
-			moved_count += 1
+		if not inlet_link and not outlet_link and fluid == 0:
+			water.move_water(source,target)
+		else:
+			take_unit(source)
+			if outlet_link:
+				var tank = Station.at(get_tree(),target)
+				tank.amount += 1
+				tank.queue_redraw()
+			elif fluid == 0:
+				water.add_water(target.x,target.y)
+			else:
+				nature.fluids[target] = fluid
+		moved_count += 1
 
 	transfer_credit = maxf(0.0, transfer_credit - moved_count)
 
 	if moved_count > 0:
 		pumping = true
-		status_text = "Pumpt Wasser"
+		status_text = "Pumpt " + Station.NAMES[fluid]
 
 	# Nicht genutzte Arbeit verwerfen, wenn eine Seite bereits leer/voll ist.
 	if move_count < count or moved_count < move_count:
@@ -396,11 +468,23 @@ func update_pump():
 		transfer_credit = 0.0
 
 		if sources.size() < count:
-			stop_pumping("Kein Wasser")
+			stop_pumping("Kein " + Station.NAMES[fluid])
 		elif targets.size() < count:
 			stop_pumping("Auslass voll")
 		else:
 			stop_pumping("Warte auf Wasser")
+
+
+func take_unit(source: Vector2i):
+	if inlet_link:
+		var tank = Station.at(get_tree(),source)
+		tank.amount -= 1
+		tank.queue_redraw()
+	elif fluid == 0:
+		water.remove_water(source.x,source.y)
+	else:
+		nature.fluids.erase(source)
+		water.activate_incoming(source)
 
 
 func water_saplings(sources: Array[Vector2i], outlet: Vector2i, count: int):
@@ -425,7 +509,7 @@ func water_saplings(sources: Array[Vector2i], outlet: Vector2i, count: int):
 	# Wasser wird von den Wurzeln aufgenommen. Pro 300 Pixeln kommt
 	# ein voller Wachstumszyklus hinzu, verteilt auf alle Setzlinge.
 	for i in used:
-		water.remove_water(sources[i].x, sources[i].y)
+		take_unit(sources[i])
 	transfer_credit -= used
 	for tree in trees:
 		tree.growth = minf(1.0, tree.growth + used / (300.0 * trees.size()))
@@ -452,9 +536,9 @@ func _draw():
 	# Frei gelegte, geradlinige Schlauchleitungen.
 	# Die Laenge entspricht exakt der geprueften Anschlussdistanz.
 	draw_line(INTAKE_PORT, inlet, Color("#303238"), 5.0)
-	draw_line(INTAKE_PORT, inlet, Color("#7098AA"), 3.0)
+	draw_line(INTAKE_PORT, inlet, Station.COLORS[fluid], 3.0)
 	draw_line(OUTLET_PORT, outlet, Color("#303238"), 5.0)
-	draw_line(OUTLET_PORT, outlet, Color("#7098AA"), 3.0)
+	draw_line(OUTLET_PORT, outlet, Station.COLORS[fluid], 3.0)
 
 	if pumping:
 		draw_flow(inlet, INTAKE_PORT)

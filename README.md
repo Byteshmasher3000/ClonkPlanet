@@ -69,6 +69,19 @@ in einer frisch generierten Welt.
 
 ## Bedienung · Option D
 
+- **0** blendet die Minimap ein oder aus. Weiß markiert deine Figur, Türkis
+  den Partner, Gold die Gebäude. Der Rahmen zeigt den Kameraausschnitt.
+- **Bild ↑ / Bild ↓** oder **+ / −** vergrößern und verkleinern die Ansicht.
+  **Pos1** stellt den Standardzoom wieder her. Das Mausrad bleibt für
+  Werkzeugwechsel und Baupläne frei.
+- **4** wählt den Hammer. Außerhalb der Bauvorschau auf ein nahes Gebäude,
+  einen Mast oder eine Transportanlage zeigen und **X für 1,5 Sekunden**
+  halten. Loslassen oder Wegzeigen bricht den Abriss ab. Lagerbestände,
+  fertige Waren und ein Teil der Baumaterialien fallen als Gegenstände
+  heraus. Angeschlossene Kabel werden entfernt. Laufende Produktion und
+  besetzte Gebäude verhindern den Abriss. Mobile Geräte wie die Batterie
+  weiterhin im Gerätemenü einpacken.
+
 - Im Baumenü kannst du nach Gebäuden und Materialien suchen, nach Produktion,
   Energie oder Transport filtern und mit **Baubar** nur finanzierbare Pläne anzeigen.
 - **B** oder **Inventar → Bauen** öffnet die Baupläne. Die Simulation pausiert
@@ -176,12 +189,31 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
   Beide Schläuche reichen je 400 Pixel weit. Verbinde die Pumpe per
   Kabel mit einer Stromquelle. Mit **F4** wechselst du den Modus.
-  - **Umpumpen** benötigt 40 E und leitet Wasser aus einem See oder
-    einem gefluteten Stollen zum Auslass.
+  - **Umpumpen** benötigt 40 E. Mit **U** zwischen Wasser, Lava und Öl
+    wechseln. Der Einlass kann in einem Vorkommen oder an einem Tank liegen.
+    Am Auslass landet die Flüssigkeit im Gelände oder in einem passenden Tank.
   - **Bewässern** benötigt 15 E. Setze den Auslass über junge Bäume.
     Innerhalb von 65 Pixeln teilen sie sich das Wasser. Ein einzelner
     Setzling wächst bei voller Versorgung viermal so schnell. Ohne
     junge Bäume im Kreis pausiert die Pumpe automatisch.
+
+## Tanks und Rohrleitungen
+
+Unter **B → Flüssigkeiten** gibt es Wasser-, Lava- und Öltanks mit jeweils
+2.400 Pixeln Fassungsvermögen und den Rohrverteiler. Tank und Verteiler
+brauchen keinen Strom. Für den Transport sorgt die elektrische Pumpe.
+
+1. An der Pumpe **W**, dann **U** für die gewünschte Flüssigkeit drücken.
+2. Mit **F2** die Quelle anklicken, mit **F3** den goldenen Anschluss am
+   Zieltank. **F10** startet oder stoppt die Förderung.
+3. Für mehrere Tanks den Pumpenauslass mit einem Verteiler verbinden.
+   Am Verteiler mit **W** öffnen, **F2** und **F3** mit Tanks oder weiteren
+   Verteilern verbinden. Pro Rohr sind 400 Pixel möglich. **U** und **I**
+   schalten die beiden Zweige einzeln, **F4** trennt beide Rohre.
+4. Zum Entleeren den Tank oder Verteiler als Pumpeneinlass wählen.
+   Im Tankmenü schaltet **U** das Ventil. Mit einem passenden Metalleimer
+   in der Hand überträgt **E** jeweils 16 Pixel Wasser oder Lava.
+   Vor dem Abriss muss der Tank leer sein.
 
 ## Werkstattausgabe
 

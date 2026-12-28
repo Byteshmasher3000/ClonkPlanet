@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"fluid_station": preload("res://buildings/fluid_station.tscn"),
 	"pole": preload("res://power/pole.tscn"),
 	"transport": preload("res://gameplay/transport.tscn"),
 	"item": preload("res://gameplay/item.tscn"),
@@ -17,6 +18,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
+	"fluid_station": "kind amount valves branch_a branch_b",
 	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
 	"BuildManager": "selected_building build_mode",
@@ -33,7 +35,7 @@ const FIELDS = {
 	"factory": "model production_active job production_timer production_duration status_text stock",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
-	"water_pump": "enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
+	"water_pump": "fluid inlet_link outlet_link enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
 	"coal_power_plant": "stored_coal burn_remaining current_power smoke_timer flame_time",
 	"wind_turbine": "wind_strength target_wind wind_timer rotor_angle current_power",
 	"battery": "",
@@ -123,6 +125,10 @@ static func valid_fields(node, kind, values) -> bool:
 	# Spielstaende vor der Einfuehrung physischer Erde.
 	if kind == "item" and not values.has("stack_count"):
 		values.stack_count = 1
+	if kind == "water_pump" and not values.has("fluid"):
+		values.fluid = 0
+		values.inlet_link = false
+		values.outlet_link = false
 	if kind == "water_pump" and not values.has("irrigating"):
 		values.irrigating = false
 	if kind == "Player" and not values.has("fall_jump_used"):
@@ -191,6 +197,18 @@ static func validate(world, state: Dictionary) -> bool:
 		if not valid:
 			return false
 		var types := preload("res://gameplay/cart.gd").ITEM_NAMES.size()
+		if record.kind == "fluid_station":
+			var station = record.values
+			var spec = preload("res://buildings/fluid_station.gd")
+			if station.kind not in range(4) or station.amount < 0 or station.amount > spec.CAPACITY or station.valves not in range(4):
+				return false
+			if station.kind == spec.SPLITTER and station.amount != 0:
+				return false
+			for endpoint in [station.branch_a,station.branch_b]:
+				if endpoint != spec.NONE and (not terrain.is_inside(endpoint.x,endpoint.y) or station.kind != spec.SPLITTER):
+					return false
+		if record.kind == "water_pump" and (record.values.fluid not in range(3) or (record.values.irrigating and record.values.fluid != 0)):
+			return false
 		if record.kind == "factory":
 			var data = record.values
 			var recipes = preload("res://buildings/factory.gd").RECIPES

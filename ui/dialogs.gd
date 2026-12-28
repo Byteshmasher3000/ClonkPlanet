@@ -13,6 +13,10 @@ const ICONS = {
 	11:["bbbbbbbb","bwwwwwwb","bbbbbbbb","   y    ","   y    ","   y  y ","   yyyy ","        "],
 	12:["    y   ","    yy  "," yyyyyy ","    yy  ","wwwwwwww","wbbwbbww","wwwwwwww"," b    b "],
 	13:["      b ","yyyyyyyy"," yyyyyy ","  yyyy  ","bbbbbbbb"," bw  wb "," ww  ww ","        "],
+	16:["   ww   "," bbbbbb "," bw  wb "," bbbbbb "," bwwwwb "," bwwwwb "," bwwwwb "," bbbbbb "],
+	17:["   yy   "," bbbbbb "," by  yb "," bbbbbb "," byyyyb "," byyyyb "," byyyyb "," bbbbbb "],
+	18:["   bb   "," bbbbbb "," bw  wb "," bbbbbb "," bbbbbb "," bwbbbb "," bbbbbb "," bbbbbb "],
+	19:["        "," y    y ","www  www"," w    w "," bbyybb ","   bb   ","   bb   ","        "],
 	15:[" w yy w ","bbbbbbbb","   bb   ","   bb   ","   bb   ","   bb   ","   bb   ","  bbbb  "],
 	14:["   b    ","   by   ","   byy  ","   byyy ","   b    ","yyyyyyyy"," yyyyyy ","wwwwwwww"]
 }
@@ -23,6 +27,7 @@ const CATEGORIES = {
 	"Alle": [],
 	"Produktion": [Plan.LAGERHAUS, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
+	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Transport": [Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.MOTORLORE, Plan.BOOT]
 }
 var filters := HBoxContainer.new()
