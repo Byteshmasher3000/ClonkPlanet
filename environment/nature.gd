@@ -692,6 +692,7 @@ func draw_splashes(view: Rect2):
 
 func snapshot() -> Dictionary:
 	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
+		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
 		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
@@ -707,18 +708,35 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	for bank in banks:
 		if not bank is Rect2i or not bank.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(bank):
 			return false
-	for field in ["plants","collection"]:
+	var sealed = data.get("vaults",{})
+	var rooms = data.get("chambers",{})
+	if not sealed is Dictionary or not rooms is Dictionary or sealed.size()+rooms.size() > 60:
+		return false
+	for cell in sealed:
+		if not cell is Vector2i or not sealed[cell] is Vector2i or sealed[cell]/caves.Treasure.CELL != cell or rooms.has(sealed[cell]):
+			return false
+	for center in sealed.values()+rooms.keys():
+		if not center is Vector2i or center.x < 44 or center.x >= terrain.WIDTH-44 or center.y < 1250 or center.y >= terrain.HEIGHT-26:
+			return false
+	for field in ["plants","collection","fossils"]:
 		var points = data.get(field,{})
 		if not points is Dictionary or points.size() > 16384:
 			return false
 		for p in points:
-			if not p is Vector2i or not terrain.is_inside(p.x,p.y) or points[p] != true:
+			if not p is Vector2i or not terrain.is_inside(p.x,p.y):
+				return false
+			if points[p] is bool:
+				if not points[p]:
+					return false
+			elif field == "plants" or not points[p] is int or points[p] not in range(1,7):
+				return false
+			elif points[p] >= 4 and not rooms.has(p-caves.Treasure.CHEST):
 				return false
 	var finds = data.get("fossils", {})
 	if not finds is Dictionary or finds.size() > 4096:
 		return false
 	for point in finds:
-		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or finds[point] != true or data.get("collection",{}).has(point):
+		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or data.get("collection",{}).has(point):
 			return false
 	for key in ["hour","remaining","clock","bolt","flash","tick","drift"]:
 		if key == "drift" and not data.has(key):
@@ -751,6 +769,9 @@ func restore(data: Dictionary):
 	generator.banks = data.get("banks", []).duplicate()
 	if generator.banks.is_empty() and generator.sea.has_area():
 		generator.banks.append(generator.sea.grow_individual(generator.BEACH_WIDTH,0,generator.BEACH_WIDTH,0))
+	caves.vaults = data.get("vaults",{}).duplicate() if data.has("vaults") else caves.Treasure.sites(terrain)
+	caves.chambers = data.get("chambers",{}).duplicate()
+	caves.hint_until = -1
 	caves.fossils = data.get("fossils",{}).duplicate()
 	caves.reveal_time.clear()
 	caves.collection = data.get("collection",{}).duplicate()

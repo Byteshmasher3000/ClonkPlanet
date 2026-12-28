@@ -3,7 +3,7 @@ extends Node2D
 const RigMode = preload("res://gameplay/transport.gd").Mode
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const GROUP_PLAN = {
-	"warehouses": Plan.LAGERHAUS, "workshops": Plan.WERKSTATT,
+	"museums": Plan.MUSEUM, "warehouses": Plan.LAGERHAUS, "workshops": Plan.WERKSTATT,
 	"coal_power_plants": Plan.KOHLEKRAFTWERK, "hydro": Plan.WASSERKRAFT,
 	"wind_turbines": Plan.WINDRAD, "power_poles": Plan.STROMMAST
 }

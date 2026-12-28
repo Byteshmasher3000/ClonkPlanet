@@ -3,6 +3,7 @@ extends CanvasLayer
 const Item = preload("res://gameplay/item.gd")
 const Display = preload("res://ui/building_display.gd")
 const TYPES := {
+	"museums": "Museum",
 	"fluid_stations": "Rohranlage",
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
@@ -218,18 +219,56 @@ func show_finds():
 	tools_row.hide()
 	details.show()
 	var caves = world.get_node("Nature").caves
-	bag_title.text = "Fossilien   ·   1 Fund" if caves.collection.size() == 1 else "Fossilien   ·   %d Funde" % caves.collection.size()
+	bag_title.text = "Fundbuch   ·   %d" % caves.collection.size()
 	var rows := list_column(details, 396)
+	if get_tree().has_group("museums"):
+		var clue := Label.new()
+		clue.text = caves.clue(player.position)
+		clue.add_theme_font_size_override("font_size",14)
+		clue.add_theme_color_override("font_color",hud.GOLD)
+		rows.add_child(clue)
 	if caves.collection.is_empty():
 		var hint_label := Label.new()
-		hint_label.text = "Noch keine Funde.\nGrabe tief und sammle Fossilien\nmit leerer Hand über %s ein." % Bindings.caption(KEY_E)
+		hint_label.text = "Noch keine Funde.\nGrabe tief und berge Schätze\nmit leerer Hand über %s." % Bindings.caption(KEY_E)
 		rows.add_child(hint_label)
 	for p in caves.collection:
-		var entry := Label.new()
-		entry.text = caves.description(p)
-		entry.add_theme_color_override("font_color", hud.MINT)
-		rows.add_child(entry)
+		find_row(rows,caves,p,null)
 	button(details, "Zurück zum Inventar", show_inventory)
+
+
+func find_row(parent, caves, point: Vector2i, museum):
+	var row := button(parent,"",toggle_display.bind(museum,point))
+	row.custom_minimum_size = Vector2(380,54)
+	row.add_theme_font_size_override("font_size",14)
+	var level: int = caves.grade(point)
+	row.text = "%s\n%s  ·  Fundort %d / %d" % [caves.description(point),caves.GRADES[level],point.x,point.y]
+	row.add_theme_color_override("font_color",caves.GRADE_COLORS[level])
+	row.draw.connect(draw_find.bind(row,caves.find_kind(point),hash(point)%2 == 0))
+	if museum:
+		row.set_meta("point",point)
+		row.toggle_mode = true
+	else:
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func draw_find(row: Button, kind_id: int, fish: bool):
+	row.draw_set_transform(Vector2(24,row.size.y/2),0,Vector2.ONE*1.8)
+	preload("res://environment/treasures.gd").icon(row,kind_id,fish)
+	row.draw_set_transform(Vector2.ZERO)
+
+
+func toggle_display(museum, point: Vector2i):
+	if is_instance_valid(museum) and player.inside == museum:
+		museum.toggle_exhibit(point)
+		update_exhibits(museum)
+
+
+func update_exhibits(museum):
+	for row in grid.get_children():
+		if row.has_meta("point"):
+			var selected: bool = museum.featured.has(row.get_meta("point"))
+			row.set_pressed_no_signal(selected)
+			row.disabled = not selected and museum.featured.size() >= 3
 
 
 func clear_details():
@@ -392,6 +431,9 @@ func choose_slot(index: int):
 
 func pack_caption() -> String:
 	var held = player.carried_item
+	var nature = world.get_node("Nature")
+	if not active and nature.clock < nature.caves.hint_until:
+		return "Hohler Klang …"
 	if held and held.item_type in player.BUCKETS:
 		return Bindings.caption(KEY_E) + " · " + ("Schöpfen" if held.item_type == Item.ItemType.EIMER else ITEMS[held.item_type] + " leeren")
 	if held and held.item_type in [player.BATTERY, player.PUMP]:
@@ -401,7 +443,7 @@ func pack_caption() -> String:
 	if held:
 		return Bindings.caption(KEY_TAB) + "   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
 	if not active and world.get_node("Nature").caves.nearest_find(player.position + Vector2.UP * 12).x >= 0:
-		return Bindings.caption(KEY_E) + " · Fossil bergen"
+		return Bindings.caption(KEY_E) + " · Fund bergen"
 	return Bindings.caption(KEY_TAB) + "   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
 
 
@@ -472,10 +514,10 @@ func enter():
 	pickup.hide()
 	title.text = target.NAMES[target.model] if kind == "factories" else TYPES[kind]
 	factory_auto.visible = kind == "factories"
-	grid.columns = 2
-	var furnace: bool = kind == "factories" and target.model == 0
-	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if furnace else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	recipe_scroll.custom_minimum_size = Vector2(464,clampf(bounds.size.y-256,125,364)) if furnace else Vector2.ZERO
+	grid.columns = 1 if kind == "museums" else 2
+	var scrollable: bool = kind == "museums" or (kind == "factories" and target.model == 0)
+	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	recipe_scroll.custom_minimum_size = Vector2(420 if kind == "museums" else 464,clampf(bounds.size.y-256,125,364)) if scrollable else Vector2.ZERO
 	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
@@ -484,6 +526,10 @@ func enter():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
+		"museums":
+			for point in target.caves.collection:
+				find_row(grid,target.caves,point,target)
+			update_exhibits(target)
 		"warehouses":
 			create_exchange(target)
 		"factories":
@@ -695,6 +741,11 @@ func refresh(b):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
 		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
+		"museums":
+			status.text = "Vitrinen   %d / 3   ·   Zum Wechseln Fund anklicken." % b.featured.size()
+			if b.caves.collection.is_empty():
+				status.text = "Mit leerer Hand und %s bergen. Tipp unter Tab → Funde." % Bindings.caption(KEY_E)
+			status.text += "\n"+b.caves.clue(b.position)
 		"warehouses":
 			var count = b.get_total_stock()
 			status.text = "%d / %d Plätze belegt · Klick verschiebt ein Stück" % [count, b.CAPACITY]

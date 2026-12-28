@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"museum": preload("res://buildings/museum.tscn"),
 	"fluid_station": preload("res://buildings/fluid_station.tscn"),
 	"pole": preload("res://power/pole.tscn"),
 	"transport": preload("res://gameplay/transport.tscn"),
@@ -18,6 +19,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
+	"museum": "featured",
 	"fluid_station": "kind amount valves branch_a branch_b",
 	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
@@ -227,6 +229,10 @@ static func validate(world, state: Dictionary) -> bool:
 					return false
 		if record.kind == "water_pump" and (record.values.fluid not in range(3) or (record.values.irrigating and record.values.fluid != 0)):
 			return false
+		if record.kind == "museum":
+			var exhibits = record.values.featured
+			if exhibits.size() > 3 or not exhibits.all(func(p): return state.get("nature",{}).get("collection",{}).has(p)):
+				return false
 		if record.kind == "factory":
 			var data = record.values
 			var recipes = preload("res://buildings/factory.gd").RECIPES

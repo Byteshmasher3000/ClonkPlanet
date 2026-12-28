@@ -18,6 +18,26 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Schätze und Museum
+
+Ab Y 1250 kannst du beim Graben Rubine, Saphire, Smaragde und Fossilien
+freilegen. Sammle sie mit leerer Hand über **E** ein. **Tab → Funde** zeigt
+den Fundort, die Seltenheit und je nach Fund das geschätzte Alter oder
+das Gewicht in Karat. Die Sammlung braucht keine Inventarplätze.
+Ab Y 3000 steigt die Chance auf legendäre Stücke.
+
+Baue unter **B → Produktion → Museum** ein Museum aus 5 Brettern, 6 Ziegeln
+und 1 Goldbarren. Öffne es mit **W**. Klicke bis zu drei Funde an, um
+sie in den Schaufenstern auszustellen. Ein weiterer Klick nimmt das Stück
+wieder heraus. Beim Abriss bleibt die Sammlung erhalten.
+
+Solange ein Museum steht, nennt das Fundbuch die ungefähre Richtung und
+Entfernung zur nächsten verschlossenen Schatzkammer. Öffne das Buch
+unterwegs erneut, um die Angaben zu aktualisieren. Beim Graben in der Nähe
+erscheint der Hinweis „Hohler Klang …“. Durchbrich die Wand und öffne die
+Truhe mit leerer Hand über **E**. Jede Kammer enthält genau ein Relikt:
+Sonnenkrone, Sternkompass oder Mondkelch.
+
 ## Höhlen und unterirdische Seen
 
 Nachts und in tiefen Höhlen geht das Licht des aktiven Arbeiters automatisch

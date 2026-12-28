@@ -1,5 +1,12 @@
 extends Node2D
 
+const Treasure = preload("res://environment/treasures.gd")
+const GRADES := ["Klassisch","Selten","Legendär"]
+const GRADE_COLORS := [Color("#8de0c1"),Color("#c6a5ff"),Color("#ffcc62")]
+var vaults := {}
+var chambers := {}
+var hint_until := -1.0
+
 const REGIONS := ["Kristallgrotte", "Pilzwald", "Schiefer", "Felskammer", "Tropfsteine"]
 const GEMS := [Color("#52e6f4"), Color("#c59aff"), Color("#69eeba"), Color("#ffad69")]
 @onready var nature = get_parent()
@@ -14,7 +21,36 @@ func fossil_anchor(cell: Vector2i) -> Vector2i:
 	var code := hash(Vector3i(cell.x, cell.y, terrain.map_seed))
 	return cell * Vector2i(384,144) + Vector2i(12*((code >> 8)%32), code%144)
 
+func find_kind(point: Vector2i) -> int:
+	var value = collection.get(point,fossils.get(point,true))
+	return value if value is int else 0
+
+func grade(point: Vector2i) -> int:
+	return Treasure.rarity(point,terrain.map_seed,find_kind(point))
+
+func clue(origin: Vector2) -> String:
+	var best := INF
+	var delta := Vector2.ZERO
+	for center in vaults.values():
+		var offset := Vector2(center)-origin
+		if offset.length_squared() < best:
+			delta = offset
+			best = delta.length_squared()
+	if is_inf(best):
+		return "Alle Schatzkammern sind entdeckt."
+	var east := "östlich" if delta.x > 0 else "westlich"
+	var down := "tiefer" if delta.y > 0 else "höher"
+	var horizontal := "gleiche Länge" if absf(delta.x)<50 else "ca. %d px %s" % [roundi(absf(delta.x)/50)*50,east]
+	var vertical := "gleiche Höhe" if absf(delta.y)<50 else "ca. %d px %s" % [roundi(absf(delta.y)/50)*50,down]
+	return "Kammerspur · %s, %s" % [horizontal,vertical]
+
 func description(point: Vector2i) -> String:
+	var kind := find_kind(point)
+	if kind >= 4:
+		return Treasure.NAMES[kind]+"  ·  Kammerrelikt"
+	if kind > 0:
+		var weight := 10+hash(Vector3i(point.x,point.y,terrain.map_seed))%111
+		return "%s  ·  %.1f Karat" % [Treasure.NAMES[kind],weight/10.0]
 	# Local RNG keeps each find's name and estimate stable across reloads.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(point.x,point.y,terrain.map_seed))
@@ -38,9 +74,10 @@ func collect(origin: Vector2) -> String:
 	var p := nearest_find(origin)
 	if p.x < 0:
 		return ""
+	collection[p] = fossils[p]
 	fossils.erase(p)
 	reveal_time.erase(p)
-	collection[p] = true
+	get_tree().call_group("museums","queue_redraw")
 	return description(p)
 
 func seed_plants(data: PackedByteArray):
@@ -78,6 +115,26 @@ func seed_legacy_plants():
 
 
 func uncover(point: Vector2i):
+	var key := point/Treasure.CELL
+	if vaults.has(key):
+		var center: Vector2i = vaults[key]
+		var gap := (point-center).abs()
+		if gap.x <= 40 and gap.y <= 23-maxi(0,gap.x-26):
+			vaults.erase(key)
+			chambers[center] = true
+			Treasure.carve(terrain,center)
+			var chest := center+Treasure.CHEST
+			fossils[chest] = 4+hash(center)%3
+			reveal_time[chest] = nature.clock
+			hint_until = -1
+		elif gap.x < 73 and gap.y < 55:
+			hint_until = nature.clock+2.0
+	if point.y >= 1250 and point.x%5 == 0 and not collection.has(point) and not fossils.has(point):
+		var tile := point/Vector2i(180,120)
+		if point == Treasure.gem_anchor(tile,terrain.map_seed):
+			fossils[point] = 1+hash(point)%3
+			reveal_time[point] = nature.clock
+			return
 	# A buried find is tied to one pixel in its stratum, never to exposed cave walls.
 	if point.y < 1250 or point.x % 12 != 0:
 		return
@@ -98,7 +155,23 @@ func draw_fossil(point: Vector2i):
 			draw_line(p + ray*(7+age*7), p + ray*(12+age*7), Color(1,0.87,0.51,1-age/1.6),1.2)
 	else:
 		reveal_time.erase(point)
-	var bone := Color("#ebcc93")
+	var kind := find_kind(point)
+	if kind >= 4:
+		return
+	var level := grade(point)
+	if kind or level:
+		var light: Color = Treasure.COLORS[kind] if kind else GRADE_COLORS[level]
+		nature.request_light(p,light)
+		glow(p,light,12)
+		var star := p+Vector2(7,-7+sin(nature.clock*3))
+		draw_line(star-Vector2(3,0),star+Vector2(3,0),light,1)
+		draw_line(star-Vector2(0,3),star+Vector2(0,3),Color.WHITE,1)
+	if kind:
+		draw_set_transform(p)
+		Treasure.icon(self,kind)
+		draw_set_transform(Vector2.ZERO)
+		return
+	var bone: Color = GRADE_COLORS[level] if level else Color("#ebcc93")
 	var shadow := Color("#70523f")
 	if hash(point)%2:
 		# Ammonite with a ribbed, tapering spiral.
@@ -131,6 +204,10 @@ func _draw():
 		return
 	draw_motes()
 	var built: Array[Rect2] = []
+	for center in chambers:
+		if view.grow(50).has_point(center):
+			draw_chamber(center)
+			built.append(Rect2(Vector2(center)-Vector2(41,24),Vector2(83,49)))
 	for rig in get_tree().get_nodes_in_group("transport"):
 		if view.grow(65).has_point(rig.global_position):
 			var height := 65 if rig.mode == 0 else 28
@@ -192,6 +269,39 @@ func _draw():
 				4:
 					if value%5 == 0:
 						dripstone(p, -1, h, value)
+
+func draw_chamber(center: Vector2i):
+	var chest := center+Treasure.CHEST
+	var opened := collection.has(chest)
+	var gold := Color("#ffd572")
+	draw_set_transform(center)
+	for side in [-1,1]:
+		var x: int = side*31
+		draw_rect(Rect2(x-3,-13,6,36),Color("#495062"))
+		draw_rect(Rect2(x-2,-13,2,36),Color("#848aa0"))
+		for y in [-15,18]:
+			draw_rect(Rect2(x-5,y,10,5),Color("#92623e"))
+			draw_rect(Rect2(x-5,y,10,1),gold)
+		draw_line(Vector2(x,-15),Vector2(side*21,-21),Color("#b78550"),3)
+		draw_circle(Vector2(side*23,2),2,gold)
+	draw_line(Vector2(-21,-21),Vector2(21,-21),Color("#b78550"),3)
+	draw_arc(Vector2(0,-5),11,0,TAU,32,Color("#b98851"),1)
+	for i in 8:
+		var axis := Vector2.RIGHT.rotated(i*TAU/8)
+		draw_line(Vector2(0,-5)+axis*8,Vector2(0,-5)+axis*10,gold,1)
+	draw_rect(Rect2(-13,12,26,11),Color("#643525"))
+	draw_rect(Rect2(-12,13,24,7),Color("#b25c30"))
+	draw_rect(Rect2(-13,10 if not opened else 6,26,4),gold.darkened(0.25))
+	draw_rect(Rect2(-12,11,24,3),Color("#241a24") if opened else gold)
+	for x in [-10,8]:
+		draw_rect(Rect2(x,13,2,9),gold)
+	if not opened:
+		draw_rect(Rect2(-2,12,4,5),gold)
+		glow(Vector2(0,-5),gold,14)
+		nature.request_light(center,gold)
+		draw_set_transform(Vector2(center)+Vector2(0,-5+sin(nature.clock*2)))
+		Treasure.icon(self,find_kind(chest))
+	draw_set_transform(Vector2.ZERO)
 
 func mushroom(p: Vector2, scale_factor: float, code: int):
 	var tint: Color = [Color("#56f4e3"), Color("#ff8077"), Color("#bc91ff")][(code>>3)%3]
