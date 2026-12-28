@@ -11,7 +11,7 @@ const CHUNK_SIZE = 128
 const ORE_COUNT := 60
 const STONE_COUNT := 180
 
-enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN }
+enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE }
 
 var materials := PackedByteArray()
 var chunk_images: Dictionary = {}
@@ -82,7 +82,12 @@ func generate_terrain():
 		var surface := surface_height(x)
 		# Luft ist bereits transparent und hat die Material-ID null.
 		for y in range(surface,768):
-			set_terrain_material(x,y,MaterialType.GRAS if y < surface+5 else MaterialType.ERDE)
+			var layer := MaterialType.GRAS if y < surface+5 else MaterialType.ERDE
+			if biome(x) == 2 and y < surface + 60:
+				layer = MaterialType.SAND
+			elif biome(x) == 3 and y < surface + 30:
+				layer = MaterialType.SCHNEE
+			set_terrain_material(x,y,layer)
 		for y in range(HEIGHT-44,HEIGHT):
 			set_terrain_material(x,y,MaterialType.STEIN)
 
@@ -129,6 +134,10 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
 			color = SOIL[biome(x)] if y < 680 else Color("#684336")
+		MaterialType.SAND:
+			color = Color("#f3cc78")
+		MaterialType.SCHNEE:
+			color = Color("#e0f4ff")
 		MaterialType.GRAS:
 			color = TOP[biome(x)]
 		MaterialType.STEIN:

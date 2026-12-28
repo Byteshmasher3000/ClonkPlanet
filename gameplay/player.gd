@@ -89,11 +89,14 @@ func select_hand(index: int):
 			inventory[i].visible = i == hand and visible
 
 
+const Goods = preload("res://gameplay/item.gd").ItemType
+const BUCKETS = [Goods.EIMER, Goods.WASSEREIMER, Goods.LAVAEIMER]
+const BUCKET_SIZE := 16
 const BATTERY = preload("res://gameplay/item.gd").ItemType.BATTERIE
 const PUMP = preload("res://gameplay/item.gd").ItemType.WASSERPUMPE
 
 func slot_for(type: int) -> int:
-	if type == BATTERY:
+	if type == BATTERY or type in BUCKETS:
 		return inventory.find(null)
 	for i in inventory.size():
 		var stack = inventory[i]
@@ -157,12 +160,67 @@ func consume_items(type: int, amount: int) -> bool:
 func use_hand():
 	if is_dead or is_instance_valid(inside):
 		return
-	if carried_item and carried_item.item_type in [BATTERY, PUMP]:
+	if carried_item and carried_item.item_type in BUCKETS:
+		var origin := global_position + Vector2.UP * 12
+		var point := get_global_mouse_position()
+		var display = world.get_node("TerrainBuilder")
+		if origin.distance_to(point) > 48:
+			display.show_status("Ziel zu weit entfernt")
+		elif not use_bucket(Vector2i(terrain.to_local(point))):
+			display.show_status("Zu wenig Wasser oder Lava" if carried_item.item_type == Goods.EIMER else "Kein Platz zum Ausgießen")
+	elif carried_item and carried_item.item_type in [BATTERY, PUMP]:
 		deploy_device()
 	elif carried_item:
 		drop_item()
 	else:
 		pickup_item()
+
+
+func use_bucket(target: Vector2i) -> bool:
+	var water = world.get_node("Water")
+	var nature = world.get_node("Nature")
+	var kind: int = carried_item.item_type
+	var filling := kind == Goods.EIMER
+	var lava: bool = nature.fluids.get(target) == nature.LAVA if filling else kind == Goods.LAVAEIMER
+	if not filling:
+		if lava and nature.fluids.size() + BUCKET_SIZE > 6000:
+			return false
+		if not lava and water.water_pixels.size() + BUCKET_SIZE > water.MAX_WATER_PIXELS:
+			return false
+	# Erst eine zusammenhängende Menge reservieren, dann vollständig übertragen.
+	var cells: Array[Vector2i] = []
+	var pending: Array[Vector2i] = [target]
+	var seen := {target: true}
+	while not pending.is_empty() and cells.size() < BUCKET_SIZE:
+		var p: Vector2i = pending.pop_front()
+		if filling:
+			if lava and nature.fluids.get(p) != nature.LAVA:
+				continue
+			if not lava and not water.has_water(p.x,p.y):
+				continue
+		elif not water.can_flow_to(p):
+			continue
+		cells.append(p)
+		for d in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var q: Vector2i = p + d
+			if not seen.has(q):
+				seen[q] = true
+				pending.append(q)
+	if cells.size() < BUCKET_SIZE:
+		return false
+	for p in cells:
+		if filling and lava:
+			nature.fluids.erase(p)
+			water.activate_incoming(p)
+		elif filling:
+			water.remove_water(p.x,p.y)
+		elif lava:
+			nature.fluids[p] = nature.LAVA
+		else:
+			water.add_water(p.x,p.y)
+	carried_item.item_type = (Goods.LAVAEIMER if lava else Goods.WASSEREIMER) if filling else Goods.EIMER
+	carried_item.queue_redraw()
+	return true
 
 
 func deploy_device():
@@ -191,6 +249,8 @@ const ITEM_EARTH = 7
 const ITEM_SAPLING = preload("res://gameplay/item.gd").ItemType.SETZLING
 const EARTH_PIXELS = 300
 var earth_buffer := 0
+var sand_buffer := 0
+var snow_buffer := 0
 var streak := 0
 var hit_flash := 0.0
 var hit_position := Vector2.ZERO
@@ -586,7 +646,7 @@ func swing_at(delta: float, pointer: Vector2):
 
 	var allowed_materials: Array = []
 	if selected_slot == 0:
-		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS]
+		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE]
 	else:
 		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
 			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN]
@@ -612,6 +672,7 @@ func swing_at(delta: float, pointer: Vector2):
 			break
 	var colors := {
 		terrain.MaterialType.ERDE: Color("#ac6c40"), terrain.MaterialType.GRAS: Color("#91ad46"),
+		terrain.MaterialType.SAND: Color("#f3cc78"), terrain.MaterialType.SCHNEE: Color("#e0f4ff"),
 		terrain.MaterialType.EISEN: Color("#d28b6a"),
 		terrain.MaterialType.STEIN: Color("#aeb6c5"), terrain.MaterialType.GOLD: Color("#ffca43"),
 		terrain.MaterialType.ZIEGEL: Color("#d37551"), terrain.MaterialType.KOHLE: Color("#454353")
@@ -625,6 +686,8 @@ func swing_at(delta: float, pointer: Vector2):
 func credit_mining(soil: int, removed: Dictionary, miner):
 	mining_actor = miner
 	earth_buffer += soil
+	sand_buffer += int(removed.get(terrain.MaterialType.SAND, 0))
+	snow_buffer += int(removed.get(terrain.MaterialType.SCHNEE, 0))
 
 	# Rohstoffe zwischenspeichern
 	iron_buffer += int(removed.get(terrain.MaterialType.EISEN, 0))
@@ -962,6 +1025,10 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 
 
 func create_mined_items():
+	while sand_buffer >= EARTH_PIXELS and spawn_mined_item(Goods.SAND):
+		sand_buffer -= EARTH_PIXELS
+	while snow_buffer >= EARTH_PIXELS and spawn_mined_item(Goods.SCHNEE):
+		snow_buffer -= EARTH_PIXELS
 	while earth_buffer >= EARTH_PIXELS:
 		if not spawn_mined_item(ITEM_EARTH):
 			break

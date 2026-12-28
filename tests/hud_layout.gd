@@ -186,7 +186,7 @@ func run() -> void:
 	event.keycode = KEY_G
 	get_viewport().push_input(event)
 	assert(rooms.bag.visible and rooms.crafting.visible and not builder.build_mode)
-	assert(rooms.device_rows.size() == 2)
+	assert(rooms.device_rows.size() == builder.DEVICES.size())
 	store.stored_bars = 0
 	rooms.refresh_pack()
 	assert(rooms.device_rows[player.PUMP].disabled)

@@ -5,12 +5,13 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST
 }
 
 const Materials = preload("res://gameplay/materials.gd")
 const Item = preload("res://gameplay/item.gd")
 const DEVICES = {
+	Item.ItemType.EIMER: {Item.ItemType.EISENBARREN: 2},
 	Item.ItemType.BATTERIE: {0: 3, 4: 2, 5: 1},
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
@@ -18,6 +19,7 @@ const PLANS = {
 	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
 	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
 	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
+	BuildingType.STROMMAST: ["Strommast", {3: 2, 10: 1}],
 	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
 	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
@@ -160,7 +162,14 @@ func get_building_name() -> String:
 	return PLANS[selected_building][0]
 
 
+func equipment_height() -> int:
+	if selected_building == BuildingType.STROMMAST:
+		return 37
+	return 4 if selected_building == BuildingType.BAND else 24
+
 func get_half_width() -> int:
+	if selected_building == BuildingType.STROMMAST:
+		return 8
 	if selected_building >= BuildingType.AUFZUG:
 		return 24 if selected_building == BuildingType.BAND else 18
 	if selected_building == BuildingType.WINDRAD:
@@ -229,12 +238,12 @@ func update_preview():
 		if player.global_position.distance_to(preview_position) > BUILD_REACH:
 			return
 		status_text = "Platz freihalten"
-		var height := 4 if selected_building == BuildingType.BAND else 24
+		var height := equipment_height()
 		for x in range(base.x - half_width, base.x + half_width):
 			for y in range(base.y - height, base.y):
 				if not terrain.is_inside(x, y) or terrain.is_solid(x, y):
 					return
-		for rig in get_tree().get_nodes_in_group("transport"):
+		for rig in get_tree().get_nodes_in_group("transport") + get_tree().get_nodes_in_group("power_poles"):
 			if rig.global_position.distance_to(preview_position) < 16:
 				return
 		can_build = stock.enough(costs())
@@ -319,7 +328,7 @@ func plan_ground(x: int) -> bool:
 			if not terrain.is_solid(px, py):
 				status_text = "Hohlraum unter Fundament"
 				return false
-			if py <= target and y != target and terrain.get_terrain_material(px, py) not in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS]:
+			if py <= target and y != target and terrain.get_terrain_material(px, py) not in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE]:
 				status_text = "Fester Boden im Weg"
 				return false
 		if target < y:
@@ -417,6 +426,8 @@ func place_building():
 
 	match selected_building:
 
+		BuildingType.STROMMAST:
+			building = preload("res://power/pole.tscn").instantiate()
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:
 			building = preload("res://gameplay/transport.tscn").instantiate()
 			building.mode = selected_building - BuildingType.AUFZUG
@@ -471,7 +482,7 @@ func _draw():
 		outline_color = Color("#55FF55")
 
 	if selected_building >= BuildingType.AUFZUG:
-		var height := 4 if selected_building == BuildingType.BAND else 24
+		var height := equipment_height()
 		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
 		draw_rect(bounds, preview_color)
 		draw_rect(bounds, outline_color, false)

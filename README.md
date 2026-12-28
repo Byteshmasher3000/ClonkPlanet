@@ -92,6 +92,8 @@ in einer frisch generierten Welt.
   und auf die Abbaustelle zeigen. Im Stand arbeitest du punktgenau.
   Mit **A/D** in Zielrichtung entsteht ein begehbarer Tunnel. Ziele
   schräg nach oben, um Stufen stehen zu lassen.
+- In neuen Welten liegen Sand in den Dünen und Schnee in den Schneebergen.
+  Mit der Schaufel ergeben je 300 Pixel ein Stück Sand oder Schnee.
 - 300 Pixel Erde oder Gras ergeben einen Erdklumpen. Mit der Schaufel
   oder ausgewählter Erde die rechte Maustaste halten und am Rand eines
   Lochs entlangziehen. Die Erde schliesst an festen Boden an.
@@ -103,9 +105,13 @@ in einer frisch generierten Welt.
 Das Material kommt aus deinem Inventar und den Lagern. Die Unterkante der Vorschau
 bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
-- **Elektroaufzug** über dem offenen Schacht bauen und per Kabel mit Strom
-  versorgen. Er benötigt dauerhaft 15 Leistungseinheiten. Auf der Plattform
-  oder am oberen Antrieb **↑/↓** halten. Mit **A/D** aussteigen.
+- **Elektroaufzug** per Kabel mit Strom versorgen (15 Leistungseinheiten).
+  Auf der Plattform oder am oberen Antrieb mit **W** auswählen, dann **↑/↓**
+  zum Fahren halten. Beim Absenken gräbt die Plattform durch Erde und Gras.
+  Stein, Erze und Mauerwerk stoppen sie. Erneut **W** beendet die Bedienung.
+- **Strommast** im Baumenü für zwei Bretter und einen Eisenbarren bauen.
+  Den Anschluss oben am Mast mit den Leitungen beider Seiten verbinden.
+  Jeder Kabelabschnitt darf bis zu 300 Pixel lang sein.
 - **Seilwinde** über einer abgestellten Lore anbringen. Am Antrieb mit
   **↓** den Haken zur Lore ablassen und mit **↑** hochziehen. Zum Lösen
   die Lore mit **L** greifen.
@@ -142,11 +148,15 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 - Im Lager stehen links deine Waren und rechts die Lagerbestände.
   Ein Klick auf eine Zeile verschiebt ein Stück auf die andere Seite.
   **F** lagert die Handware oder das erste verfügbare Stück ein.
-- **G** öffnet das Gegenstandsmenü für Batterie und Wasserpumpe.
-  Alternativ im Inventar (**Tab**) auf **Geräte** klicken. Beide Rezepte
+- **G** öffnet das Gegenstandsmenü für Batterie, Wasserpumpe und Metalleimer.
+  Alternativ im Inventar (**Tab**) auf **Geräte** klicken. Die Rezepte
   zeigen den Gesamtbestand und den Bedarf. Klicke auf ein verfügbares
   Rezept, um das Gerät herzustellen und direkt in die Hand zu nehmen.
-  Wähle das Gerät mit **Tab** und stelle es mit **E** an deinen Füßen auf.
+  Für einen Metalleimer brauchst du zwei Eisenbarren. Ziele mit der Maus
+  auf Wasser oder Lava in Reichweite (48 Pixel) und drücke **E**, um 16
+  zusammenhängende Pixel zu schöpfen. Ziele zum Ausgießen auf freien Platz
+  und drücke erneut **E**. **Q** wirft den Eimer mitsamt Inhalt.
+  Wähle die Batterie oder Pumpe mit **Tab** und stelle es mit **E** an deinen Füßen auf.
   Jede Batterie belegt einen eigenen Platz. **W** öffnet die Bedienung,
   **E** im Gerätemenü packt das Gerät wieder ein. Die Ladung bleibt erhalten.
   Nach dem Aufstellen müssen Kabel und Schläuche neu angeschlossen werden.

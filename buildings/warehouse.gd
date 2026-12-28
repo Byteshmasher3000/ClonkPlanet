@@ -14,12 +14,17 @@ const ITEM_EARTH = 7
 const ITEM_COAL = 6
 const ITEM_SAPLING = 8
 const ITEM_IRON = 9
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe"]
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer"]
 const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M", "B", "P"]
 const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 
 var charges: Array[float] = []
 var pumps := 0
+var sand := 0
+var snow := 0
+var buckets := 0
+var water_buckets := 0
+var lava_buckets := 0
 var stored_stone := 0
 var stored_gold := 0
 var stored_wood := 0
@@ -45,7 +50,7 @@ func _ready():
 	queue_redraw()
 
 func get_total_stock() -> int:
-	return charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
+	return sand + snow + buckets + water_buckets + lava_buckets + charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
 
 func get_stock(type: int) -> int:
 	match type:
@@ -62,6 +67,11 @@ func get_stock(type: int) -> int:
 		12: return parts
 		13: return charges.size()
 		14: return pumps
+		19: return lava_buckets
+		18: return water_buckets
+		17: return buckets
+		16: return snow
+		15: return sand
 		ITEM_IRON: return stored_iron
 		ITEM_SAPLING: return stored_saplings
 	return 0
@@ -86,6 +96,11 @@ func change_stock(type: int, amount: int) -> bool:
 		12: parts = next_stock
 		13: charges.resize(next_stock)
 		14: pumps = next_stock
+		19: lava_buckets = next_stock
+		18: water_buckets = next_stock
+		17: buckets = next_stock
+		16: snow = next_stock
+		15: sand = next_stock
 		ITEM_IRON: stored_iron = next_stock
 		ITEM_SAPLING: stored_saplings = next_stock
 	queue_redraw()

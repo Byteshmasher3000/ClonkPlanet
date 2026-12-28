@@ -81,12 +81,17 @@ func get_connections() -> Array:
 				if node not in connections:
 					connections.append(node)
 
+	for pole in get_tree().get_nodes_in_group("power_poles"):
+		if not pole.is_queued_for_deletion():
+			connections.append(pole)
 	return connections
 
 
 # Position eines Stromanschlusses
 func get_connection_position(node: Node2D) -> Vector2:
 
+	if node.is_in_group("power_poles"):
+		return node.global_position + Vector2(0, -34)
 	if node.is_in_group("devices"):
 		return node.global_position + Vector2(0, -9 if node.is_in_group("batteries") else -8)
 	return node.global_position + Vector2(0, -16)

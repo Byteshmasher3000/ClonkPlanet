@@ -12,6 +12,36 @@ func run():
 	assert(n.animals.size()>5 and n.flowers.size()>20)
 	for i in 4:
 		assert(terrain.biome([100,1400,2600,3600][i])==i)
+	assert(terrain.get_terrain_material(2600,terrain.surface_height(2600)+10) == terrain.MaterialType.SAND)
+	assert(terrain.get_terrain_material(3600,terrain.surface_height(3600)+10) == terrain.MaterialType.SCHNEE)
+	var player = $"../Player"
+	var goods = player.Goods
+	player.credit_mining(0, {terrain.MaterialType.SAND: 300, terrain.MaterialType.SCHNEE: 300}, player)
+	for id in [goods.SAND,goods.SCHNEE]:
+		assert(get_tree().get_nodes_in_group("items").any(func(item): return item.item_type == id))
+	var bars = get_parent().spawn_item(goods.EISENBARREN,player.position)
+	bars.stack_count = 2
+	assert(player.store_item(bars))
+	assert($"../BuildManager".craft_device(goods.EIMER))
+	var source := Vector2i(320,110)
+	var destination := Vector2i(370,110)
+	for hot in [false,true]:
+		var fluid: Dictionary = n.fluids if hot else water.water_pixels
+		var before := fluid.size()
+		for i in 16:
+			var cell := source + Vector2i(i,0)
+			if hot:
+				n.fluids[cell] = n.LAVA
+			else:
+				assert(water.add_water(cell.x,cell.y))
+			if i == 14:
+				assert(not player.use_bucket(source) and fluid.size() == before + 15)
+		assert(player.use_bucket(source) and fluid.size() == before)
+		assert(player.carried_item.item_type == (goods.LAVAEIMER if hot else goods.WASSEREIMER))
+		assert(not player.use_bucket(Vector2i(320,1999)))
+		assert(player.use_bucket(destination) and fluid.size() == before + 16)
+		assert(player.carried_item.item_type == goods.EIMER)
+		destination.x += 50
 	n.hour = 23.99
 	n.remaining = 0.1
 	n._process(1.0)
@@ -31,11 +61,20 @@ func run():
 	assert(water.add_water(oil.x,oil.y-1))
 	n.simulate()
 	assert(n.fluids[oil+Vector2i.UP] == n.OIL and water.has_water(oil.x,oil.y))
+	var depot = get_tree().get_first_node_in_group("warehouses")
+	assert(depot.change_stock(goods.SAND, 1))
+	assert(depot.change_stock(goods.SCHNEE, 1))
+	for i in 16:
+		n.fluids[source + Vector2i(i,0)] = n.LAVA
+	assert(player.use_bucket(source))
 	var state = SaveManager.Snapshot.capture(get_parent())
 	n.hour = 8.0
 	n.fluids.clear()
 	assert(SaveManager.Snapshot.restore(get_parent(),state))
 	assert(n.snapshot() == state.nature)
+	assert(player.carried_item.item_type == goods.LAVAEIMER)
+	depot = get_tree().get_first_node_in_group("warehouses")
+	assert(depot.get_stock(goods.SAND) == 1 and depot.get_stock(goods.SCHNEE) == 1)
 	state.nature.fluids[p] = n.LAVA
 	assert(not SaveManager.Snapshot.validate(get_parent(),state))
 	state.erase("nature")

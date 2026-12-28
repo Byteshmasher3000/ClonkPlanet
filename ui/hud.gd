@@ -33,9 +33,6 @@ func badge(panel: Panel, label: Label, motif: String, tint: Color) -> void:
 	)
 
 
-var earth_label: Label
-var stone_label: Label
-var gold_label: Label
 
 var health_label: Label
 var health_bar: ProgressBar
@@ -77,7 +74,6 @@ var layout_frame := -1
 func _ready():
 	add_to_group("game_hud")
 	create_health_display()
-	create_resource_display()
 	create_hotbar()
 	style_button(pack_button)
 	pack_button.focus_mode = Control.FOCUS_NONE
@@ -174,13 +170,9 @@ func arrange_controls(area: Rect2) -> void:
 	info.visible = compact
 	info.size = menu.size
 	info.position = Vector2(right - 144, top)
-	var resources := earth_label.get_parent() as Panel
-	resources.visible = not compact or info.button_pressed
-	resources.position = Vector2(right - 144, top + (menu.size.y + 5 if compact else 0))
-	resources.scale = health.scale
-	$PowerPanel.visible = resources.visible
+	$PowerPanel.visible = not compact or info.button_pressed
 	$PowerPanel.scale = health.scale
-	$PowerPanel.position = resources.position + Vector2(0, 115)
+	$PowerPanel.position = Vector2(right - $PowerPanel.size.x * factor, top + (menu.size.y + 5 if compact else 0))
 	var cell := minf(82, floorf(bounds.size.x / 8))
 	var narrow := bounds.size.x < 880
 	pack_button.size = Vector2(cell * 3 - 4, 48)
@@ -456,9 +448,6 @@ func _process(_delta):
 	notification.visible = notification_time > 0.0
 	update_oxygen_display()
 	update_power_display()
-	earth_label.text = "Erde: %d + %d px" % [player.count_items(player.ITEM_EARTH), player.fill_pixels]
-	stone_label.text = "Stein: %d" % player.count_items(0)
-	gold_label.text = "Gold: %d" % player.count_items(1)
 
 	pack_button.text = rooms.pack_caption()
 
@@ -536,53 +525,6 @@ func create_health_display():
 	)
 
 
-# Rohstoffanzeige erstellen
-func create_resource_display():
-	var panel = create_panel(
-		Vector2.ZERO,
-		Vector2(180, 138)
-	)
-
-	var heading := create_label(
-		panel,
-		"Rohstoffe",
-		Vector2(12, 6)
-	)
-
-	heading.add_theme_color_override("font_color", GOLD)
-	badge(panel, heading, "ore", GOLD)
-	earth_label = create_label(
-		panel,
-		"Erde: 0",
-		Vector2(12, 38)
-	)
-
-	earth_label.add_theme_color_override(
-		"font_color",
-		Color("#D6A579")
-	)
-
-	stone_label = create_label(
-		panel,
-		"Stein: %d" % player.count_items(0),
-		Vector2(12, 66)
-	)
-
-	stone_label.add_theme_color_override(
-		"font_color",
-		MUTED
-	)
-
-	gold_label = create_label(
-		panel,
-		"Gold: %d" % player.count_items(1),
-		Vector2(12, 94)
-	)
-
-	gold_label.add_theme_color_override(
-		"font_color",
-		Color("#EAC65B")
-	)
 
 
 # Werkzeugleiste erstellen

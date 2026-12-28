@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"pole": preload("res://power/pole.tscn"),
 	"transport": preload("res://gameplay/transport.tscn"),
 	"item": preload("res://gameplay/item.tscn"),
 	"cart": preload("res://gameplay/cart.tscn"),
@@ -16,7 +17,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
-	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer coal_buffer brick_mining_buffer",
+	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
 	"BuildManager": "selected_building build_mode",
 	"BuildingManager": "check_timer",
@@ -24,10 +25,11 @@ const FIELDS = {
 	"PowerManager": "update_timer storage_step",
 	"CableManager": "network_timer",
 	"item": "charge item_type stack_count velocity grounded pickup_timer",
+	"pole": "",
 	"transport": "mode depth direction",
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "charges pumps stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "model production_active job production_timer production_duration status_text stock",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
@@ -37,7 +39,7 @@ const FIELDS = {
 	"battery": "",
 }
 const FIXED = ["Player", "TerrainBuilder", "BuildManager", "BuildingManager", "Water", "PowerManager", "CableManager"]
-const PORTS = ["transport", "factory", "hydro", "battery", "wind_turbine", "coal_power_plant", "workshop", "water_pump"]
+const PORTS = ["pole", "transport", "factory", "hydro", "battery", "wind_turbine", "coal_power_plant", "workshop", "water_pump"]
 
 
 static func kind_of(node) -> String:
@@ -124,6 +126,9 @@ static func valid_fields(node, kind, values) -> bool:
 	if kind == "Player" and not values.has("fall_jump_used"):
 		values.fall_jump_used = false
 		values.jump_buffer = 0.0
+	if kind == "Player" and not values.has("sand_buffer"):
+		values.sand_buffer = 0
+		values.snow_buffer = 0
 	if kind == "Player" and not values.has("iron_buffer"):
 		values.iron_buffer = 0
 	if kind == "item" and not values.has("charge"):
@@ -132,7 +137,7 @@ static func valid_fields(node, kind, values) -> bool:
 		if not values.has("charges"):
 			values.charges = node.charges.duplicate()
 			values.pumps = 0
-		for field in ["ingots", "tools", "parts"]:
+		for field in ["ingots", "tools", "parts", "sand", "snow", "buckets", "water_buckets", "lava_buckets"]:
 			if not values.has(field):
 				values[field] = 0
 		if not values.has("stored_iron"):

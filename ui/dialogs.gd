@@ -13,6 +13,7 @@ const ICONS = {
 	11:["bbbbbbbb","bwwwwwwb","bbbbbbbb","   y    ","   y    ","   y  y ","   yyyy ","        "],
 	12:["    y   ","    yy  "," yyyyyy ","    yy  ","wwwwwwww","wbbwbbww","wwwwwwww"," b    b "],
 	13:["      b ","yyyyyyyy"," yyyyyy ","  yyyy  ","bbbbbbbb"," bw  wb "," ww  ww ","        "],
+	15:[" w yy w ","bbbbbbbb","   bb   ","   bb   ","   bb   ","   bb   ","   bb   ","  bbbb  "],
 	14:["   b    ","   by   ","   byy  ","   byyy ","   b    ","yyyyyyyy"," yyyyyy ","wwwwwwww"]
 }
 @onready var hud = get_parent()
@@ -193,4 +194,3 @@ func _input(event):
 			apply_key(event.keycode)
 		else:
 			hint.text = "Taste reserviert. Andere Taste wählen oder Esc drücken."
-

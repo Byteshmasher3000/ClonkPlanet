@@ -7,7 +7,7 @@ const TYPES := {
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
 const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
-const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P]
+const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 var exchange := HBoxContainer.new()
 var deposits := []
 var empty_labels := []
@@ -163,7 +163,7 @@ func create_pack():
 	crafting.add_child(hint_line)
 	for id in builder.DEVICES:
 		var row := button(crafting, "", make_device.bind(id))
-		row.custom_minimum_size.y = 72
+		row.custom_minimum_size.y = 58
 		row.add_theme_font_size_override("font_size", 15)
 		row.draw.connect(draw_device.bind(row, id))
 		device_rows[id] = row
@@ -246,6 +246,8 @@ func choose_slot(index: int):
 
 func pack_caption() -> String:
 	var held = player.carried_item
+	if held and held.item_type in player.BUCKETS:
+		return Bindings.caption(KEY_E) + " · " + ("Schöpfen" if held.item_type == Item.ItemType.EIMER else ITEMS[held.item_type] + " leeren")
 	if held and held.item_type in [player.BATTERY, player.PUMP]:
 		return Bindings.caption(KEY_E) + " · %s aufstellen" % ITEMS[held.item_type]
 	if held and held.item_type == player.ITEM_SAPLING:

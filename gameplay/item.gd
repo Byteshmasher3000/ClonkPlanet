@@ -11,7 +11,8 @@ enum ItemType {
 	KOHLE,
 	ERDE,
 	SETZLING,
-	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE
+	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
+	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER
 }
 
 const GRAVITY = 600.0
@@ -194,6 +195,20 @@ func _draw():
 
 static func draw_icon(canvas: CanvasItem, kind: int):
 	match kind:
+		ItemType.SAND, ItemType.SCHNEE:
+			var tint := Color("#f3cc78") if kind == ItemType.SAND else Color("#e0f4ff")
+			canvas.draw_circle(Vector2(-2,1), 3, tint)
+			canvas.draw_circle(Vector2(2,1), 3, tint)
+			canvas.draw_circle(Vector2(0,-2), 3, tint.lightened(0.2))
+		ItemType.EIMER, ItemType.WASSEREIMER, ItemType.LAVAEIMER:
+			canvas.draw_arc(Vector2.ZERO, 5, PI, TAU, 10, Color.SILVER)
+			canvas.draw_rect(Rect2(-4,-2,8,7), Color("#8396ab"))
+			var fill := Color("#243445")
+			if kind == ItemType.WASSEREIMER:
+				fill = Color("#42bfff")
+			elif kind == ItemType.LAVAEIMER:
+				fill = Color("#ff641d")
+			canvas.draw_rect(Rect2(-5,-2,10,2), fill)
 		ItemType.BATTERIE:
 			canvas.draw_rect(Rect2(-5,-5,10,10), Color("#697f91"))
 			canvas.draw_rect(Rect2(-3,-3,6,6), Color("#90d97c"))
