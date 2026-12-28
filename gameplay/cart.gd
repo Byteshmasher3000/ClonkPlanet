@@ -13,7 +13,7 @@ const INTERACTION_REACH = 36.0
 const MAX_HANDLE_DISTANCE = 42.0
 
 # Die ersten 13 Frachtplätze bleiben mit alten Spielständen kompatibel.
-const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22]
+const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24]
 const ITEM_NAMES = [
 	"Stein",
 	"Gold",
@@ -21,7 +21,7 @@ const ITEM_NAMES = [
 	"Brett",
 	"Ziegel",
 	"Goldbarren",
-	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel"
+	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren"
 ]
 
 const ITEM_COLORS = [
@@ -32,10 +32,10 @@ const ITEM_COLORS = [
 	Color("#B75E43"),
 	Color("#FFE394"),
 	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad"),
-	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46")
+	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46"), Color("#f0fbff"), Color("#cf673d")
 ]
 
-var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 enum Model { HAND, MOTOR, BOAT }
 var model := 0
@@ -55,6 +55,10 @@ func riding() -> bool:
 	return grabbed and (model != Model.HAND or rail_at(global_position, 6) != null)
 
 func transfer():
+	# Die Station übernimmt am Ladeplatz, damit die Automatik nicht zurückbucht.
+	for loader in get_tree().get_nodes_in_group("loaders"):
+		if not loader.is_queued_for_deletion() and loader.docked(self):
+			return
 	for depot in get_tree().get_nodes_in_group("warehouses"):
 		if depot.is_queued_for_deletion() or global_position.distance_to(depot.global_position) > 48:
 			continue
@@ -705,7 +709,7 @@ func get_cargo_weight() -> float:
 		1.5,  # Kohle
 		1.0,  # Erde
 		0.5,  # Setzling
-		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5  # Erz, Barren, Werkzeug, Bauteil
+		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5, 5.0, 4.5  # Erz, Barren, Werkzeug, Bauteil
 	]
 
 	var total := 0.0

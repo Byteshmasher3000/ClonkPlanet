@@ -8,7 +8,7 @@ const ACTIONS = {
 	KEY_B:"Bauen", KEY_TAB:"Inventar", KEY_G:"Geräte", KEY_R:"Reparieren",
 	KEY_E:"Ablegen / Einpacken", KEY_Q:"Werfen", KEY_F:"Fracht / Einlagern / Kohle",
 	KEY_1:"Schaufel", KEY_2:"Spitzhacke", KEY_3:"Axt", KEY_4:"Hammer", KEY_5:"Kelle", KEY_6:"Kabel",
-	KEY_U:"Produktion 1", KEY_I:"Produktion 2", KEY_O:"Produktion 3", KEY_F6:"Lore bauen",
+	KEY_U:"Produktion 1 / Bandfilter", KEY_I:"Produktion 2", KEY_O:"Produktion 3", KEY_F6:"Lore bauen",
 	KEY_J:"Abholen 1 / Band", KEY_N:"Abholen 2", KEY_M:"Abholen 3 / Automatik",
 	KEY_L:"Fahrzeug", KEY_P:"Beladen", KEY_Z:"Stein", KEY_X:"Gold / Abriss", KEY_C:"Holz",
 	KEY_V:"Brett", KEY_T:"Ziegel", KEY_Y:"Kohle", KEY_H:"Heilen", KEY_K:"Testschaden"

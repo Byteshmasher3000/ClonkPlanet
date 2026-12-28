@@ -278,6 +278,17 @@ func place_deposit(material: int, shallow := false, extension := false):
 			var mid := y + roundi(slope * dx + 3 * sin(phase + dx * 0.09))
 			var thickness := ry * sqrt(1.0 - u * u) * (1.0 + 0.15 * sin(phase + dx * 0.17))
 			var half := maxi(2, roundi(thickness))
+			# Split one flank into a tapering branch without changing the ore budget.
+			if not stone and absf(u) > 0.18 and half >= 5:
+				var side := 1 if sin(phase+signf(u)) > 0 else -1
+				var separation := roundi(6*smoothstep(0.18,0.64,absf(u)))
+				var branch := maxi(2,roundi(half*0.43))
+				var edge := mid+side*half
+				for k in branch:
+					set_terrain_material(x+dx,edge+side*(separation-k),material)
+				for k in range(branch,2*half+1):
+					set_terrain_material(x+dx,edge-side*k,material)
+				continue
 			for py in range(mid - half, mid + half + 1):
 				set_terrain_material(x + dx, py, material)
 		return

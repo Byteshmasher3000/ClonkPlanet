@@ -187,6 +187,10 @@ func plan_id(node) -> int:
 			return Plan.STOLLEN
 		if node.mode == RigMode.TRACK:
 			return Plan.SCHIENE
+		if node.mode == RigMode.SORTER:
+			return Plan.SORTIERER
+		if node.mode == RigMode.LOADER:
+			return Plan.LADESTATION
 		return Plan.AUFZUG + node.mode
 	if node.is_in_group("factories"):
 		return Plan.OFEN + node.model

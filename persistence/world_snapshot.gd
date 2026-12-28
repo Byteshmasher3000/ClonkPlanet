@@ -28,10 +28,10 @@ const FIELDS = {
 	"CableManager": "network_timer",
 	"item": "charge item_type stack_count velocity grounded pickup_timer",
 	"pole": "",
-	"transport": "mode depth direction",
+	"transport": "mode depth direction filter_slot",
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
@@ -118,6 +118,8 @@ static func capture(world, live := false) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind == "transport" and not values.has("filter_slot"):
+		values.filter_slot = -1
 	if kind == "factory" and not values.has("auto_job"):
 		values.auto_job = -1
 	if kind == "BuildManager" and values.get("selected_building") in [3, 4]:
@@ -155,7 +157,7 @@ static func valid_fields(node, kind, values) -> bool:
 		if not values.has("charges"):
 			values.charges = node.charges.duplicate()
 			values.pumps = 0
-		for field in ["ingots", "tools", "parts", "sand", "snow", "buckets", "water_buckets", "lava_buckets", "silver", "copper", "sulfur"]:
+		for field in ["ingots", "tools", "parts", "sand", "snow", "buckets", "water_buckets", "lava_buckets", "silver", "copper", "sulfur", "silver_bars", "copper_bars"]:
 			if not values.has(field):
 				values[field] = 0
 		if not values.has("stored_iron"):
@@ -232,10 +234,15 @@ static func validate(world, state: Dictionary) -> bool:
 				return false
 			if data.auto_job < -1 or data.auto_job >= recipes[data.model].size():
 				return false
-			if data.stock.size() != 2 or not data.stock.all(func(n): return n is int and n >= 0):
+			if data.model == 0 and data.stock.size() == 2:
+				while data.stock.size() < recipes[0].size():
+					data.stock.append(0)
+			if data.stock.size() != recipes[data.model].size() or not data.stock.all(func(n): return n is int and n >= 0):
 				return false
 		if record.kind == "transport":
-			if record.values.mode not in range(5) or record.values.direction not in [-1, 1]:
+			if record.values.filter_slot < -1 or record.values.filter_slot >= types:
+				return false
+			if record.values.mode not in preload("res://gameplay/transport.gd").Mode.values() or record.values.direction not in [-1, 1]:
 				return false
 			if not is_finite(record.values.depth) or record.values.depth < 0 or record.values.depth > terrain.HEIGHT:
 				return false
@@ -244,7 +251,7 @@ static func validate(world, state: Dictionary) -> bool:
 		if record.kind == "cart":
 			if record.values.model not in range(3):
 				return false
-			if record.values.cargo.size() in [7, 8, 9, 10, 13]:
+			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16]:
 				while record.values.cargo.size() < types:
 					record.values.cargo.append(0)
 			if record.values.cargo.size() != types or record.values.selected_cargo not in range(types):

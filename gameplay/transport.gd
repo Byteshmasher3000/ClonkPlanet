@@ -1,6 +1,10 @@
 extends Node2D
 
-enum Mode { LIFT, WINCH, BELT, LINING, TRACK }
+enum Mode { LIFT, WINCH, BELT, LINING, TRACK, SORTER, LOADER }
+const Cart = preload("res://gameplay/cart.gd")
+const Item = preload("res://gameplay/item.gd")
+var filter_slot := -1
+var transfer_delay := 0.0
 var mode := 0
 var depth := 0.0
 var direction := 1
@@ -11,6 +15,10 @@ var phase := 0.0
 
 func _ready():
 	add_to_group("transport")
+	if mode in [Mode.BELT, Mode.SORTER, Mode.LOADER]:
+		add_to_group("conveyors")
+		if mode == Mode.LOADER:
+			add_to_group("loaders")
 	if mode in [Mode.LINING, Mode.TRACK]:
 		add_to_group("mine_sections")
 		if mode == Mode.TRACK:
@@ -52,21 +60,86 @@ func _input(event):
 				add_to_group("selected_lift")
 			get_viewport().set_input_as_handled()
 		return
-	if mode != Mode.BELT or not controls_enabled():
+	if not is_in_group("conveyors") or not controls_enabled():
 		return
-	if event is InputEventKey and event.pressed and not event.echo and Bindings.logical(event) == KEY_J:
-		var nearest = self
-		var distance = player.global_position.distance_to(global_position)
-		for rig in get_tree().get_nodes_in_group("transport"):
-			if rig.mode == Mode.BELT and player.global_position.distance_to(rig.global_position) < distance:
-				nearest = rig
-				break
-		if nearest == self and distance <= 28:
+	if event is InputEventKey and event.pressed and not event.echo and Bindings.logical(event) in [KEY_J,KEY_U]:
+		if not nearest_belt():
+			return
+		if Bindings.logical(event) == KEY_J:
 			direction *= -1
+		elif mode != Mode.BELT:
+			var step := -1 if event.shift_pressed else 1
+			filter_slot = posmod(filter_slot+1+step,Cart.CARGO_TYPES.size()+1)-1
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+func nearest_belt() -> bool:
+	var best = null
+	var distance := 32.0
+	for rig in get_tree().get_nodes_in_group("conveyors"):
+		var d: float = player.global_position.distance_to(rig.global_position)
+		if d < distance and not rig.is_queued_for_deletion():
+			distance = d
+			best = rig
+	return best == self
+
+func docked(cart) -> bool:
+	var offset := to_local(cart.global_position)
+	return not cart.is_queued_for_deletion() and cart.model != Cart.Model.BOAT and absf(offset.y) <= 23 and absf(offset.x-28*direction) <= 32
+
+func receiving_cart():
+	for cart in get_tree().get_nodes_in_group("carts"):
+		if docked(cart) and not cart.cargo_open and cart.get_total_cargo() < Cart.CAPACITY:
+			return cart
+	return null
+
+func local_depot(id: int, withdraw: bool):
+	var best = null
+	var distance := 96.0
+	for depot in get_tree().get_nodes_in_group("warehouses"):
+		var d: float = global_position.distance_to(depot.global_position)
+		if d > distance or depot.is_queued_for_deletion():
+			continue
+		if (withdraw and depot.get_stock(id) <= 0) or (not withdraw and depot.get_total_stock() >= depot.CAPACITY):
+			continue
+		best = depot
+		distance = d
+	return best
+
+func feed_cart():
+	var cart = receiving_cart()
+	if not cart:
+		return
+	var id: int = Cart.CARGO_TYPES[filter_slot]
+	var depot = local_depot(id,true)
+	if depot and depot.change_stock(id,-1):
+		cart.cargo[filter_slot] += 1
+		transfer_delay = 0.5
+
+func route_stack(item, slot: int):
+	var amount := 0
+	if mode == Mode.SORTER:
+		var depot = local_depot(item.item_type,false)
+		if depot:
+			amount = mini(item.stack_count,depot.CAPACITY-depot.get_total_stock())
+			if not depot.change_stock(item.item_type,amount):
+				return
+	else:
+		var cart = receiving_cart()
+		if cart:
+			amount = mini(item.stack_count,Cart.CAPACITY-cart.get_total_cargo())
+			cart.cargo[slot] += amount
+	if amount > 0:
+		item.stack_count -= amount
+		transfer_delay = 0.25
+		if item.stack_count == 0:
+			item.queue_free()
 
 func _physics_process(delta):
 	queue_redraw()
-	if mode == Mode.BELT:
+	if is_in_group("conveyors"):
+		transfer_delay = maxf(0,transfer_delay-delta)
 		phase = fposmod(phase + direction * delta * 60, 12)
 		for item in get_tree().get_nodes_in_group("items"):
 			if is_instance_valid(item.carrier) or item.is_queued_for_deletion():
@@ -77,6 +150,14 @@ func _physics_process(delta):
 				item.velocity.y = 0
 				item.grounded = true
 				item.velocity.x = direction * 60.0
+				if mode != Mode.BELT and absf(offset.x) <= 5:
+					var slot := Cart.CARGO_TYPES.find(item.item_type)
+					if slot >= 0 and (filter_slot == -1 or slot == filter_slot):
+						item.velocity.x = 0
+						if transfer_delay <= 0:
+							route_stack(item,slot)
+		if mode == Mode.LOADER and filter_slot >= 0 and transfer_delay <= 0:
+			feed_cart()
 		return
 
 	var end := global_position + Vector2.DOWN * depth
@@ -202,14 +283,34 @@ func _draw():
 	var steel := Color("#405367")
 	var brass := Color("#ffc05a")
 	var label := ""
-	if mode == Mode.BELT:
+	if is_in_group("conveyors"):
 		draw_rect(Rect2(-24,-5,48,5), steel)
 		for i in 4:
 			var p := Vector2(-18 + i * 12, -3)
 			draw_circle(p, 3, Color("#96a7ad"))
 			draw_circle(p, 1, steel)
 			draw_line(Vector2(-24+i*12+phase,-6), Vector2(-24+i*12+phase,-4), brass, 2)
-		label = "J  Band " + ("→" if direction > 0 else "←")
+		if player.global_position.distance_to(global_position) > 32 or not nearest_belt():
+			label = ""
+		else:
+			label = Bindings.caption(KEY_J)+"  Band "+ ("→" if direction > 0 else "←")
+		if mode != Mode.BELT:
+			var accent := Color("#63e2bb") if mode == Mode.SORTER else brass
+			for side in [-1,1]:
+				draw_rect(Rect2(side*13-2,-26,4,21),steel)
+				draw_rect(Rect2(side*13-2,-22,2,12),accent)
+			draw_rect(Rect2(-17,-30,34,8),steel)
+			draw_rect(Rect2(-16,-29,32,2),accent)
+			draw_circle(Vector2(-10,-25),1.6,Color.LIME_GREEN if transfer_delay > 0 else accent)
+			if mode == Mode.LOADER:
+				draw_line(Vector2(12*direction,-26),Vector2(29*direction,-26),steel,4)
+				draw_line(Vector2(28*direction,-26),Vector2(28*direction,-18),brass,2)
+			if filter_slot >= 0:
+				draw_set_transform(Vector2(0,-18))
+				Item.draw_icon(self,Cart.CARGO_TYPES[filter_slot])
+				draw_set_transform(Vector2.ZERO)
+			if not label.is_empty():
+				label += "  "+Bindings.caption(KEY_U)+" "+("Alle" if filter_slot < 0 else Cart.ITEM_NAMES[filter_slot])
 	elif mode == Mode.LIFT:
 		draw_headframe()
 		label = "↑ ↓  Aufzug" if power.has_power(self) else "Strom fehlt · 15"
@@ -227,6 +328,9 @@ func _draw():
 		label = key + "  Aufzug" if not is_in_group("selected_lift") else label + " · " + key + " Ende"
 		var y := depth if absf(to_local(player.global_position).y - depth) < 20 else 0.0
 		draw_string(ThemeDB.fallback_font, Vector2(-60,y-32 if y > 45 else -69), label, HORIZONTAL_ALIGNMENT_CENTER, 120, 8)
-	elif global_position.distance_to(player.global_position) <= 34:
-		draw_string(ThemeDB.fallback_font, Vector2(-35,-32), label, HORIZONTAL_ALIGNMENT_CENTER, 70, 8)
+	elif not label.is_empty() and global_position.distance_to(player.global_position) <= 34:
+		var font := ThemeDB.fallback_font
+		var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,8).x+10
+		draw_rect(Rect2(-width/2,-44,width,13),Color("#0b1c29e8"))
+		draw_string(font, Vector2(-width/2,-35), label, HORIZONTAL_ALIGNMENT_CENTER, width, 8)
 

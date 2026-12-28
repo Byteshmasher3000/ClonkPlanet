@@ -253,8 +253,22 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   **↓** den Haken zur Lore ablassen und mit **↑** hochziehen. Zum Lösen
   die Lore mit **L** greifen.
 - **Förderband** direkt auf den Boden setzen. Lose Waren laufen nach
-  rechts. **J** kehrt das nächstgelegene Band um. Für längere Strecken
-  die Mittelpunkte der Segmente 48 Pixel auseinander setzen.
+  rechts. **J** kehrt das nächstgelegene Band um. Weitere Segmente rasten
+  im Abstand von 48 Pixeln ein. **Esc** beendet den Serienbau.
+- **Sortierband** und **Lorenbelader** findest du unter **B → Transport**.
+  Direkt am Modul wählst du mit **U** die nächste Frachtart, mit **Umschalt+U**
+  die vorherige. Andere Waren fahren weiter. Bei „Alle“ erfasst das Modul
+  jede Ware, die eine Lore transportieren kann.
+- Das Sortierband legt passende Stapel im nächsten Lager mit Platz ab
+  (maximal 96 Pixel). Der Belader füllt eine Lore auf der Ausgabeseite.
+  Stelle sie unter den Ausleger und schließe das Frachtmenü. Bei vollem
+  Ziel bleibt der Rest auf dem Band. Am Ladeplatz pausiert die eigene
+  Automatik der Lore. Boote werden vom Belader ignoriert.
+- **Beispiel für Kupfer**. Sortierband auf Kupfer stellen, Kohle ins Lager
+  legen und am angeschlossenen Schmelzofen mit **M** Kupferbarren wählen.
+  Den Lorenbelader höchstens 96 Pixel vom Lager entfernt auf Kupferbarren
+  stellen. Mit einem konkreten Filter holt er zusätzlich bis zu zwei Stück
+  pro Sekunde direkt aus dem Lager. Bei „Alle“ nimmt er nur lose Bandware.
 - **Motorlore** an Land oder **Boot** auf dem Wasser mit **L** betreten
   und verlassen. **A/D** steuert die Fahrt. Beide fassen 15 Waren.
 - **M** schaltet die Automatik der nächsten Lore oder des Boots um.
@@ -354,8 +368,9 @@ In der Schmiede stellt **U** ein Werkzeug (Hammer) her und **I** ein Bauteil
 ältere Aufträge holst du Werkzeuge mit **J** und Bauteile mit **N** ab.
 Im Schmelzofen und Sägewerk holst du das erste Produkt mit **J** und das zweite mit **N** ab.
 
-Mit **M** schaltest du in jedem der drei Betriebe zwischen dem ersten Rezept,
-dem zweiten Rezept und Handbetrieb um. Die Automatik verwendet ausschließlich
+Die weiteren Ofenprodukte holst du mit **P** (Kupfer), **V** (Silber)
+und **C** (Gold) ab. Mit **M** wechselst du in jedem Betrieb durch alle
+Rezepte und zurück zum Handbetrieb. Die Automatik verwendet ausschließlich
 Lagerbestände und lagert auch fertige Waren ein. Bei Platz- oder Materialmangel
 wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
 Für eine automatische Pumpenproduktion brauchst du zwei Sägewerke für
@@ -365,6 +380,9 @@ Bretter und Pumpen, einen Schmelzofen für Eisenbarren und eine Schmiede für Ba
 | --- | --- | --- | --- |
 | Schmelzofen | 2 Eisenerz + 1 Kohle | 1 Eisenbarren | 45 E |
 | Schmelzofen (I) | 1 Eisenbarren + 1 Kohle | 1 Metalleimer | 40 E |
+| Schmelzofen (O) | 2 Kupfer + 1 Kohle | 1 Kupferbarren | 35 E |
+| Schmelzofen (T) | 2 Silber + 1 Kohle | 1 Silberbarren | 45 E |
+| Schmelzofen (Y) | 2 Gold + 1 Kohle | 1 Goldbarren | 40 E |
 | Sägewerk (U) | 1 Holz | 4 Bretter | 25 E |
 | Sägewerk (I) | 2 Bretter + 1 Bauteil | 1 Wasserpumpe | 40 E |
 | Schmiede (U) | 1 Eisenbarren + 1 Brett | 1 Werkzeug | 35 E |

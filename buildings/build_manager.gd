@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -30,6 +30,8 @@ const PLANS = {
 	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
 	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
+	BuildingType.SORTIERER: ["Sortierband", {3:2, 10:1, Item.ItemType.KUPFERBARREN:1}],
+	BuildingType.LADESTATION: ["Lorenbelader", {3:3, 10:2, Item.ItemType.SILBERBARREN:1}],
 	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
 	BuildingType.BOOT: ["Boot", {3: 4}],
 	BuildingType.WINDRAD: ["Windrad", {0: 3, 3: 4, 10: 1}],
@@ -169,7 +171,12 @@ func get_building_name() -> String:
 	return PLANS[selected_building][0]
 
 
+func is_conveyor() -> bool:
+	return selected_building in [BuildingType.BAND, BuildingType.SORTIERER, BuildingType.LADESTATION]
+
 func equipment_height() -> int:
+	if is_conveyor():
+		return 5 if selected_building == BuildingType.BAND else 30
 	if selected_building == BuildingType.STOLLEN:
 		return 26
 	if selected_building == BuildingType.SCHIENE:
@@ -180,7 +187,7 @@ func equipment_height() -> int:
 		return 18 if selected_building == BuildingType.VERTEILER else 38
 	if selected_building == BuildingType.STROMMAST:
 		return 37
-	return 4 if selected_building == BuildingType.BAND else 24
+	return 24
 
 func get_half_width() -> int:
 	if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
@@ -190,7 +197,7 @@ func get_half_width() -> int:
 	if selected_building == BuildingType.STROMMAST:
 		return 8
 	if selected_building >= BuildingType.AUFZUG:
-		return 24 if selected_building == BuildingType.BAND else 18
+		return 24 if is_conveyor() else 18
 	if selected_building == BuildingType.WINDRAD:
 		return 25
 
@@ -254,6 +261,19 @@ func snap_section(point: Vector2) -> Vector2:
 				return point + Vector2(0, dy)
 	return point
 
+func snap_belt(point: Vector2) -> Vector2:
+	var best := point
+	var distance := 18.0
+	for rig in get_tree().get_nodes_in_group("conveyors"):
+		if rig.is_queued_for_deletion():
+			continue
+		for dx in [-48,48]:
+			var end: Vector2 = rig.global_position + Vector2(dx,0)
+			if point.distance_to(end) < distance:
+				distance = point.distance_to(end)
+				best = end
+	return best
+
 func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	grade.clear()
 
@@ -280,6 +300,8 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 		var section := selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
 		if section:
 			preview_position = snap_section(preview_position)
+		elif is_conveyor():
+			preview_position = snap_belt(preview_position)
 		var base := Vector2i(terrain.to_local(preview_position))
 		status_text = "Zu weit entfernt"
 		if player.global_position.distance_to(preview_position) > BUILD_REACH:
@@ -293,6 +315,10 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 		for rig in get_tree().get_nodes_in_group("transport") + get_tree().get_nodes_in_group("power_poles") + get_tree().get_nodes_in_group("fluid_stations"):
 			if rig.is_queued_for_deletion():
 				continue
+			if is_conveyor() and rig.is_in_group("conveyors"):
+				var gap: Vector2 = (rig.global_position-preview_position).abs()
+				if gap.x < 48 and gap.y < 12:
+					return
 			if section and rig.is_in_group("mine_sections"):
 				var offset: Vector2 = rig.global_position - preview_position
 				if rig.mode == section_mode() and absf(offset.x) < 48 and absf(offset.y) < 26:
@@ -491,6 +517,9 @@ func place_building():
 		BuildingType.STOLLEN, BuildingType.SCHIENE:
 			building = preload("res://gameplay/transport.tscn").instantiate()
 			building.mode = section_mode()
+		BuildingType.SORTIERER, BuildingType.LADESTATION:
+			building = preload("res://gameplay/transport.tscn").instantiate()
+			building.mode = Rig.Mode.SORTER if selected_building == BuildingType.SORTIERER else Rig.Mode.LOADER
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:
 			building = preload("res://gameplay/transport.tscn").instantiate()
 			building.mode = selected_building - BuildingType.AUFZUG
@@ -522,7 +551,7 @@ func place_building():
 		return
 
 	stock.consume(costs())
-	build_mode = selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
+	build_mode = selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE, BuildingType.BAND]
 	can_build = false
 
 

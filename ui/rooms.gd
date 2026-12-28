@@ -8,7 +8,9 @@ const TYPES := {
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
 const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
-const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8]
+const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y]
+const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C]
 var exchange := HBoxContainer.new()
 var deposits := []
 var empty_labels := []
@@ -24,8 +26,10 @@ var pickup := Button.new()
 var shade := ColorRect.new()
 var card := PanelContainer.new()
 var title := Label.new()
+var factory_auto: Button
 var status := Label.new()
 var grid := GridContainer.new()
+var recipe_scroll := ScrollContainer.new()
 var freight: Button
 var vehicle
 var details := VBoxContainer.new()
@@ -92,7 +96,13 @@ func _ready():
 	card.add_child(column)
 	title.add_theme_color_override("font_color", hud.GOLD)
 	title.add_theme_font_size_override("font_size", 22)
-	column.add_child(title)
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	factory_auto = button(heading,"",func(): player.inside.cycle_auto())
+	factory_auto.add_theme_font_size_override("font_size",14)
+	factory_auto.hide()
 	status.custom_minimum_size = Vector2(394, 48)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_font_size_override("font_size", 15)
@@ -100,7 +110,9 @@ func _ready():
 	column.add_child(status)
 	grid.columns = 2
 	column.add_child(exchange)
-	column.add_child(grid)
+	column.add_child(recipe_scroll)
+	recipe_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	recipe_scroll.add_child(grid)
 	room_pack = button(column, "", toggle_pack)
 	button(column, "Schließen   ·   Esc", leave)
 	add_child(preview)
@@ -459,7 +471,12 @@ func enter():
 	door.hide()
 	pickup.hide()
 	title.text = target.NAMES[target.model] if kind == "factories" else TYPES[kind]
+	factory_auto.visible = kind == "factories"
 	grid.columns = 2
+	var furnace: bool = kind == "factories" and target.model == 0
+	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if furnace else ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	recipe_scroll.custom_minimum_size = Vector2(464,clampf(bounds.size.y-256,125,364)) if furnace else Vector2.ZERO
+	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
 	keys.clear()
@@ -472,14 +489,14 @@ func enter():
 		"factories":
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
-				var key = [KEY_U, KEY_I][i]
+				var key = MAKE_KEYS[i]
 				option(key, ITEMS[recipe.output] + "\n" + recipe.label, target.start_production.bind(i))
 				var row: Button = keys[key]
 				row.custom_minimum_size = Vector2(220, 58)
 				row.add_theme_font_size_override("font_size", 14)
 				row.draw.connect(draw_stock_icon.bind(row, recipe.output))
-				option([KEY_J, KEY_N][i], ITEMS[recipe.output], target.take.bind(i))
-			option(KEY_M, "Automatik", target.cycle_auto)
+				option(TAKE_KEYS[i], ITEMS[recipe.output], target.take.bind(i))
+			keys[KEY_M] = factory_auto
 		"workshops":
 			for i in 3:
 				option([KEY_U, KEY_I, KEY_O][i], ["Bretter · 1 Holz", "Ziegel · 2 Erde", "Barren · 2 Gold"][i], target.start_production.bind(i))
@@ -708,8 +725,8 @@ func refresh(b):
 				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
-				keys[[KEY_U, KEY_I][i]].disabled = b.production_active or b.auto_job >= 0
-				var key = [KEY_J, KEY_N][i]
+				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0
+				var key = TAKE_KEYS[i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
 		"workshops":

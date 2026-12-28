@@ -82,6 +82,7 @@ func run():
 	plant.finish_production()
 	plant._process(1.0)
 	assert(depot.ingots == before + 1 and plant.stock[0] == 0)
+	verify_chain(world,player,depot,plant)
 	player.position = Vector2(220, 310)
 	world.switch_worker()
 	assert(world.reserve_worker.position == Vector2(220, 310))
@@ -92,5 +93,55 @@ func run():
 	assert(get_tree().get_nodes_in_group("factories").size() == 3)
 	assert(is_instance_valid(world.reserve_worker))
 	assert(get_tree().get_first_node_in_group("factories").auto_job == 0)
+	assert(get_tree().get_first_node_in_group("loaders").filter_slot == 17)
 	print("PASS industry")
 	get_tree().quit()
+
+func verify_chain(world,player,depot,plant):
+	var builder = world.get_node("BuildManager")
+	var point := Vector2(740,100)
+	player.position = point
+	depot.position = point+Vector2(12,65)
+	depot.stored_planks = 5
+	depot.ingots = 3
+	assert(player.count_items(player.Goods.KUPFERBARREN) == 1)
+	assert(player.count_items(player.Goods.SILBERBARREN) == 1)
+	for plan in [builder.BuildingType.SORTIERER,builder.BuildingType.LADESTATION]:
+		builder.selected_building = plan
+		builder.update_preview(point if plan == builder.BuildingType.SORTIERER else point+Vector2(49,2))
+		assert(builder.can_build,builder.status_text)
+		builder.place_building()
+	var sorter = get_tree().get_first_node_in_group("conveyors")
+	var loader = get_tree().get_first_node_in_group("loaders")
+	assert(loader.position == point+Vector2(48,0))
+	var cart = get_tree().get_first_node_in_group("carts")
+	cart.position = loader.position+Vector2(28,0)
+	cart.cargo.fill(0)
+	sorter.filter_slot = cart.CARGO_TYPES.find(player.Goods.KUPFER)
+	loader.filter_slot = cart.CARGO_TYPES.find(player.Goods.KUPFERBARREN)
+	var ore = world.spawn_item(player.Goods.KUPFER,point+Vector2.UP*9)
+	ore.stack_count = 2
+	var other = world.spawn_item(player.Goods.SILBER,ore.position)
+	sorter._physics_process(0.1)
+	assert(other.velocity.x > 0 and not other.is_queued_for_deletion())
+	assert(ore.is_queued_for_deletion() and depot.copper == 2)
+	assert(depot.change_stock(6,1))
+	plant.auto_job = 2
+	plant._process(1)
+	assert(plant.production_active and depot.copper == 0)
+	plant.finish_production()
+	plant._process(1)
+	assert(depot.copper_bars == 1)
+	cart.cargo_open = true
+	loader._physics_process(1)
+	assert(depot.copper_bars == 1)
+	cart.cargo_open = false
+	loader._physics_process(1)
+	assert(depot.copper_bars == 0 and cart.cargo[loader.filter_slot] == 1)
+	var stack = world.spawn_item(player.Goods.KUPFERBARREN,loader.position+Vector2.UP*9)
+	stack.stack_count = 17
+	loader._physics_process(1)
+	assert(cart.get_total_cargo() == 15 and stack.stack_count == 3)
+	loader._physics_process(1)
+	assert(stack.stack_count == 3 and stack.velocity.x == 0)
+	plant.auto_job = 0

@@ -12,7 +12,7 @@ enum ItemType {
 	ERDE,
 	SETZLING,
 	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
-	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL
+	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL, SILBERBARREN, KUPFERBARREN
 }
 
 const GRAVITY = 600.0
@@ -242,6 +242,11 @@ static func draw_icon(canvas: CanvasItem, kind: int):
 				Color("#50555B")
 			)
 
+		ItemType.SILBERBARREN, ItemType.KUPFERBARREN:
+			var metal := Color("#d3eaff") if kind == ItemType.SILBERBARREN else Color("#ee884e")
+			canvas.draw_colored_polygon([Vector2(-6,3),Vector2(-4,-3),Vector2(4,-3),Vector2(6,3)],metal.darkened(0.35))
+			canvas.draw_rect(Rect2(-4,-3,8,4),metal)
+			canvas.draw_line(Vector2(-4,-3),Vector2(4,-3),metal.lightened(0.65),1.5)
 		ItemType.EISENBARREN:
 			canvas.draw_rect(Rect2(-5,-3,10,6), Color("#63819a"))
 			canvas.draw_rect(Rect2(-4,-3,8,2), Color("#dcecf4"))
@@ -455,7 +460,7 @@ func get_buoyancy() -> float:
 		ItemType.ZIEGEL:
 			return 350.0
 
-		ItemType.GOLDBARREN:
+		ItemType.GOLDBARREN, ItemType.SILBERBARREN, ItemType.KUPFERBARREN:
 			return 50.0
 
 		ItemType.ERDE: return 300.0
