@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -39,7 +39,8 @@ const PLANS = {
 	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
 	BuildingType.SCHMIEDE: ["Schmiede", {4: 4, 3: 3, 10: 2}],
 	BuildingType.WASSERKRAFT: ["Wasserkraftwerk", {0: 6, 3: 4, 12: 2}],
-	BuildingType.MUSEUM: ["Museum", {3:5, 4:6, 5:1}]
+	BuildingType.MUSEUM: ["Museum", {3:5, 4:6, 5:1}],
+	BuildingType.HANDEL: ["Handelsposten", {3:4, 0:4, 4:2}]
 }
 
 func costs() -> Dictionary:
@@ -197,7 +198,7 @@ func get_half_width() -> int:
 		return 23
 	if selected_building == BuildingType.STROMMAST:
 		return 8
-	if selected_building >= BuildingType.AUFZUG and selected_building != BuildingType.MUSEUM:
+	if selected_building >= BuildingType.AUFZUG and selected_building not in [BuildingType.MUSEUM, BuildingType.HANDEL]:
 		return 24 if is_conveyor() else 18
 	if selected_building == BuildingType.WINDRAD:
 		return 25
@@ -296,7 +297,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 		status_text = "Zu nah am Weltrand"
 		return
 
-	if selected_building >= BuildingType.AUFZUG and selected_building != BuildingType.MUSEUM:
+	if selected_building >= BuildingType.AUFZUG and selected_building not in [BuildingType.MUSEUM, BuildingType.HANDEL]:
 		preview_position = mouse_pos.round()
 		var section := selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
 		if section:
@@ -510,6 +511,8 @@ func place_building():
 
 	match selected_building:
 
+		BuildingType.HANDEL:
+			building = preload("res://buildings/market.tscn").instantiate()
 		BuildingType.MUSEUM:
 			building = preload("res://buildings/museum.tscn").instantiate()
 		BuildingType.WASSERTANK, BuildingType.LAVATANK, BuildingType.OELTANK, BuildingType.VERTEILER:
@@ -576,7 +579,7 @@ func _draw():
 		preview_color = Color(0.3, 1.0, 0.3, 0.4)
 		outline_color = Color("#55FF55")
 
-	if selected_building >= BuildingType.AUFZUG and selected_building != BuildingType.MUSEUM:
+	if selected_building >= BuildingType.AUFZUG and selected_building not in [BuildingType.MUSEUM, BuildingType.HANDEL]:
 		var height := equipment_height()
 		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
 		if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:

@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const ICONS = {
+	25:["  yyyy  "," bbbbb b","wywywywy","wywywywy","b  yy  b","b  yy  b","yyyyyyyy","bbbbbbbb"],
 	24:["   yy   ","  yyyy  ","yyyyyyyy","bbbbbbbb"," w ww w "," w ww w "," w ww w ","yyyyyyyy"],
 	22:["  yyyy  "," yy  yy ","  yyyy  ","   yy   ","w  yy  w","wwwwwwww","wbbwbbww"," b    b "],
 	23:["bbbbbbbb","bwwwwwwb","b  yy  b","b  yy  b","b  ww  b","b yyyy b","bwwwwwwb"," b    b "],
@@ -30,7 +31,7 @@ const ICONS = {
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const CATEGORIES = {
 	"Alle": [],
-	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
+	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Transport": [Plan.STOLLEN, Plan.SCHIENE, Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.SORTIERER, Plan.LADESTATION, Plan.MOTORLORE, Plan.BOOT]

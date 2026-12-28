@@ -81,6 +81,12 @@ func run() -> void:
 	var tank = preload("res://buildings/fluid_station.tscn").instantiate()
 	tank.position = Vector2(1340,300)
 	get_parent().add_child(tank)
+	var post = preload("res://buildings/market.tscn").instantiate()
+	post.position = Vector2(1510,300)
+	get_parent().add_child(post)
+	var museum = preload("res://buildings/museum.tscn").instantiate()
+	museum.position = Vector2(1640,300)
+	get_parent().add_child(museum)
 	for group in rooms.TYPES:
 		var target = get_tree().get_first_node_in_group(group)
 		player.global_position = target.global_position

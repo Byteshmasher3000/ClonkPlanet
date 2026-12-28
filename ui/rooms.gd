@@ -3,7 +3,7 @@ extends CanvasLayer
 const Item = preload("res://gameplay/item.gd")
 const Display = preload("res://ui/building_display.gd")
 const TYPES := {
-	"museums": "Museum",
+	"markets": "Handelsposten", "museums": "Museum",
 	"fluid_stations": "Rohranlage",
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
 	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
@@ -27,6 +27,13 @@ var pickup := Button.new()
 var shade := ColorRect.new()
 var card := PanelContainer.new()
 var title := Label.new()
+var market_tab: Button
+var orders_open := false
+var quote_day := -1
+var trade_message := ""
+var trade_tick := 0.0
+var trade_rows := []
+var trade_list: VBoxContainer
 var factory_auto: Button
 var status := Label.new()
 var grid := GridContainer.new()
@@ -104,6 +111,8 @@ func _ready():
 	factory_auto = button(heading,"",func(): player.inside.cycle_auto())
 	factory_auto.add_theme_font_size_override("font_size",14)
 	factory_auto.hide()
+	market_tab = button(heading,"Aufträge",switch_market)
+	market_tab.hide()
 	status.custom_minimum_size = Vector2(394, 48)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_font_size_override("font_size", 15)
@@ -468,7 +477,7 @@ func refresh_pack():
 	if crafting.visible:
 		refresh_crafting()
 		return
-	bag_title.text = "Inventar    %d / 20          max. 47 pro Stapel" % (cells.size() - player.inventory.count(null))
+	bag_title.text = "Inventar   %d/20   ·   47 je Stapel   ·   %d Münzen" % [cells.size() - player.inventory.count(null),world.market.coins]
 	for i in cells.size():
 		var stack = player.inventory[i]
 		var cell := cells[i]
@@ -514,10 +523,13 @@ func enter():
 	pickup.hide()
 	title.text = target.NAMES[target.model] if kind == "factories" else TYPES[kind]
 	factory_auto.visible = kind == "factories"
-	grid.columns = 1 if kind == "museums" else 2
-	var scrollable: bool = kind == "museums" or (kind == "factories" and target.model == 0)
+	market_tab.visible = kind == "markets"
+	grid.columns = 1 if kind in ["museums","markets"] else 2
+	var scrollable: bool = kind in ["museums","markets"] or (kind == "factories" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	recipe_scroll.custom_minimum_size = Vector2(420 if kind == "museums" else 464,clampf(bounds.size.y-256,125,364)) if scrollable else Vector2.ZERO
+	var max_height := 260 if kind in ["markets","museums"] else 364
+	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
+	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-256,125,max_height)) if scrollable else Vector2.ZERO
 	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
@@ -526,6 +538,12 @@ func enter():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
+		"markets":
+			orders_open = false
+			trade_message = ""
+			trade_list = VBoxContainer.new()
+			grid.add_child(trade_list)
+			create_market()
 		"museums":
 			for point in target.caves.collection:
 				find_row(grid,target.caves,point,target)
@@ -572,6 +590,94 @@ func enter():
 		option(KEY_R, "Reparieren · 1 Werkzeug" if kind == "wind_turbines" else "Reparieren", manager.repair_nearest_building.bind(target))
 	shade.show()
 	refresh(target)
+
+
+func switch_market():
+	orders_open = not orders_open
+	trade_message = ""
+	create_market()
+	refresh_market()
+
+
+func trade(action: String, key: int, day: int):
+	if not active or kind != "markets":
+		return
+	trade_message = world.market.transact(player.inside,day,action,key)
+	trade_tick = 0
+	refresh_market()
+
+
+func create_market():
+	var market = world.market
+	market.sync(world)
+	quote_day = market.day
+	trade_tick = 0
+	market_tab.text = "Zum Markt" if orders_open else "Aufträge"
+	recipe_scroll.scroll_vertical = 0
+	trade_rows.clear()
+	for child in trade_list.get_children():
+		trade_list.remove_child(child)
+		child.queue_free()
+	var entries: Array = range(market.orders.size()) if orders_open else market.offers.keys()
+	for key in entries:
+		var id: int = market.orders[key].id if orders_open else key
+		var line := HBoxContainer.new()
+		trade_list.add_child(line)
+		var info := Label.new()
+		info.custom_minimum_size = Vector2(266 if orders_open else 180,50)
+		info.add_theme_font_size_override("font_size",14)
+		info.draw.connect(draw_stock_icon.bind(info,id))
+		line.add_child(info)
+		var entry := {id=id,key=key,info=info}
+		if orders_open:
+			entry.deliver = button(line,"",trade.bind("order",key,quote_day))
+			entry.deliver.custom_minimum_size.x = 142
+			entry.deliver.add_theme_font_size_override("font_size",14)
+		else:
+			var offer = market.offers[id]
+			entry.buy = button(line,"Kaufen\n%d" % offer.buy,trade.bind("buy",id,quote_day))
+			entry.sell = button(line,"Verkaufen\n%d" % offer.sell,trade.bind("sell",id,quote_day))
+			for b in [entry.buy,entry.sell]:
+				b.custom_minimum_size.x = 115
+				b.add_theme_font_size_override("font_size",14)
+			entry.sell.add_theme_color_override("font_color",hud.MINT)
+		trade_rows.append(entry)
+
+
+func refresh_market():
+	var market = world.market
+	market.sync(world)
+	if quote_day != market.day:
+		trade_message = "Neuer Markttag · Preise und Aufträge aktualisiert"
+		create_market()
+	var nature = world.get_node("Nature")
+	var now: float = nature.clock
+	var note := "Bestand aus Inventar und Lager · Kauf ins Inventar"
+	if orders_open:
+		note = "Lieferung bis 00:00 · 25 % Zuschlag, aufgerundet"
+	status.text = "●  %d Münzen     ·     Tag %d     ·     %02d:%02d\n%s" % [market.coins,market.day+1,int(nature.hour),int(nature.hour*60)%60,note if trade_message.is_empty() else trade_message]
+	if now < trade_tick:
+		return
+	trade_tick = now+0.25
+	var supply := preload("res://gameplay/materials.gd").new(player,player.global_position)
+	for row in trade_rows:
+		var count := supply.count(row.id)
+		if orders_open:
+			var job = market.orders[row.key]
+			var done: bool = (market.completed & (1<<row.key)) != 0
+			row.info.text = "        %s\n        %s   %d / %d" % [market.CLIENTS[row.key],ITEMS[row.id],count,job.amount]
+			row.deliver.text = "Geliefert" if done else "Liefern · +%d" % job.reward
+			row.deliver.disabled = done or count < job.amount
+		else:
+			var price = market.offers[row.id]
+			var change := roundi(100.0*price.sell/market.BASE[row.id])-100
+			row.info.text = "        %s\n        × %d    %+d %%" % [ITEMS[row.id],count,change]
+			row.info.tooltip_text = "Bestand und Abweichung vom Grundpreis"
+			row.buy.disabled = market.coins < price.buy or player.slot_for(row.id) < 0
+			row.buy.tooltip_text = "Zu wenig Münzen" if market.coins < price.buy else ("Inventar voll" if row.buy.disabled else "Ein Stück kaufen")
+			row.sell.disabled = count <= 0
+			row.sell.tooltip_text = "Kein Bestand" if count <= 0 else "Ein Stück aus Inventar oder Lager verkaufen"
+		row.info.add_theme_color_override("font_color",hud.INK if count else hud.MUTED)
 
 
 func pack_device():
@@ -631,7 +737,7 @@ func create_exchange(depot):
 	option(KEY_F, "Einlagern", deposit_first.bind(depot))
 
 
-func draw_stock_icon(row: Button, id: int):
+func draw_stock_icon(row: Control, id: int):
 	row.draw_set_transform(Vector2(15, row.size.y / 2), 0, Vector2(1.4,1.4))
 	Item.draw_icon(row, id)
 	row.draw_set_transform(Vector2.ZERO)
@@ -741,6 +847,8 @@ func refresh(b):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
 		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
+		"markets":
+			refresh_market()
 		"museums":
 			status.text = "Vitrinen   %d / 3   ·   Zum Wechseln Fund anklicken." % b.featured.size()
 			if b.caves.collection.is_empty():

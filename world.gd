@@ -15,6 +15,7 @@ const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 @onready var terrain = $Terrain
 var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
+var market := preload("res://gameplay/market.gd").new()
 var reserve_worker
 
 

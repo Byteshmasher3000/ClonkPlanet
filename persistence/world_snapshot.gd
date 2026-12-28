@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"market": preload("res://buildings/market.tscn"),
 	"museum": preload("res://buildings/museum.tscn"),
 	"fluid_station": preload("res://buildings/fluid_station.tscn"),
 	"pole": preload("res://power/pole.tscn"),
@@ -19,6 +20,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
+	"market": "",
 	"museum": "featured",
 	"fluid_station": "kind amount valves branch_a branch_b",
 	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer coal_buffer brick_mining_buffer",
@@ -74,6 +76,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"market": world.market.snapshot(),
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
@@ -179,6 +182,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if state.has("market") and not world.market.valid(state.market):
+		return false
 	if state.has("worker") and not valid_fields(world.get_node("Player"), "Player", state.worker):
 		return false
 	if not Worlds.valid_profile(state):
@@ -378,6 +383,7 @@ static func restore(world, state: Dictionary) -> bool:
 	water.active_pixels.clear()
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
+	world.market.restore(state.get("market",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true
 	var player = world.get_node("Player")

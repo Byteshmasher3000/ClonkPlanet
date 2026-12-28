@@ -18,6 +18,25 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Wirtschaft und Handel
+
+Unter **B → Produktion → Handelsposten** baust du mit 4 Brettern, 4 Stein
+und 2 Ziegeln einen Markt. Betritt ihn mit **W**. Jede Welt startet mit
+40 Münzen. Beide Arbeiter und alle Handelsposten teilen sich diese Kasse.
+
+- **Kaufen** legt ein Stück ins Inventar. Bei Platzmangel behältst du
+  das Geld. **Verkaufen** nimmt ein Stück zuerst aus dem Inventar,
+  danach aus dem nächstgelegenen Lager mit Bestand.
+- Unter der Ware stehen der gemeinsame Bestand und die Abweichung des
+  Verkaufspreises vom Grundpreis. Die Preise wechseln um Mitternacht.
+  Der Kaufpreis liegt über dem Verkaufspreis.
+- **Aufträge** zeigt drei Lieferungen pro Spieltag. Sobald du die gesamte
+  Menge besitzt, bezahlt **Liefern** den Tageswert plus 25 % aufgerundet
+  auf volle Münzen. Jeder Auftrag kann einmal pro Welt und Tag erfüllt
+  werden. Nicht erledigte Aufträge verfallen um Mitternacht.
+- Münzen und erfüllte Aufträge bleiben beim Laden und beim Abriss eines
+  Handelspostens erhalten. Auch ältere Spielstände beginnen mit 40 Münzen.
+
 ## Schätze und Museum
 
 Ab Y 1250 kannst du beim Graben Rubine, Saphire, Smaragde und Fossilien
