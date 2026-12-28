@@ -15,6 +15,34 @@ const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 @onready var terrain = $Terrain
 var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
+var reserve_worker
+
+
+func add_worker():
+	reserve_worker = preload("res://gameplay/player.gd").new()
+	reserve_worker.partner = true
+	reserve_worker.spawn_position = $Player.spawn_position
+	reserve_worker.modulate = Color("#99dcff")
+	add_child(reserve_worker)
+
+
+func switch_worker():
+	if $Coop.joining or $Coop.hosting or $BuildManager.build_mode:
+		return
+	for cart in get_tree().get_nodes_in_group("carts"):
+		if cart.riding() or cart.grabbed:
+			return
+	if not is_instance_valid(reserve_worker):
+		add_worker()
+	if reserve_worker.is_dead:
+		return
+	var snapshot = preload("res://persistence/world_snapshot.gd")
+	var active = snapshot.capture_fields($Player, "Player")
+	snapshot.apply_fields($Player, "Player", snapshot.capture_fields(reserve_worker, "Player"))
+	snapshot.apply_fields(reserve_worker, "Player", active)
+	$Player/Camera2D.reset_smoothing()
+	$Player.queue_redraw()
+	reserve_worker.queue_redraw()
 
 func _process(delta):
 	next_breeze -= delta

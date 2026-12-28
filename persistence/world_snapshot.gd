@@ -32,7 +32,7 @@ const FIELDS = {
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
 	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
-	"factory": "model production_active job production_timer production_duration status_text stock",
+	"factory": "model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
 	"water_pump": "fluid inlet_link outlet_link enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
@@ -102,6 +102,8 @@ static func capture(world, live := false) -> Dictionary:
 			record.demand = power.consumers[node].demand
 		state.objects.append(record)
 	var player = world.get_node("Player")
+	if is_instance_valid(world.reserve_worker):
+		state.worker = capture_fields(world.reserve_worker, "Player")
 	state.carried = ids.get(player.carried_item, -1)
 	state.hand = player.hand
 	state.inventory = []
@@ -116,6 +118,8 @@ static func capture(world, live := false) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind == "factory" and not values.has("auto_job"):
+		values.auto_job = -1
 	if kind == "BuildManager" and values.get("selected_building") in [3, 4]:
 		values.selected_building = 0
 		values.build_mode = false
@@ -169,6 +173,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if state.has("worker") and not valid_fields(world.get_node("Player"), "Player", state.worker):
+		return false
 	if not Worlds.valid_profile(state):
 		return false
 	var terrain = world.get_node("Terrain")
@@ -221,6 +227,8 @@ static func validate(world, state: Dictionary) -> bool:
 			var data = record.values
 			var recipes = preload("res://buildings/factory.gd").RECIPES
 			if data.model not in range(recipes.size()) or data.job not in range(recipes[data.model].size()):
+				return false
+			if data.auto_job < -1 or data.auto_job >= recipes[data.model].size():
 				return false
 			if data.stock.size() != 2 or not data.stock.all(func(n): return n is int and n >= 0):
 				return false
@@ -360,6 +368,11 @@ static func restore(world, state: Dictionary) -> bool:
 			node.queue_free()
 	for key in FIXED:
 		apply_fields(world.get_node(key), key, state[key])
+	if is_instance_valid(world.reserve_worker):
+		world.reserve_worker.free()
+	if state.has("worker"):
+		world.add_worker()
+		apply_fields(world.reserve_worker, "Player", state.worker)
 	# _ready registriert Stromanschlüsse und setzt Pumpenpositionen zurück.
 	# Daher erst danach die gespeicherten Werte und Verbindungen einsetzen.
 	var nodes := []

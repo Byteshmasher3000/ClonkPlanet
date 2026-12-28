@@ -311,6 +311,8 @@ func _input(event):
 				select_hand(-1)
 
 			match Bindings.logical(event):
+				KEY_COMMA:
+					world.switch_worker()
 				KEY_1:
 					selected_slot = 0
 

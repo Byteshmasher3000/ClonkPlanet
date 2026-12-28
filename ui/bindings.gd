@@ -1,6 +1,7 @@
 extends Node
 
 const ACTIONS = {
+	KEY_COMMA:"Arbeiter wechseln",
 	KEY_0:"Minimap", KEY_PAGEUP:"Vergrößern", KEY_PAGEDOWN:"Verkleinern", KEY_HOME:"Normalansicht",
 	KEY_A:"Links", KEY_D:"Rechts", KEY_SPACE:"Springen", KEY_W:"Betreten / Auftauchen",
 	KEY_S:"Abtauchen", KEY_UP:"Aufzug hoch", KEY_DOWN:"Aufzug runter",

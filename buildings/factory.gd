@@ -4,14 +4,48 @@ const Goods = preload("res://gameplay/item.gd").ItemType
 const SMITHY := 2
 const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede"]
 const RECIPES = [
-	[{label="2 Erz + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0}],
-	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0}],
+	[{label="2 Erz + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0},
+	 {label="1 Eisenbarren + 1 Kohle", inputs={10:1, 6:1}, output=17, amount=1, seconds=5.0, demand=40.0}],
+	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0},
+	 {label="2 Bretter + 1 Bauteil", inputs={3:2, 12:1}, output=14, amount=1, seconds=5.0, demand=40.0}],
 	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
 	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0}]
 ]
 var model := 0
 var job := 0
+var auto_job := -1
+var retry := 0.0
 var stock := [0, 0]
+
+
+func cycle_auto():
+	auto_job = (auto_job + 2) % (RECIPES[model].size() + 1) - 1
+	retry = 0.0
+	if not production_active:
+		status_text = "Bereit"
+
+
+func _process(delta):
+	super(delta)
+	if auto_job < 0 or production_active:
+		return
+	retry -= delta
+	if retry > 0:
+		return
+	retry = 0.5
+	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false)
+	for i in RECIPES[model].size():
+		for depot in supply.depots:
+			var amount = mini(stock[i], maxi(0, depot.CAPACITY - depot.get_total_stock()))
+			if amount > 0 and depot.change_stock(RECIPES[model][i].output, amount):
+				stock[i] -= amount
+		if stock[i] > 0:
+			status_text = "Kein Lagerplatz"
+			return
+	if supply.consume(RECIPES[model][auto_job].inputs):
+		begin_job(auto_job)
+	else:
+		status_text = "Zutaten im Lager fehlen"
 
 
 func _ready():
@@ -31,8 +65,12 @@ func start_production(index: int):
 	if not consume_recipe(recipe.inputs):
 		status_text = "Material fehlt"
 		return
+	begin_job(index)
+
+
+func begin_job(index: int):
 	job = index
-	production_duration = recipe.seconds
+	production_duration = RECIPES[model][job].seconds
 	production_timer = production_duration
 	production_active = true
 	refresh_power()
@@ -44,7 +82,7 @@ func finish_production():
 	stock[job] += recipe.amount
 	production_active = false
 	status_text = product + " fertig"
-	if model == SMITHY:
+	if model == SMITHY and auto_job < 0:
 		if not player.is_dead and take(job, player.inside == self):
 			status_text = product + " im Inventar"
 		else:

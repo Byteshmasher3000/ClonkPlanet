@@ -10,6 +10,14 @@ mit dem Renderer GL Compatibility.
 3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Eine Karte wählen
    und auf **Starten** klicken oder unten einen Spielstand laden.
 
+## Zwei Arbeiter im Einzelspiel
+
+Mit **Komma (,)** aktivierst du beim ersten Wechsel einen zweiten Arbeiter am
+Startpunkt. Danach wechselst du zwischen beiden. Der wartende Arbeiter ist
+blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
+Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
+und lass vorher die Lore los.
+
 ## Welten
 
 Alle Welten sind 6.000 × 3.000 Pixel groß. Beim Laden alter Spielstände
@@ -275,12 +283,21 @@ Starte im Betrieb mit **U** oder **I**. Bei Stromausfall pausiert der Auftrag.
 In der Schmiede stellt **U** ein Werkzeug (Hammer) her und **I** ein Bauteil
 (Zahnrad). Beide kommen direkt ins Inventar. Bei Platzmangel oder für
 ältere Aufträge holst du Werkzeuge mit **J** und Bauteile mit **N** ab.
-Im Schmelzofen und Sägewerk entnimmst du die Ware mit **J**.
+Im Schmelzofen und Sägewerk holst du das erste Produkt mit **J** und das zweite mit **N** ab.
+
+Mit **M** schaltest du in jedem der drei Betriebe zwischen dem ersten Rezept,
+dem zweiten Rezept und Handbetrieb um. Die Automatik verwendet ausschließlich
+Lagerbestände und lagert auch fertige Waren ein. Bei Platz- oder Materialmangel
+wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
+Für eine automatische Pumpenproduktion brauchst du zwei Sägewerke für
+Bretter und Pumpen, einen Schmelzofen für Eisenbarren und eine Schmiede für Bauteile.
 
 | Betrieb | Zutaten | Ergebnis | Leistung |
 | --- | --- | --- | --- |
 | Schmelzofen | 2 Eisenerz + 1 Kohle | 1 Eisenbarren | 45 E |
-| Sägewerk | 1 Holz | 4 Bretter | 25 E |
+| Schmelzofen (I) | 1 Eisenbarren + 1 Kohle | 1 Metalleimer | 40 E |
+| Sägewerk (U) | 1 Holz | 4 Bretter | 25 E |
+| Sägewerk (I) | 2 Bretter + 1 Bauteil | 1 Wasserpumpe | 40 E |
 | Schmiede (U) | 1 Eisenbarren + 1 Brett | 1 Werkzeug | 35 E |
 | Schmiede (I) | 2 Eisenbarren | 1 Bauteil | 40 E |
 

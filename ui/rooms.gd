@@ -338,6 +338,7 @@ func enter():
 				row.add_theme_font_size_override("font_size", 14)
 				row.draw.connect(draw_stock_icon.bind(row, recipe.output))
 				option([KEY_J, KEY_N][i], ITEMS[recipe.output], target.take.bind(i))
+			option(KEY_M, "Automatik", target.cycle_auto)
 		"workshops":
 			for i in 3:
 				option([KEY_U, KEY_I, KEY_O][i], ["Bretter · 1 Holz", "Ziegel · 2 Erde", "Barren · 2 Gold"][i], target.start_production.bind(i))
@@ -545,6 +546,7 @@ func refresh(b):
 		"hydro":
 			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
 		"factories":
+			keys[KEY_M].text = Bindings.caption(KEY_M) + " · Auto: " + ("Aus" if b.auto_job < 0 else ITEMS[b.RECIPES[b.model][b.auto_job].output])
 			status.text = b.status_text
 			if b.production_active:
 				var product = ITEMS[b.RECIPES[b.model][b.job].output]
@@ -553,7 +555,7 @@ func refresh(b):
 				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
-				keys[[KEY_U, KEY_I][i]].disabled = b.production_active
+				keys[[KEY_U, KEY_I][i]].disabled = b.production_active or b.auto_job >= 0
 				var key = [KEY_J, KEY_N][i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0

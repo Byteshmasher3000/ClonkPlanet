@@ -5,7 +5,10 @@ var player
 var depots: Array
 var available := {}
 
-func _init(owner, origin: Vector2):
+var use_inventory: bool
+
+func _init(owner, origin: Vector2, include_inventory := true):
+	use_inventory = include_inventory
 	player = owner
 	depots = player.get_tree().get_nodes_in_group("warehouses").filter(func(d): return not d.is_queued_for_deletion())
 	depots.sort_custom(func(a, b): return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
@@ -13,7 +16,7 @@ func _init(owner, origin: Vector2):
 
 func count(id: int) -> int:
 	if not available.has(id):
-		var total: int = player.count_items(id)
+		var total: int = player.count_items(id) if use_inventory else 0
 		for depot in depots:
 			total += depot.get_stock(id)
 		available[id] = total
@@ -45,8 +48,10 @@ func consume(recipe: Dictionary) -> bool:
 	if not enough(recipe):
 		return false
 	for id in recipe:
-		var amount := mini(recipe[id], player.count_items(id))
-		player.consume_items(id, amount)
+		var amount := 0
+		if use_inventory:
+			amount = mini(recipe[id], player.count_items(id))
+			player.consume_items(id, amount)
 		var remaining: int = recipe[id] - amount
 		for depot in depots:
 			if remaining == 0:
