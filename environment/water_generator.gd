@@ -80,7 +80,7 @@ func generate_ocean():
 	for x in terrain.WIDTH:
 		var bottom: int = world.find_surface(x)
 		for y in range(Worlds.SEA_LEVEL,bottom):
-			water.add_water(x,y)
+			water.add_water(x,y,false)
 	# Die zusammenhängende Wasserfläche ruht bis zur ersten Änderung.
 	water.active_pixels.clear()
 	var boat = world.CART_SCENE.instantiate()
@@ -238,7 +238,7 @@ func create_lake(
 			for y in range(water_level, bottom):
 				if water.water_pixels.size() >= WATER_BUDGET:
 					break
-				water.add_water(x,y)
+				water.add_water(x,y,false)
 
 	# Baeume im Seebecken entfernen
 	for tree in get_tree().get_nodes_in_group("trees"):
@@ -385,7 +385,7 @@ func try_cave_lake(path: PackedVector2Array, hot: bool) -> bool:
 					if hot:
 						nature.fluids[Vector2i(x,y)] = nature.LAVA
 					else:
-						water.add_water(x,y)
+						water.add_water(x,y,false)
 		lake_centers.append(center)
 		return true
 	return false
@@ -451,7 +451,7 @@ func try_dive(path: PackedVector2Array, isolated := false) -> bool:
 				if terrain.get_terrain_material(x,y) == terrain.MaterialType.ERDE:
 					terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
 				if y >= level:
-					water.add_water(x,y)
+					water.add_water(x,y,false)
 		if isolated:
 			carve(a, 47, 28)
 			carve(b, 47, 28)
@@ -555,7 +555,7 @@ func create_underground_cavity(
 
 					if water.water_pixels.size() < WATER_BUDGET:
 
-						water.add_water(x, y)
+						water.add_water(x,y,false)
 
 
 

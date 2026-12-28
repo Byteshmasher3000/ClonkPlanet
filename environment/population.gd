@@ -19,15 +19,21 @@ func dry(x: int) -> bool:
 func _ready():
 	z_index = -1
 
-func clear_site(x: int, margin: int) -> bool:
+func occupied_sites() -> PackedFloat32Array:
+	var sites := PackedFloat32Array()
 	for group in ["buildings","transport","carts","fluid_stations","power_poles"]:
 		for object in get_tree().get_nodes_in_group(group):
-			if absf(x-object.position.x) < margin:
-				return false
+			sites.append(object.position.x)
+	return sites
+
+func clear_site(x: int, margin: int, sites: PackedFloat32Array) -> bool:
+	for site in sites:
+		if absf(x-site) < margin:
+			return false
 	return true
 
-func site_score(x: int) -> float:
-	if not clear_site(x,121):
+func site_score(x: int, sites: PackedFloat32Array, trees: Array) -> float:
+	if not clear_site(x,121,sites):
 		return INF
 	for mark in world.terrain.landmarks:
 		if absf(x-mark) < 166:
@@ -40,7 +46,7 @@ func site_score(x: int) -> float:
 		if slope > 3:
 			return INF
 		score += slope
-	for tree in get_tree().get_nodes_in_group("trees"):
+	for tree in trees:
 		if absf(x-tree.position.x)<62:
 			score += 20
 	return score
@@ -58,11 +64,13 @@ func generate():
 	var rng := Worlds.generator(world.terrain.map_seed,world.terrain.profile,70)
 	next_visit = nature.clock+rng.randf_range(24,44)
 	visit = 0
+	var sites := occupied_sites()
+	var trees := get_tree().get_nodes_in_group("trees")
 	for zone in 4:
 		var best := INF
 		var center := -1
 		for x in range(940+zone*1250,2080+zone*1250,2 if world.terrain.profile == Worlds.OCEAN else 12):
-			var score := site_score(x)+rng.randf_range(0,14)
+			var score := site_score(x,sites,trees)+rng.randf_range(0,14)
 			if score < best:
 				best = score
 				center = x
@@ -91,10 +99,15 @@ func encounter():
 		if npc.role == Walker.GUEST and not npc.is_queued_for_deletion():
 			return
 	var rng := Worlds.generator(world.terrain.map_seed,world.terrain.profile,500+visit)
-	for attempt in 30:
-		var x := roundi(player.position.x)+rng.randi_range(55,130)*(1 if rng.randi()%2 else -1)
-		if dry(x) and absf(nature.surface[x]-player.position.y)<46 and clear_site(x,48):
-			if get_children().any(func(n): return n.role < Walker.HARE and absf(n.position.x-x)<25):
+	var sites := occupied_sites()
+	# Beide Seiten ohne doppelte Versuche absuchen, auch auf schmalen Inseln.
+	var start := rng.randi_range(0,151)
+	var speakers := get_tree().get_nodes_in_group("speakers")
+	for attempt in 152:
+		var slot := (start+attempt*37)%152
+		var x := roundi(player.position.x)+(55+slot%76)*(1 if slot<76 else -1)
+		if dry(x) and absf(nature.surface[x]-player.position.y)<46 and clear_site(x,48,sites):
+			if speakers.any(func(n): return absf(n.position.x-x)<22):
 				continue
 			var guest = spawn(Walker.GUEST,x,rng.randi_range(0,9999))
 			guest.departure = nature.clock+75
@@ -118,11 +131,11 @@ func _process(delta):
 
 func nearby():
 	var result = null
-	var reach := 26.0
-	for npc in get_children():
-		if npc.role >= Walker.HARE or not npc.visible or npc.is_queued_for_deletion():
+	var reach := 26.0 * 26.0
+	for npc in get_tree().get_nodes_in_group("speakers"):
+		if npc.get_parent() != self or not npc.visible or npc.is_queued_for_deletion():
 			continue
-		var d: float = player.position.distance_to(npc.position)
+		var d: float = player.position.distance_squared_to(npc.position)
 		if d < reach and absf(player.position.y-npc.position.y)<12:
 			reach = d
 			result = npc
@@ -198,7 +211,7 @@ func restore(data: Dictionary):
 
 func _draw():
 	var view := get_canvas_transform().affine_inverse()*get_viewport_rect()
-	if view.position.y>800 or nature.surface.is_empty():
+	if view.position.y>800 or view.end.y<0 or nature.surface.is_empty():
 		return
 	for v in villages:
 		if v.x<view.position.x-90 or v.x>view.end.x+90:

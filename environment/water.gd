@@ -34,6 +34,7 @@ var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
 var dirty_chunks: Dictionary = {}
 
+var work_batch: Array[Vector2i] = []
 var simulation_timer := 0.0
 var flow_direction := 1
 
@@ -71,10 +72,11 @@ func has_water(x: int, y: int) -> bool:
 
 # Wasserbelegung zuerst pruefen: gefuellte Pixel brauchen keine Terrain-Abfrage.
 func can_flow_to(pos: Vector2i) -> bool:
-	if water_pixels.has(pos) or nature.fluids.has(pos):
-		return false
+	return not water_pixels.has(pos) and _passable(pos)
 
-	return terrain.is_water_passable(pos.x, pos.y)
+
+func _passable(pos: Vector2i) -> bool:
+	return terrain.is_water_passable(pos.x, pos.y) and not nature.fluids.has(pos)
 
 
 # Einen vorhandenen Wasserpixel fuer die Simulation vormerken.
@@ -104,19 +106,20 @@ func _on_terrain_solidity_changed(pos: Vector2i, solid: bool):
 
 
 # Wasser hinzufuegen
-func add_water(x: int, y: int) -> bool:
+func add_water(x: int, y: int, awake := true) -> bool:
 	if water_pixels.size() >= MAX_WATER_PIXELS:
 		return false
 
 	var pos := Vector2i(x, y)
 
-	if not can_flow_to(pos):
+	if water_pixels.has(pos) or not _passable(pos):
 		return false
 
 	water_pixels[pos] = true
-	active_pixels[pos] = true
+	if awake:
+		active_pixels[pos] = true
+		activate_water(pos + Vector2i.DOWN)
 	draw_water_pixel(pos, true)
-	activate_water(pos + Vector2i.DOWN)
 
 	return true
 
@@ -152,7 +155,7 @@ func move_water(from: Vector2i, to: Vector2i):
 	activate_incoming(from)
 
 
-# Die bisherigen fuenf Fliessrichtungen ohne temporaeres Array pruefen.
+# Belegte Ziele direkt überspringen, ohne Funktionsaufruf pro Nachbar.
 func get_flow_target(pos: Vector2i) -> Vector2i:
 	var direction := flow_direction
 
@@ -160,26 +163,26 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 		direction *= -1
 
 	var target := pos + Vector2i(0, 1)
-	if can_flow_to(target):
+	if not water_pixels.has(target) and _passable(target):
 		return target
 
 	target = pos + Vector2i(direction, 1)
-	if can_flow_to(target):
+	if not water_pixels.has(target) and _passable(target):
 		return target
 
 	target = pos + Vector2i(-direction, 1)
-	if can_flow_to(target):
+	if not water_pixels.has(target) and _passable(target):
 		return target
 
 	# Ohne Druck von oben pendelt eine freie Oberfläche sonst endlos hin und her.
 	if not water_pixels.has(pos + Vector2i.UP):
 		return pos
 	target = pos + Vector2i(direction, 0)
-	if can_flow_to(target):
+	if not water_pixels.has(target) and _passable(target):
 		return target
 
 	target = pos + Vector2i(-direction, 0)
-	if can_flow_to(target):
+	if not water_pixels.has(target) and _passable(target):
 		return target
 
 	# Kein freier Nachbar: dieser Wasserpixel darf schlafen.
@@ -194,18 +197,21 @@ func simulate_water():
 	# Snapshot nur der aktiven Menge, nicht aller Wasserpixel.
 	# Nicht bearbeitete Eintraege bleiben fuer den naechsten Schritt erhalten.
 	var deadline := Time.get_ticks_usec() + STEP_BUDGET_USEC
-	var positions: Array[Vector2i] = []
+	if work_batch.is_empty():
+		work_batch.resize(MAX_MOVES_PER_STEP)
+	var count := 0
 	for cell in active_pixels:
-		positions.append(cell)
-		if positions.size() == MAX_MOVES_PER_STEP:
+		work_batch[count] = cell
+		count += 1
+		if count == MAX_MOVES_PER_STEP or (count % 128 == 0 and Time.get_ticks_usec() >= deadline):
 			break
 
 	flow_direction *= -1
 
-	for i in positions.size():
+	for i in count:
 		if i > 0 and i % 8 == 0 and Time.get_ticks_usec() >= deadline:
 			break
-		var pos: Vector2i = positions[i]
+		var pos := work_batch[i]
 
 		# Danach wird der Pixel nur bei Bewegung oder einer
 		# relevanten Aenderung wieder eingetragen.
@@ -415,7 +421,7 @@ func _input(event):
 
 
 # Erst alle Positionen pruefen, dann die Belegung austauschen.
-func restore_water_positions(positions: Array[Vector2i]) -> bool:
+func restore_water_positions(positions: Array[Vector2i], wake_all := true) -> bool:
 	if positions.size() > MAX_WATER_PIXELS:
 		return false
 	var target: Dictionary = {}
@@ -433,7 +439,7 @@ func restore_water_positions(positions: Array[Vector2i]) -> bool:
 			draw_water_pixel(pos, true)
 
 	water_pixels = target
-	active_pixels = target.duplicate()
+	active_pixels = target.duplicate() if wake_all else {}
 	simulation_timer = 0.0
 	flow_direction = 1
 	update_chunks()

@@ -381,9 +381,8 @@ static func restore(world, state: Dictionary) -> bool:
 	terrain.track_terrain_changes = true
 	if changed < 0:
 		return false
-	if not water.restore_water_positions(positions):
+	if not water.restore_water_positions(positions,false):
 		return false
-	water.active_pixels.clear()
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	world.market.restore(state.get("market",{}))

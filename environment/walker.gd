@@ -21,6 +21,8 @@ var walking := false
 
 func _ready():
 	add_to_group("locals")
+	if role < HARE:
+		add_to_group("speakers")
 	facing = 1 if code%2 else -1
 	z_index = 0
 
@@ -107,7 +109,7 @@ func advance(delta: float):
 	if walking:
 		var next := position.x+speed*facing*delta
 		var nx := roundi(next)
-		if can_stand(nx) and absi(town.nature.surface[nx]-town.nature.surface[x]) <= 3:
+		if nx == x or (can_stand(nx) and absi(town.nature.surface[nx]-town.nature.surface[x]) <= 3):
 			position.x = next
 			stride += speed*delta*0.52
 		else:

@@ -95,21 +95,20 @@ func populate():
 	shadow_dirty = true
 	flight_heights.clear()
 	surface_water.clear()
+	frost_edges.clear()
+	var freezing: bool = terrain.profile in [Worlds.SNOW, Worlds.MIXED]
 	for p in water.water_pixels:
 		if p.y < 780:
 			record_water(p,true)
+			if freezing and p.y <= 680 and terrain.biome(p.x) == 3 and not water.has_water(p.x,p.y-1):
+				frost_edges[p] = true
 	moving.clear()
 	thermal_edges.clear()
 	fluid_chunks.clear()
 	for cell in fluids:
 		register_fluid(cell)
-	frost_edges.clear()
 	if not water.wet_changed.is_connected(water_changed):
 		water.wet_changed.connect(water_changed)
-	if terrain.profile in [Worlds.SNOW, Worlds.MIXED]:
-		for cell in water.water_pixels:
-			if cell.y <= 680 and terrain.biome(cell.x) == 3 and not water.has_water(cell.x, cell.y-1):
-				frost_edges[cell] = true
 	if surface.is_empty():
 		surface.resize(terrain.WIDTH)
 		var data: PackedByteArray = terrain.materials
@@ -420,12 +419,19 @@ func phase_changes():
 		if heat_budget <= 0:
 			break
 	var budget := 96
+	# A uniformly frozen world cannot thaw any ice through ambient heat.
+	if terrain.profile == Worlds.SNOW and temperature(3200) <= 0:
+		freeze_edges(budget)
+		return
 	for p in ice.keys():
 		if temperature(p.x) > 0:
 			thaw(p)
 			budget -= 1
 			if budget <= 0:
 				break
+	freeze_edges(budget)
+
+func freeze_edges(budget: int):
 	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(3200) >= 0:
 		return
 	for p in frost_edges.keys():
@@ -480,7 +486,7 @@ func simulate():
 		for offset in FLOW:
 			var d := Vector2i(offset.x*direction, offset.y)
 			var q: Vector2i = p+d
-			if fluids.has(q) or not water.can_flow_to(q):
+			if not water.can_flow_to(q):
 				continue
 			if d.y == 0 and not fluids.has(p+Vector2i.UP) and not water.can_flow_to(q+Vector2i.DOWN):
 				continue
