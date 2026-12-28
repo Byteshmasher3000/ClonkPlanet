@@ -74,8 +74,12 @@ func _draw():
 	if nature.weather and start.y < 800:
 		draw_precipitation(screen,time)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
+	var sea: Rect2i = nature.generator.sea
+	var bank: int = nature.generator.BEACH_WIDTH
 	for x in range(left,right,3):
 		var y: int = nature.terrain.surface_height(x)+9
+		if sea.has_area() and x >= sea.position.x-bank and x <= sea.end.x+bank:
+			y = maxi(y, mini(nature.surface[x], sea.position.y)+9)
 		if y < screen.end.y:
 			draw_rect(Rect2(x,y,3,screen.end.y-y+1),Color("#352c39"))
 

@@ -42,8 +42,17 @@ var model := 0
 var automatic := false
 var transfer_timer := 0.0
 
+func rail_at(point: Vector2, drop: float) -> Node2D:
+	if model == Model.BOAT:
+		return null
+	for rail in get_tree().get_nodes_in_group("rails"):
+		var offset: Vector2 = rail.global_position - point
+		if not rail.is_queued_for_deletion() and absf(offset.x) <= 24 and offset.y >= -1 and offset.y <= drop:
+			return rail
+	return null
+
 func riding() -> bool:
-	return grabbed and model != Model.HAND
+	return grabbed and (model != Model.HAND or rail_at(global_position, 6) != null)
 
 func transfer():
 	for depot in get_tree().get_nodes_in_group("warehouses"):
@@ -146,6 +155,8 @@ func _physics_process(delta):
 			movement_speed = 145.0
 		elif model == Model.BOAT:
 			movement_speed = 105.0 if water_fraction > 0 else 0.0
+		if rail_at(global_position, 6):
+			movement_speed = 185.0 if model == Model.MOTOR else 112.0
 		velocity.x = direction * movement_speed
 
 	else:
@@ -187,11 +198,14 @@ func _physics_process(delta):
 	var old_x = global_position.x
 
 	move_axis(velocity.x * delta, true)
-	move_axis(velocity.y * delta, false)
-
-	grounded = collides(
-		global_position + Vector2(0, 1)
-	)
+	var rail := rail_at(global_position, 6 + velocity.y*delta) if velocity.y >= 0 else null
+	if rail and not collides(Vector2(global_position.x, rail.global_position.y-5)):
+		global_position.y = rail.global_position.y-5
+		velocity.y = 0
+		grounded = true
+	else:
+		move_axis(velocity.y * delta, false)
+		grounded = collides(global_position + Vector2(0, 1))
 
 	wheel_rotation += (
 		global_position.x - old_x

@@ -5,9 +5,10 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE
 }
 
+const Rig = preload("res://gameplay/transport.gd")
 const Materials = preload("res://gameplay/materials.gd")
 const Item = preload("res://gameplay/item.gd")
 const DEVICES = {
@@ -24,6 +25,8 @@ const PLANS = {
 	BuildingType.OELTANK: ["Öltank", {10: 3, 3: 1}],
 	BuildingType.VERTEILER: ["Rohrverteiler", {10: 1, 12: 1}],
 	BuildingType.STROMMAST: ["Strommast", {3: 2, 10: 1}],
+	BuildingType.STOLLEN: ["Stollenverkleidung", {3: 2, 6: 1}],
+	BuildingType.SCHIENE: ["Loren-Schiene", {3: 1, 10: 1}],
 	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
 	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
@@ -167,6 +170,12 @@ func get_building_name() -> String:
 
 
 func equipment_height() -> int:
+	if selected_building == BuildingType.STOLLEN:
+		return 26
+	if selected_building == BuildingType.SCHIENE:
+		return 4
+	if selected_building == BuildingType.AUFZUG:
+		return 64
 	if selected_building >= BuildingType.WASSERTANK:
 		return 18 if selected_building == BuildingType.VERTEILER else 38
 	if selected_building == BuildingType.STROMMAST:
@@ -174,6 +183,10 @@ func equipment_height() -> int:
 	return 4 if selected_building == BuildingType.BAND else 24
 
 func get_half_width() -> int:
+	if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
+		return 24
+	if selected_building == BuildingType.AUFZUG:
+		return 23
 	if selected_building == BuildingType.STROMMAST:
 		return 8
 	if selected_building >= BuildingType.AUFZUG:
@@ -215,13 +228,38 @@ func craft_device(id: int) -> bool:
 	return true
 
 
-func update_preview():
+func section_mode() -> int:
+	return Rig.Mode.TRACK if selected_building == BuildingType.SCHIENE else Rig.Mode.LINING
+
+# A lining and a rail may share the same 48-pixel section.
+func snap_section(point: Vector2) -> Vector2:
+	var best := point
+	var distance := 19.0
+	for rig in get_tree().get_nodes_in_group("mine_sections"):
+		if rig.is_queued_for_deletion():
+			continue
+		for offset in [-48, 0, 48]:
+			if offset == 0 and rig.mode == section_mode():
+				continue
+			var candidate: Vector2 = rig.global_position + Vector2(offset,0)
+			if candidate.distance_to(point) < distance:
+				distance = candidate.distance_to(point)
+				best = candidate
+	if distance < 19:
+		return best
+	var base := Vector2i(terrain.to_local(point))
+	for dy in range(-6, 16):
+		for dx in range(-24, 24):
+			if terrain.is_solid(base.x+dx, base.y+dy):
+				return point + Vector2(0, dy)
+	return point
+
+func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	grade.clear()
 
 	can_build = false
 	stock = Materials.new(player, player.global_position)
 
-	var mouse_pos = get_global_mouse_position()
 	var local_mouse = terrain.to_local(mouse_pos)
 
 	preview_x = roundi(local_mouse.x)
@@ -239,6 +277,9 @@ func update_preview():
 
 	if selected_building >= BuildingType.AUFZUG:
 		preview_position = mouse_pos.round()
+		var section := selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
+		if section:
+			preview_position = snap_section(preview_position)
 		var base := Vector2i(terrain.to_local(preview_position))
 		status_text = "Zu weit entfernt"
 		if player.global_position.distance_to(preview_position) > BUILD_REACH:
@@ -250,7 +291,16 @@ func update_preview():
 				if not terrain.is_inside(x, y) or terrain.is_solid(x, y):
 					return
 		for rig in get_tree().get_nodes_in_group("transport") + get_tree().get_nodes_in_group("power_poles") + get_tree().get_nodes_in_group("fluid_stations"):
-			var clearance := 36 if rig.is_in_group("fluid_stations") or selected_building >= BuildingType.WASSERTANK else 16
+			if rig.is_queued_for_deletion():
+				continue
+			if section and rig.is_in_group("mine_sections"):
+				var offset: Vector2 = rig.global_position - preview_position
+				if rig.mode == section_mode() and absf(offset.x) < 48 and absf(offset.y) < 26:
+					return
+				continue
+			if rig.is_in_group("mine_sections") and selected_building in [BuildingType.MOTORLORE, BuildingType.BOOT]:
+				continue
+			var clearance := 36 if rig.is_in_group("fluid_stations") or (selected_building >= BuildingType.WASSERTANK and not section) else 16
 			if rig.global_position.distance_to(preview_position) < clearance:
 				return
 		can_build = stock.enough(costs())
@@ -438,6 +488,9 @@ func place_building():
 			building.kind = selected_building - BuildingType.WASSERTANK
 		BuildingType.STROMMAST:
 			building = preload("res://power/pole.tscn").instantiate()
+		BuildingType.STOLLEN, BuildingType.SCHIENE:
+			building = preload("res://gameplay/transport.tscn").instantiate()
+			building.mode = section_mode()
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:
 			building = preload("res://gameplay/transport.tscn").instantiate()
 			building.mode = selected_building - BuildingType.AUFZUG
@@ -469,7 +522,7 @@ func place_building():
 		return
 
 	stock.consume(costs())
-	build_mode = false
+	build_mode = selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
 	can_build = false
 
 
@@ -494,6 +547,10 @@ func _draw():
 	if selected_building >= BuildingType.AUFZUG:
 		var height := equipment_height()
 		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
+		if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
+			draw_set_transform(pos)
+			Rig.draw_section(self, selected_building == BuildingType.SCHIENE)
+			draw_set_transform(Vector2.ZERO)
 		draw_rect(bounds, preview_color)
 		draw_rect(bounds, outline_color, false)
 	elif selected_building == BuildingType.KOHLEKRAFTWERK:

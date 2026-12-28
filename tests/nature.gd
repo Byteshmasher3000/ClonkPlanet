@@ -7,6 +7,18 @@ func run():
 	var n = $"../Nature"
 	var terrain = $"../Terrain"
 	var water = $"../Water"
+	assert(n.caves.fossils.is_empty())
+	var stratum := Vector2i(3, 24)
+	var code := hash(Vector3i(stratum.x, stratum.y, terrain.map_seed))
+	var point := Vector2i(stratum.x*96 + 12*((code>>8)%8), stratum.y*72 + code%72)
+	terrain.set_terrain_material(point.x,point.y,terrain.MaterialType.ERDE)
+	assert(n.caves.fossils.is_empty())
+	terrain.dig(point, 1, [terrain.MaterialType.ERDE])
+	assert(n.caves.fossils.has(point))
+	var discovery = n.snapshot()
+	n.caves.fossils.clear()
+	n.restore(discovery)
+	assert(n.caves.fossils.has(point))
 	print("Fluid cells ",n.fluids.size())
 	assert(n.fluids.values().has(n.LAVA) and n.fluids.values().has(n.OIL))
 	assert(n.animals.size()>5 and n.flowers.size()>20)
@@ -33,6 +45,7 @@ func run():
 	assert(water.water_pixels.has(lake) and not terrain.is_solid(lake.x,lake.y))
 	var hot_spot := Vector2i(3500,120)
 	n.fluids[hot_spot] = n.LAVA
+	n.register_fluid(hot_spot)
 	terrain.set_terrain_material(hot_spot.x,hot_spot.y-2,terrain.MaterialType.SCHNEE)
 	n.phase_changes()
 	assert(water.has_water(hot_spot.x,hot_spot.y-2))
@@ -92,12 +105,16 @@ func run():
 	assert(n.weather==2 and n.flash>0)
 	var p := Vector2i(250,110)
 	n.fluids[p] = n.LAVA
+	n.register_fluid(p)
+	n.moving.erase(p) # Ruhende Lava reagiert auch auf neu eintreffendes Wasser.
 	assert(not water.add_water(p.x,p.y))
 	assert(water.add_water(p.x,p.y-1))
+	assert(n.moving.has(p))
 	n.simulate()
 	assert(not n.fluids.has(p) and terrain.get_terrain_material(p.x,p.y)==terrain.MaterialType.STEIN)
 	var oil := Vector2i(260,110)
 	n.fluids[oil] = n.OIL
+	n.register_fluid(oil)
 	assert(water.add_water(oil.x,oil.y-1))
 	n.simulate()
 	assert(n.fluids[oil+Vector2i.UP] == n.OIL and water.has_water(oil.x,oil.y))

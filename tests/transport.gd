@@ -106,12 +106,38 @@ func run():
 				item._physics_process(0.016)
 				rig._physics_process(0.016)
 			assert(item.position.x > base.x + 10 and item.position.y == base.y - 9)
+	var builder = world.get_node("BuildManager")
+	var station := Vector2(410, 120)
+	player.position = station
+	depot.stored_planks = 4
+	depot.ingots = 2
+	depot.stored_coal = 1
+	for plan in [builder.BuildingType.STOLLEN, builder.BuildingType.SCHIENE, builder.BuildingType.SCHIENE]:
+		builder.selected_building = plan
+		builder.update_preview(station if not get_tree().has_group("rails") else station + Vector2(45, 3))
+		assert(builder.can_build, builder.status_text)
+		builder.place_building()
+		assert(builder.build_mode)
+	builder.update_preview(station)
+	assert(not builder.can_build and builder.status_text == "Platz freihalten")
+	builder.build_mode = false
+	assert(get_tree().get_nodes_in_group("rails").size() == 2)
+	assert(get_tree().get_nodes_in_group("rails")[1].position == station + Vector2(48, 0))
+	cart.model = 0
+	cart.position = station - Vector2(0, 7)
+	cart.velocity = Vector2(0, 60)
+	cart._physics_process(0.05)
+	assert(cart.grounded and cart.position.y == station.y-5)
+	cart.grabbed = true
+	assert(cart.riding())
+	cart.grabbed = false
 	var state = Snapshot.capture(world)
 	assert(Snapshot.restore(world, state))
 	var restored = get_tree().get_first_node_in_group("power_poles")
 	assert(restored != null)
 	assert(world.get_node("CableManager").cables.filter(func(c): return c.a == restored or c.b == restored).size() == 2)
-	assert(get_tree().get_nodes_in_group("transport").size() == 3)
+	assert(get_tree().get_nodes_in_group("transport").size() == 6)
+	assert(get_tree().get_nodes_in_group("rails").size() == 2)
 	var hud = world.get_node("HUD")
 	hud.minimap.refresh()
 	assert(hud.minimap.handle_key(KEY_0) and not hud.minimap.visible)

@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 const ICONS = {
+	20:["bbbbbbbb","bbybbbbb","b y   bb","b yy   b","b yy   b","b      b","b      b","b      b"],
+	21:[" w    w ","bbbbbbbb"," w    w "," y    y ","bbbbbbbb"," w    w ","bbbbbbbb"," w    w "],
 	0:["   yy   ","  yyyy  "," yyyyyy ","bbbbbbbb","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
 	1:["      b ","  yy  b "," yyyy b ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbyyybbb","bbyyybbb"],
 	2:[" w   w  "," b   b  "," b   b  "," b   b  ","bbbbbbbb","bwbyybwb","bbbybbbb","bbyybbbb"],
@@ -28,7 +30,7 @@ const CATEGORIES = {
 	"Produktion": [Plan.LAGERHAUS, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
-	"Transport": [Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.MOTORLORE, Plan.BOOT]
+	"Transport": [Plan.STOLLEN, Plan.SCHIENE, Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.MOTORLORE, Plan.BOOT]
 }
 var filters := HBoxContainer.new()
 var category := OptionButton.new()

@@ -13,6 +13,12 @@ var clock := 0.0
 var tick := 0.0
 var step := 0
 var fluids := {}
+var moving := {}
+var frost_edges := {}
+var thermal_edges := {}
+var fluid_chunks := {}
+const FLOW := [Vector2i.DOWN, Vector2i(1,1), Vector2i(-1,1), Vector2i.RIGHT, Vector2i.LEFT]
+const CONTACT := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 var loose := {}
 var ice := {}
 const Ground = preload("res://environment/terrain.gd").MaterialType
@@ -26,7 +32,9 @@ func wind_at(x: float) -> float:
 	var gust := 0.5 + 0.5 * sin(clock*2.7 + x*0.012 + sin(clock*0.9))
 	return wind * (0.6 + 0.65*gust)
 var tint := CanvasModulate.new()
+var caves := preload("res://environment/cave_art.gd").new()
 var sky := preload("res://environment/sky.gd").new()
+@onready var generator = $"../WaterGenerator"
 @onready var caption = $"../HUD".climate
 @onready var terrain = $"../Terrain"
 @onready var water = $"../Water"
@@ -36,9 +44,11 @@ func _ready():
 	z_index = -1
 	add_child(tint)
 	add_child(sky)
+	add_child(caves)
 	sky.z_as_relative = false
 	sky.z_index = -10
 	terrain.solidity_changed.connect(on_terrain)
+	terrain.excavated.connect(caves.uncover)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.add_theme_font_size_override("font_size", 14)
 	caption.add_theme_constant_override("outline_size", 4)
@@ -47,6 +57,18 @@ func _ready():
 	update_light()
 
 func populate():
+	moving.clear()
+	thermal_edges.clear()
+	fluid_chunks.clear()
+	for cell in fluids:
+		register_fluid(cell)
+	frost_edges.clear()
+	if not water.wet_changed.is_connected(water_changed):
+		water.wet_changed.connect(water_changed)
+	if terrain.profile in [Worlds.SNOW, Worlds.MIXED]:
+		for cell in water.water_pixels:
+			if cell.y <= 680 and terrain.biome(cell.x) == 3 and not water.has_water(cell.x, cell.y-1):
+				frost_edges[cell] = true
 	if surface.is_empty():
 		surface.resize(terrain.WIDTH)
 		var data: PackedByteArray = terrain.materials
@@ -79,7 +101,43 @@ func populate():
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 
+func register_fluid(p: Vector2i):
+	moving[p] = true
+	# Include a margin so changes across a chunk boundary also wake this cell.
+	for dx in [-1, 1]:
+		for dy in [-1, 1]:
+			fluid_chunks[Vector2i((p.x+dx)>>6, (p.y+dy)>>6)] = true
+	if fluids.get(p) == LAVA and not fluids.has(p+Vector2i.UP):
+		thermal_edges[p] = true
+
+func wake_fluids(p: Vector2i):
+	if not fluid_chunks.has(Vector2i(p.x>>6, p.y>>6)):
+		return
+	for x in range(p.x-1, p.x+2):
+		for y in range(p.y-1, p.y+2):
+			var q := Vector2i(x,y)
+			if fluids.has(q):
+				moving[q] = true
+	var below := p+Vector2i.DOWN
+	if fluids.get(below) == LAVA and not fluids.has(p):
+		thermal_edges[below] = true
+
+func water_changed(p: Vector2i, wet: bool):
+	wake_fluids(p)
+	if p.y > 680 or terrain.biome(p.x) != 3:
+		return
+	var below := p+Vector2i.DOWN
+	if wet:
+		frost_edges.erase(below)
+		if not water.has_water(p.x,p.y-1):
+			frost_edges[p] = true
+	else:
+		frost_edges.erase(p)
+		if water.has_water(p.x,p.y+1):
+			frost_edges[below] = true
+
 func on_terrain(p: Vector2i, solid: bool):
+	wake_fluids(p)
 	if solid:
 		fluids.erase(p)
 		var material: int = terrain.get_terrain_material(p.x,p.y)
@@ -117,6 +175,7 @@ func _process(delta):
 			next_bolt = randf_range(4,10)
 	update_light()
 	sky.queue_redraw()
+	caves.queue_redraw()
 	queue_redraw()
 
 func advance_weather(roll: float):
@@ -143,6 +202,8 @@ func update_light():
 	var region: String = terrain.BIOMES[terrain.biome(x)]
 	if terrain.profile in [Worlds.WEST,Worlds.KNIGHTS,Worlds.OCEAN]:
 		region = ["Inselmeer","Wilder Westen","Ritterland"][terrain.profile-Worlds.OCEAN]
+	if player.position.y > 680:
+		region = caves.REGIONS[caves.region_at(x, int(player.position.y))]
 	var conditions: String = "Schnee" if weather == 1 and terrain.profile == Worlds.SNOW else WEATHER[weather]
 	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,region,conditions,temperature(x)]
 
@@ -218,8 +279,9 @@ func thaw(p: Vector2i):
 
 func phase_changes():
 	var heat_budget := 24
-	for p in fluids:
-		if fluids[p] != LAVA or fluids.has(p + Vector2i.UP):
+	for p in thermal_edges.keys():
+		if fluids.get(p) != LAVA or fluids.has(p + Vector2i.UP):
+			thermal_edges.erase(p)
 			continue
 		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
 			var q: Vector2i = p + d * 2
@@ -237,8 +299,8 @@ func phase_changes():
 				break
 	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(3200) >= 0:
 		return
-	for p in water.water_pixels.keys():
-		if p.y > 680 or terrain.biome(p.x) != 3 or water.active_pixels.has(p):
+	for p in frost_edges.keys():
+		if not water.has_water(p.x, p.y) or water.active_pixels.has(p):
 			continue
 		if not water.can_flow_to(p + Vector2i.UP) or occupied(p):
 			continue
@@ -258,12 +320,14 @@ func check_lava(actor):
 
 func simulate():
 	var direction := 1 if step % 2 else -1
-	for p in fluids.keys():
+	var batch := moving
+	moving = {}
+	for p in batch:
 		var kind: int = fluids.get(p,0)
 		if not kind:
 			continue
 		if kind == LAVA:
-			for d in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+			for d in CONTACT:
 				var q: Vector2i = p+d
 				if terrain.get_terrain_material(q.x,q.y) in [Ground.SCHNEE, Ground.EIS]:
 					thaw(q)
@@ -271,23 +335,30 @@ func simulate():
 					water.remove_water(q.x,q.y)
 					terrain.set_terrain_material(p.x,p.y,terrain.MaterialType.STEIN)
 					break
-			if not fluids.has(p) or step % 3:
+			if not fluids.has(p):
+				continue
+			if step % 3:
+				moving[p] = true
 				continue
 		elif water.water_pixels.has(p+Vector2i.UP):
 			var above: Vector2i = p+Vector2i.UP
 			water.remove_water(above.x,above.y)
 			fluids.erase(p)
 			fluids[above] = kind
+			register_fluid(above)
 			water.add_water(p.x,p.y)
 			continue
-		for d in [Vector2i.DOWN,Vector2i(direction,1),Vector2i(-direction,1),Vector2i(direction,0),Vector2i(-direction,0)]:
+		for offset in FLOW:
+			var d := Vector2i(offset.x*direction, offset.y)
 			var q: Vector2i = p+d
-			if not water.can_flow_to(q):
+			if fluids.has(q) or not water.can_flow_to(q):
 				continue
 			if d.y == 0 and not fluids.has(p+Vector2i.UP) and not water.can_flow_to(q+Vector2i.DOWN):
 				continue
 			fluids.erase(p)
 			fluids[q] = kind
+			register_fluid(q)
+			wake_fluids(p)
 			water.activate_incoming(p)
 			break
 
@@ -385,11 +456,20 @@ func draw_splashes(view: Rect2):
 
 func snapshot() -> Dictionary:
 	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,
-		"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
+		"sea":generator.sea,"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
 		return false
+	var coast = data.get("sea", Rect2i())
+	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
+		return false
+	var finds = data.get("fossils", {})
+	if not finds is Dictionary or finds.size() > 4096:
+		return false
+	for point in finds:
+		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or finds[point] != true:
+			return false
 	for key in ["hour","remaining","clock","bolt","flash","tick"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key] < 0:
 			return false
@@ -414,6 +494,9 @@ func restore(data: Dictionary):
 	flash = data.get("flash",0.0)
 	step = data.get("step",0)
 	tick = data.get("tick",0.0)
+	generator.sea = data.get("sea", Rect2i())
+	caves.fossils = data.get("fossils",{}).duplicate()
+	caves.reveal_time.clear()
 	fluids = data.get("fluids",{}).duplicate()
 	populate()
 	update_light()

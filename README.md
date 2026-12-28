@@ -22,8 +22,15 @@ und lass vorher die Lore los.
 
 Auf neuen Karten führen gewundene Gänge zu Kuppelhallen, übereinanderliegenden
 Galerien, verzweigten Kammern und schrägen Schächten. Länge, Steigung und Höhe
-der Gänge variieren. In den beiden oberen Höhlenebenen kannst du
-Wasserseen finden. In der tiefsten Ebene liegen Lavaseen. Die Lage hängt vom
+der Gänge variieren. Unter Tage wechselt die Musik zu „Kristallgrotte“.
+Leuchtpilze, Kristalle und Tropfsteine schmücken die Höhlen. Ab einer Kartentiefe
+von 1.250 Pixeln kannst du beim Graben versteckte Ammoniten und Fischskelette
+freilegen. Die Funde bleiben in der Wand sichtbar und werden mitgespeichert.
+Beleuchtete Stollen entstehen erst durch den Bau einer Verkleidung.
+In der Mischwelt entsteht im Osten des Startgebiets ein Binnenmeer mit Sandbänken.
+In den beiden oberen Höhlenebenen findest du Seen und geflutete Gänge mit
+zwei Zugängen. Achte beim Durchtauchen auf den Sauerstoffvorrat.
+In der tiefsten Ebene liegen Lavaseen. Die Lage hängt vom
 Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
 ## Welten
@@ -164,9 +171,12 @@ in einer frisch generierten Welt.
   Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
   **Rechtsklick** pflanzt genau einen Setzling.
 - Neue Welten enthalten 48 Eisenerz-, 48 Kohle-, 24 Gold- und 360 Steinvorkommen.
+  Dazu kommen je 24 Vorkommen Silber, Kupfer und Schwefel. Die Spitzhacke
+  liefert pro 100 Pixel ein Stück. Im Lager sind die Tasten **6**, **7** und **8**
+  für diese Rohstoffe belegt. Auch Loren und Boote können sie transportieren.
   Im Wilden Westen gibt es zusätzlich zwölf Goldvorkommen.
-  Ein Drittel der Erz- und Kohlevorkommen liegt oberflächennah. Mit der Spitzhacke gewinnst
-  du aus 100 Erzpixeln ein Stück Erz. Im Lager holst du Eisenerz mit **I**
+  Ein Viertel der neuen Vorkommen und ein Drittel der ursprünglichen Erz- und
+  Kohlevorkommen liegen oberflächennah. Im Lager holst du Eisenerz mit **I**
   und Setzlinge mit **U** ab. Bestehende Spielstände behalten ihr Gelände.
 - **1** Schaufel, **2** Spitzhacke, **3** Axt. Linke Maustaste halten
   und auf die Abbaustelle zeigen. Im Stand arbeitest du punktgenau.
@@ -179,12 +189,26 @@ in einer frisch generierten Welt.
   Lochs entlangziehen. Die Erde schliesst an festen Boden an.
   Pro Klumpen lassen sich 300 Pixel platzieren. Reste bleiben erhalten.
 
+## Freileitungen
+
+Lange horizontale Leitungen erhalten automatisch hölzerne Zwischenmasten,
+wenn der Boden in Reichweite ist. Sie dienen als sichtbare Stützen.
+Für zusätzliche Anschlüsse kannst du weiterhin Strommasten bauen.
+
 ## Fahrzeuge und Transport
 
 **B** drücken, einen Plan anklicken und mit Linksklick platzieren.
 Das Material kommt aus deinem Inventar und den Lagern. Die Unterkante der Vorschau
 bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 
+- Unter **B → Transport** findest du **Stollenverkleidung** (2 Bretter und
+  1 Kohle) und **Loren-Schiene** (1 Brett und 1 Eisenbarren). Beide sind
+  48 Pixel breit und können übereinander liegen. Die Vorschau rastet an
+  angrenzenden Abschnitten ein. Linksklick baut weitere Abschnitte,
+  **Esc** beendet den Bau. Zum Abreißen mit dem Hammer **X** halten.
+  Ziele auf die Schiene am Boden oder auf die Verkleidung darüber.
+- Auf Schienen kannst du auch die Handlore mit **L** besteigen. Mit **A/D**
+  fährst du über das Gleis. Schienen tragen beide Lorentypen über Lücken.
 - **Elektroaufzug** per Kabel mit Strom versorgen (15 Leistungseinheiten).
   Auf der Plattform oder am oberen Antrieb mit **W** auswählen, dann **↑/↓**
   zum Fahren halten. Beim Absenken gräbt die Plattform durch Erde und Gras.
@@ -281,7 +305,8 @@ steht neben der Werkstatt.
 
 ## Musik
 
-Morgental, Abendwiese und Kristallgrotte laufen abwechselnd. Die
+An der Oberfläche wechseln sich Morgental und Abendwiese ab. Unter Tage
+spielt Kristallgrotte. Die
 Musiklautstärke im **F1**-Menü gilt für alle drei Stücke.
 
 ## Produktionsketten und Strom

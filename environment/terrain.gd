@@ -1,6 +1,7 @@
 extends Sprite2D
 
 # Meldet nur Wechsel zwischen Luft und festem Terrain.
+signal excavated(point: Vector2i)
 signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
 
@@ -140,7 +141,9 @@ func generate_terrain():
 			elif profile == Worlds.MIXED and biome(x) == 2 and y < surface + 60:
 				layer = MaterialType.SAND
 			elif biome(x) == 3 and y < surface + 30:
-				layer = MaterialType.SCHNEE
+				var snow_depth := 30 if profile != Worlds.MIXED else roundi(30*smoothstep(0, 76, 4250-x))
+				if y < surface + snow_depth:
+					layer = MaterialType.SCHNEE
 			set_terrain_material(x,y,layer)
 		for y in range(HEIGHT-44,HEIGHT):
 			set_terrain_material(x,y,MaterialType.STEIN)
@@ -224,6 +227,8 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
 			color = SOIL[biome(x)] if y < 680 else Color("#684336")
+			if profile == Worlds.MIXED and y < 680 and x >= 4170 and x <= 4330:
+				color = SOIL[3].lerp(SOIL[1], smoothstep(4170, 4330, x))
 			if profile == Worlds.WEST and y < 720:
 				color = Color("#a95135") if y%32 < 23 else Color("#d57744")
 		MaterialType.EIS:
@@ -320,6 +325,8 @@ func cut_tunnel(area: Rect2i, allowed: Array) -> Dictionary:
 			if id not in allowed:
 				continue
 			set_terrain_material(x, y, MaterialType.LUFT)
+			if y >= 1250:
+				excavated.emit(Vector2i(x,y))
 			removed[id] = removed.get(id, 0) + 1
 	return removed
 
@@ -338,6 +345,8 @@ func dig(pos: Vector2, radius: int, allowed_materials: Array) -> Dictionary:
 			if material not in allowed_materials:
 				continue
 			set_terrain_material(x, y, MaterialType.LUFT)
+			if y >= 1250:
+				excavated.emit(Vector2i(x,y))
 			removed[material] = removed.get(material, 0) + 1
 	return removed
 

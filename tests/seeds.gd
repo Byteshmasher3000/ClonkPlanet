@@ -16,6 +16,13 @@ func run():
 		var lakes = generator.lake_centers
 		print("Seen ", lakes.size(), " Tauchzugänge ", generator.dives.size(), " Meer ", generator.sea)
 		assert(generator.sea.size.x >= 680 and generator.dives.size() == 4)
+		for shore in [generator.sea.position.x, generator.sea.end.x]:
+			var previous_height: int = world.find_surface(shore-30)
+			for x in range(shore-29,shore+31):
+				var height: int = world.find_surface(x)
+				assert(absi(height-previous_height) <= 2)
+				assert(world.terrain.get_terrain_material(x,height) == world.terrain.MaterialType.SAND)
+				previous_height = height
 		for mouth in generator.dives:
 			assert(world.get_node("Water").has_water(mouth.x, mouth.y + 5))
 		assert(lakes.size() == 6 and state.nature.fluids.size() <= 6000)

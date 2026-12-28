@@ -235,7 +235,7 @@ static func validate(world, state: Dictionary) -> bool:
 			if data.stock.size() != 2 or not data.stock.all(func(n): return n is int and n >= 0):
 				return false
 		if record.kind == "transport":
-			if record.values.mode not in range(3) or record.values.direction not in [-1, 1]:
+			if record.values.mode not in range(5) or record.values.direction not in [-1, 1]:
 				return false
 			if not is_finite(record.values.depth) or record.values.depth < 0 or record.values.depth > terrain.HEIGHT:
 				return false

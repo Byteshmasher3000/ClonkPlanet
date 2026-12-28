@@ -1,5 +1,6 @@
 extends Node2D
 
+const RigMode = preload("res://gameplay/transport.gd").Mode
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const GROUP_PLAN = {
 	"warehouses": Plan.LAGERHAUS, "workshops": Plan.WERKSTATT,
@@ -182,6 +183,10 @@ func plan_id(node) -> int:
 	if node.is_in_group("fluid_stations"):
 		return Plan.WASSERTANK + node.kind
 	if node.is_in_group("transport"):
+		if node.mode == RigMode.LINING:
+			return Plan.STOLLEN
+		if node.mode == RigMode.TRACK:
+			return Plan.SCHIENE
 		return Plan.AUFZUG + node.mode
 	if node.is_in_group("factories"):
 		return Plan.OFEN + node.model
@@ -202,6 +207,14 @@ func find_target(point: Vector2) -> Node2D:
 			var offset: Vector2 = point - node.global_position
 			var width := 36 if group == "buildings" else 14
 			var height := 85 if group == "buildings" else 38
+			if node.is_in_group("mine_sections"):
+				width = 24
+				height = 5 if node.mode == RigMode.TRACK else 26
+				if node.mode == RigMode.LINING and offset.y > -5 and get_tree().get_nodes_in_group("rails").any(func(rail): return not rail.is_queued_for_deletion() and rail.position == node.position):
+					continue
+			elif group == "transport" and node.mode == 0:
+				height = 64
+				width = 23
 			if absf(offset.x) <= width and offset.y >= -height and offset.y <= 4 and offset.length() < distance:
 				closest = node
 				distance = offset.length()

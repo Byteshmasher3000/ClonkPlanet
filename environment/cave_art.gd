@@ -1,9 +1,60 @@
 extends Node2D
 
-const REGIONS := ["Kristallgrotte", "Pilzwald", "Fossilien", "Alter Stollen", "Tropfsteine"]
+const REGIONS := ["Kristallgrotte", "Pilzwald", "Schiefer", "Felskammer", "Tropfsteine"]
 const GEMS := [Color("#52e6f4"), Color("#c59aff"), Color("#69eeba"), Color("#ffad69")]
 @onready var nature = get_parent()
 @onready var terrain = nature.terrain
+
+var fossils := {}
+var reveal_time := {}
+
+func uncover(point: Vector2i):
+	# A buried find is tied to one pixel in its stratum, never to exposed cave walls.
+	if point.y < 1250 or point.x % 12 != 0:
+		return
+	var cell := Vector2i(point.x / 96, point.y / 72)
+	var code := hash(Vector3i(cell.x, cell.y, terrain.map_seed))
+	if point.x % 96 != 12*((code >> 8)%8) or point.y%72 != code%72:
+		return
+	if fossils.has(point):
+		return
+	fossils[point] = true
+	reveal_time[point] = nature.clock
+
+func draw_fossil(point: Vector2i):
+	if terrain.is_solid(point.x,point.y):
+		return
+	var p := Vector2(point)
+	var age: float = nature.clock - reveal_time.get(point, -10.0)
+	if age < 1.6:
+		for i in 8:
+			var ray := Vector2.RIGHT.rotated(TAU*i/8)
+			draw_line(p + ray*(7+age*7), p + ray*(12+age*7), Color(1,0.87,0.51,1-age/1.6),1.2)
+	else:
+		reveal_time.erase(point)
+	var bone := Color("#ebcc93")
+	var shadow := Color("#70523f")
+	if hash(point)%2:
+		# Ammonite with a ribbed, tapering spiral.
+		draw_circle(p, 9, shadow)
+		var prev := p
+		for i in range(1, 49):
+			var axis := Vector2.RIGHT.rotated(i*0.28)
+			var q := p + axis*i*0.18
+			draw_line(prev,q,bone,1.3,true)
+			if i > 22 and i%2 == 0:
+				draw_line(q, q-axis.rotated(0.35)*3, Color("#c49562"),1)
+			prev = q
+	else:
+		draw_line(p+Vector2(-12,1),p+Vector2(7,-1),bone,1.5)
+		for j in 6:
+			var root := p+Vector2(5-j*2.7,-1+j*0.3)
+			for side in [-1,1]:
+				draw_line(root, root+Vector2(-3,side*(6-j*0.6)),bone,1,true)
+		draw_colored_polygon([p+Vector2(6,-5),p+Vector2(14,0),p+Vector2(6,3)],bone)
+		draw_circle(p+Vector2(8,-2),1.3,shadow)
+		for side in [-1,1]:
+			draw_line(p+Vector2(-10,1),p+Vector2(-15,side*4),bone,2)
 
 func region_at(x: int, y: int) -> int:
 	return hash(Vector3i(floori(x/245.0), floori(y/340.0), terrain.map_seed)) % REGIONS.size()
@@ -12,9 +63,17 @@ func _draw():
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if view.end.y < 680:
 		return
+	var built: Array[Rect2] = []
+	for rig in get_tree().get_nodes_in_group("transport"):
+		if view.grow(65).has_point(rig.global_position):
+			var height := 65 if rig.mode == 0 else 28
+			built.append(Rect2(rig.global_position-Vector2(29,height), Vector2(58,height+6)))
+	for point in fossils:
+		if view.grow(20).has_point(point):
+			draw_fossil(point)
 	var data: PackedByteArray = terrain.materials
 	var width: int = terrain.WIDTH
-	var first := maxi(680, floori((view.position.y-64)/16)*16)
+	var first := maxi(672, floori((view.position.y-64)/16)*16)
 	var last := mini(terrain.HEIGHT-17, ceili(view.end.y+64))
 	# Sample only the visible area. Locate the exact edge between adjacent samples.
 	for col in range(maxi(0, floori(view.position.x/21)-2), ceili(view.end.x/21)+2):
@@ -30,13 +89,14 @@ func _draw():
 			while (data[y*width+x] == 0) == floor_edge:
 				y += 1
 			var p := Vector2(x, y)
+			if built.any(func(area): return area.has_point(p)):
+				continue
 			var value := hash(Vector3i(x, y, terrain.map_seed))
 			var region := region_at(x, y)
 			var h := 7 + value%16
 			if not floor_edge:
-				if region == 4 or value%3 == 0:
-					spire(p, Vector2(2, h), Color("#997866"))
-					spire(p+Vector2.RIGHT*5, Vector2(1, h*0.55), Color("#695760"))
+				if value % (4 if region == 4 else 19) == 0:
+					dripstone(p, 1, h, value)
 				continue
 			if nature.water.has_water(x, y-3):
 				for i in 3:
@@ -45,47 +105,77 @@ func _draw():
 				continue
 			match region:
 				0:
+					if value%3 != 0 or terrain.is_solid(x,y-h):
+						continue
 					var tint: Color = GEMS[(value >> 5)%GEMS.size()]
 					glow(p+Vector2.UP*h*0.5, tint, h)
 					for i in range(-1, 2):
-						spire(p+Vector2.RIGHT*i*3, Vector2(i*6, -h*(1-absf(i)*0.4)), tint)
+						var length := h if i == 0 else 4+(value >> (4+i))%8
+						crystal(p+Vector2.RIGHT*i*3, Vector2(i*5, -length), tint)
 				1:
-					for i in 2:
-						var cap := p+Vector2(i*7, -h*(0.62-i*0.23))
-						var tint := Color("#88ffe2") if value%2 else Color("#ff9284")
-						draw_line(p+Vector2.RIGHT*i*6, cap, Color("#d5b9ab"), 2)
-						glow(cap, tint, 11)
-						draw_arc(cap, 4-i, PI, TAU, 8, tint, 3, true)
-						draw_circle(cap+Vector2(-1,-3+i), 1, Color.WHITE)
-				2:
-					if col%3 == 0:
-						var bone := Color("#cfad83")
-						draw_line(p+Vector2(-15,-3), p+Vector2(12,-5), bone, 2)
-						for j in 5:
-							draw_arc(p+Vector2(j*5-10,-3), 5+j, PI, PI*1.45, 7, bone, 1.6, true)
-						draw_arc(p+Vector2(12,-7), 5, 0, TAU, 9, bone, 2)
-				3:
-					if col%3 == 0:
-						var rise := 1
-						while rise < 86 and not terrain.is_solid(x, y-rise):
-							rise += 1
-						if rise < 22 or rise >= 86:
-							continue
-						var beam := p-Vector2(0, rise-3)
-						draw_line(p, beam, Color("#865336"), 5)
-						draw_line(beam-Vector2(16,0), beam+Vector2(16,0), Color("#b27a47"), 4)
-						draw_line(beam+Vector2(0,12), beam+Vector2(12,0), Color("#885a3c"), 3)
-						draw_line(beam+Vector2(-9,0), beam+Vector2(-9,9), Color("#292633"), 1)
-						glow(beam+Vector2(-9,10), Color("#ffac47"), 24)
-						draw_rect(Rect2(beam+Vector2(-11,8),Vector2(4,5)),Color("#ffdd86"))
+					if value%3 != 0 and not terrain.is_solid(x,y-18):
+						mushroom(p, 0.8 + (value%7)*0.07, value)
+						if value%4 == 1 and terrain.is_solid(x+8,y) and not terrain.is_solid(x+8,y-2):
+							mushroom(p+Vector2(8,0), 0.56, value+2)
 				4:
-					spire(p, Vector2(-1, -h*0.7), Color("#b58d73"))
+					if value%5 == 0:
+						dripstone(p, -1, h, value)
 
-func spire(p: Vector2, axis: Vector2, tint: Color):
-	var side := Vector2(3, 0)
-	draw_colored_polygon([p-side, p+axis, p], tint)
-	draw_colored_polygon([p, p+axis, p+side], tint.darkened(0.45))
+func mushroom(p: Vector2, scale_factor: float, code: int):
+	var tint: Color = [Color("#56f4e3"), Color("#ff8077"), Color("#bc91ff")][(code>>3)%3]
+	var pulse := 0.5+0.5*sin(nature.clock*1.7+p.x)
+	draw_set_transform(p, 0, Vector2.ONE*scale_factor)
+	var cap := Vector2(1,-10)
+	glow(cap,tint,12+pulse*2)
+	draw_colored_polygon([Vector2(-3,1),Vector2(-1,-5),Vector2(-2,-11),Vector2(3,-11),Vector2(2,-4),Vector2(3,1)], Color("#af8d96"))
+	draw_line(Vector2(-1,0),Vector2(0,-9),Color("#ffe7c0"),2,true)
+	draw_colored_polygon([Vector2(-3,-6),Vector2(4,-6),Vector2(1,-8)],Color("#f8be9f"))
+	draw_colored_polygon([Vector2(-8,-10),Vector2(-5,-15),Vector2(-1,-18),Vector2(4,-17),Vector2(8,-13),Vector2(10,-10),Vector2(4,-8),Vector2(-4,-8)],tint.darkened(0.47))
+	draw_colored_polygon([Vector2(-8,-10),Vector2(-4,-16),Vector2(0,-18),Vector2(4,-17),Vector2(7,-13),Vector2(9,-10),Vector2(1,-12)],tint)
+	for i in range(-3,4):
+		draw_line(Vector2(1,-9),cap+Vector2(i*2.6,-2+absf(i)*0.6),tint.lightened(0.52),0.7,true)
+	for dot in [Vector2(-3,-14),Vector2(1,-16),Vector2(5,-13)]:
+		draw_circle(dot,1.1,Color("#fff6dd"))
+	draw_line(Vector2(-4,-15),Vector2(-1,-17),Color.WHITE,1,true)
+	for i in 3:
+		var t := fposmod(nature.clock*0.18+i*0.37+p.x*0.03,1)
+		draw_circle(Vector2(9*sin(i*7+p.x+t*3),-13-t*14),0.8,Color(tint,sin(t*PI)))
+	draw_set_transform(Vector2.ZERO)
+
+func dripstone(p: Vector2, side: int, height: int, code: int):
+	# A wide root needs solid rock and enough room for the tip.
+	for dx in [-4,0,4]:
+		if not terrain.is_solid(int(p.x)+dx, int(p.y)-side*3):
+			return
+	var h := height + 5
+	for dy in range(1,h+6):
+		if terrain.is_solid(int(p.x), int(p.y)+side*dy):
+			h = dy-6
+			break
+	if h < 10:
+		return
+	draw_set_transform(p,0,Vector2(1,side))
+	var tip := Vector2(code%5-2,h)
+	var ridge := Vector2(1,h*0.46)
+	draw_colored_polygon([Vector2(-7,-3),Vector2(7,-3),Vector2(4,5),tip,Vector2(-3,7)],Color("#795748"))
+	draw_colored_polygon([Vector2(-6,-2),Vector2(1,-2),ridge,tip,Vector2(-3,5)],Color("#bb926e"))
+	draw_line(Vector2(-3,0),ridge-Vector2(2,0),Color("#e0c49b"),1.4,true)
+	for i in 3:
+		var w := 6-i*1.4
+		draw_line(Vector2(-w,1+i*2),Vector2(w,2+i*2),Color("#987050"),1,true)
+	if side > 0:
+		var drop := fposmod(nature.clock*0.4+code%10*0.1,1.0)
+		draw_circle(tip+Vector2(0,1+pow(drop,6)*12),1.2,Color(0.6,0.88,1,1-pow(drop,4)))
+	draw_set_transform(Vector2.ZERO)
+
+func crystal(p: Vector2, axis: Vector2, tint: Color):
+	var side := axis.orthogonal().normalized()*2.6
+	var ridge := p+axis*0.68
+	draw_colored_polygon([p-side,ridge-side,ridge,p], tint)
+	draw_colored_polygon([p,ridge,ridge+side,p+side],tint.darkened(0.42))
+	draw_colored_polygon([ridge-side,p+axis,ridge+side,ridge],tint.lightened(0.55))
+	draw_line(p-side,ridge-side,Color.WHITE,0.6,true)
 
 func glow(p: Vector2, color: Color, radius: float):
-	for i in 4:
-		draw_circle(p, radius*(1.3-i*0.27), Color(color, 0.065+0.02*sin(nature.clock*2+p.x)))
+	for i in 9:
+		draw_circle(p, radius*(1.3-i*0.125), Color(color, 0.026+0.008*sin(nature.clock*2+p.x)))

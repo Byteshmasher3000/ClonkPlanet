@@ -454,6 +454,7 @@ func update_pump():
 				water.add_water(target.x,target.y)
 			else:
 				nature.fluids[target] = fluid
+				nature.register_fluid(target)
 		moved_count += 1
 
 	transfer_credit = maxf(0.0, transfer_credit - moved_count)
@@ -484,6 +485,7 @@ func take_unit(source: Vector2i):
 		water.remove_water(source.x,source.y)
 	else:
 		nature.fluids.erase(source)
+		nature.wake_fluids(source)
 		water.activate_incoming(source)
 
 

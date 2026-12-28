@@ -2,6 +2,7 @@
 extends Node2D
 
 const LAKE_COUNT = 6
+const BEACH_WIDTH := 112
 const RESERVOIR_COUNT = 15
 const CAVE_COUNT = 18
 
@@ -56,6 +57,8 @@ func generate_water_world():
 	generate_dives()
 	terrain.track_terrain_changes = true
 	generate_pools()
+	# Generated basins are at rest. Digging and pumps wake their neighbours.
+	water.active_pixels.clear()
 	$"../Nature".populate()
 
 	terrain.update_chunks()
@@ -96,7 +99,7 @@ func generate_lakes():
 		)
 
 		if i == 1:
-			x = 1860 if terrain.profile != Worlds.WEST else 1610
+			x = 1900 if terrain.profile != Worlds.WEST else 1610
 		if i == 3:
 			x = 3650 if terrain.profile != Worlds.WEST else 3860
 			if terrain.profile == Worlds.MIXED:
@@ -113,9 +116,10 @@ func generate_lakes():
 		for landmark in terrain.landmarks:
 			if abs(x-landmark) < 225:
 				x = landmark-240 if terrain.profile == Worlds.WEST else landmark+190
-		if terrain.profile == Worlds.MIXED and i == 1:
-			x = rng.randi_range(1680, 1920)
-			half_width = rng.randi_range(340, 470)
+		if terrain.profile == Worlds.MIXED and i == 4:
+			# Keep both beaches clear of the starting village and neighbouring lakes.
+			x = rng.randi_range(4740, 4810)
+			half_width = rng.randi_range(340, 405)
 			depth = rng.randi_range(84, 121)
 		create_lake(
 			x,
@@ -153,11 +157,13 @@ func create_lake(
 	var ocean := half_width >= 300
 	var phase := rng.randf_range(0, TAU) if ocean else 0.0
 	if ocean:
+		water_level = 495 + roundi(6*sin(phase))
 		sea = Rect2i(center_x - half_width, water_level, half_width * 2, depth)
+	var bank := BEACH_WIDTH if ocean else 0
 	# Seebecken ausheben
 	for x in range(
-		center_x - half_width,
-		center_x + half_width + 1
+		center_x - half_width - bank,
+		center_x + half_width + bank + 1
 	):
 
 		var relative_x = (
@@ -182,9 +188,22 @@ func create_lake(
 		if surface < 0:
 			continue
 
+		var inland := absi(x-center_x) - half_width
 		if ocean:
-			# Sandbänke und Rinnen, mit Felsvorsprüngen über den Erzadern.
-			bottom = water_level + roundi(bowl * depth * (0.8 + 0.14*sin(x*0.024+phase) + 0.06*sin(x*0.065)))
+			# Both sides meet at the same shallow beach slope at the waterline.
+			var beach := water_level - 0.23*inland
+			if inland >= 0:
+				bottom = roundi(lerpf(beach, surface, smoothstep(25, bank, inland)))
+			else:
+				var deep := water_level + depth*(0.78 + 0.13*sin(x*0.024+phase) + 0.05*sin(x*0.065))
+				bottom = roundi(lerpf(beach, deep, smoothstep(22, 185, -inland)))
+			# Remove the previous turf before raising the beach.
+			if bottom < surface:
+				for y in range(surface, surface + 5):
+					if terrain.get_terrain_material(x,y) == terrain.MaterialType.GRAS:
+						terrain.set_terrain_material(x,y,terrain.MaterialType.ERDE)
+			for y in range(bottom, surface):
+				terrain.set_terrain_material(x, y, terrain.MaterialType.ERDE)
 		for y in range(surface, bottom):
 			var material: int = terrain.get_terrain_material(x, y)
 			if material not in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SCHNEE, terrain.MaterialType.SAND]:
@@ -196,6 +215,15 @@ func create_lake(
 				terrain.MaterialType.LUFT
 			)
 
+		if ocean:
+			var beach_end := 39 + roundi(5*sin(x*0.09+phase))
+			var sand := inland <= beach_end
+			var cap := clampi(2 + (beach_end-inland)/3, 2, 7) if sand else 4
+			for y in range(bottom, bottom + cap):
+				if terrain.get_terrain_material(x,y) in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND]:
+					terrain.set_terrain_material(x, y, terrain.MaterialType.SAND if sand else terrain.MaterialType.GRAS)
+			if inland >= 0:
+				continue
 		# Becken mit Wasser fuellen
 		for y in range(water_level, bottom):
 
@@ -203,8 +231,6 @@ func create_lake(
 				break
 
 			water.add_water(x, y)
-			if ocean:
-				water.active_pixels.erase(Vector2i(x, y))
 
 	# Baeume im Seebecken entfernen
 	for tree in get_tree().get_nodes_in_group("trees"):
@@ -213,7 +239,7 @@ func create_lake(
 			tree.global_position
 		)
 
-		if absf(tree_pos.x - center_x) <= half_width:
+		if absf(tree_pos.x - center_x) <= half_width + bank:
 
 			tree.queue_free()
 
@@ -372,18 +398,26 @@ func generate_dives():
 			var path: PackedVector2Array = cave_paths[layer*6 + (first+j)%6]
 			if try_dive(path):
 				break
+		# Dense ore fields may block every shaft. Look between the main galleries
+		# for a separate pair of air chambers connected by a submerged passage.
+		if dives.size() == layer * 2:
+			for attempt in 16:
+				var path := PackedVector2Array()
+				var start := Vector2(rng.randi_range(100, 5100), rng.randi_range(980, 1150) + layer*660)
+				for k in 86:
+					path.append(start + Vector2(k*9, 0))
+				if try_dive(path, true):
+					break
 
-func try_dive(path: PackedVector2Array) -> bool:
-	for attempt in 60:
-		var steps := rng.randi_range(16, 29)
+func try_dive(path: PackedVector2Array, isolated := false) -> bool:
+	for attempt in 120:
+		var steps := rng.randi_range(16, 29) if attempt < 60 else rng.randi_range(10, 15)
 		var index := rng.randi_range(4, path.size() - steps - 5)
 		var a := Vector2i(path[index])
 		var b := Vector2i(path[index + steps])
-		var level := maxi(a.y, b.y) + rng.randi_range(55, 190)
+		var level := maxi(a.y, b.y) + (44 if isolated else rng.randi_range(55, 246))
 		var basin := Rect2i(a.x - 26, level - 5, b.x - a.x + 53, 121)
 		if basin.position.x < 0 or basin.end.x >= terrain.WIDTH or terrain.ore_bounds.any(func(r): return r.intersects(basin)):
-			continue
-		if not solid_basin(basin):
 			continue
 		var clear := true
 		for mouth in [a, b]:
@@ -393,7 +427,7 @@ func try_dive(path: PackedVector2Array) -> bool:
 			for lake in lake_centers:
 				if abs(lake.x-mouth.x) < 110 and lake.y >= mouth.y-40 and lake.y <= level+10:
 					clear = false
-		if not clear:
+		if not clear or not solid_basin(basin):
 			continue
 		var phase := rng.randf_range(0, TAU)
 		for x in range(a.x - 20, b.x + 21):
@@ -410,7 +444,9 @@ func try_dive(path: PackedVector2Array) -> bool:
 					terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
 				if y >= level:
 					water.add_water(x,y)
-					water.active_pixels.erase(Vector2i(x,y))
+		if isolated:
+			carve(a, 47, 28)
+			carve(b, 47, 28)
 		dives.append(Vector2i(a.x, level))
 		dives.append(Vector2i(b.x, level))
 		return true

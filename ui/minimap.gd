@@ -38,17 +38,16 @@ func map_point(point: Vector2) -> Vector2:
 func refresh():
 	var data: PackedByteArray = terrain.materials
 	var stride := Vector2i(terrain.WIDTH, terrain.HEIGHT) / RESOLUTION
+	var sample_water: bool = water.water_pixels.size() > RESOLUTION.x * RESOLUTION.y
 	for y in RESOLUTION.y:
 		var row: int = y * stride.y * terrain.WIDTH
 		for x in RESOLUTION.x:
 			var material := data[row + x * stride.x]
-			picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))
-	if terrain.profile == Worlds.OCEAN:
-		for y in RESOLUTION.y:
-			for x in RESOLUTION.x:
-				if water.has_water(x*stride.x,y*stride.y):
-					picture.set_pixel(x,y,Color("#369ee9"))
-	else:
+			if sample_water and material == Ground.LUFT and water.has_water(x*stride.x, y*stride.y):
+				picture.set_pixel(x, y, Color("#369ee9"))
+			else:
+				picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))
+	if not sample_water:
 		for p in water.water_pixels:
 			picture.set_pixelv(p / stride, Color("#369ee9"))
 	for p in nature.fluids:

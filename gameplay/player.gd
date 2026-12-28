@@ -211,11 +211,13 @@ func use_bucket(target: Vector2i) -> bool:
 	for p in cells:
 		if filling and lava:
 			nature.fluids.erase(p)
+			nature.wake_fluids(p)
 			water.activate_incoming(p)
 		elif filling:
 			water.remove_water(p.x,p.y)
 		elif lava:
 			nature.fluids[p] = nature.LAVA
+			nature.register_fluid(p)
 		else:
 			water.add_water(p.x,p.y)
 	carried_item.item_type = (Goods.LAVAEIMER if lava else Goods.WASSEREIMER) if filling else Goods.EIMER
