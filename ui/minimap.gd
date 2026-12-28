@@ -6,8 +6,9 @@ const COLORS = {
 	Ground.GRAS: Color("#87b855"), Ground.SAND: Color("#e6bc69"),
 	Ground.SCHNEE: Color("#e4f6ff"), Ground.EIS: Color("#86d3ec")
 }
-const RESOLUTION := Vector2i(200, 100)
-var picture := Image.create_empty(200, 100, false, Image.FORMAT_RGBA8)
+const RESOLUTION := Vector2i(200, 150)
+const MAP_SCALE := Vector2(0.68, 0.51)
+var picture := Image.create_empty(RESOLUTION.x, RESOLUTION.y, false, Image.FORMAT_RGBA8)
 var map_texture := ImageTexture.create_from_image(picture)
 var refresh_in := 0.0
 var enabled := true
@@ -33,7 +34,7 @@ func layout(bounds: Rect2, touch: bool):
 
 func map_point(point: Vector2) -> Vector2:
 	var uv := point / Vector2(terrain.WIDTH, terrain.HEIGHT)
-	return size * (Vector2(0.5, 0.5) + (uv - Vector2(0.5, 0.5)) * Vector2(0.76, 0.4))
+	return size * (Vector2(0.5, 0.5) + (uv - Vector2(0.5, 0.5)) * MAP_SCALE)
 
 func refresh():
 	var data: PackedByteArray = terrain.materials
@@ -75,7 +76,7 @@ func _draw():
 	for i in 96:
 		var offset := Vector2.RIGHT.rotated(TAU * i / 96) * radius * 0.87
 		rim.append(center + offset)
-		uv.append(Vector2(0.5, 0.5) + offset / (size * Vector2(0.76, 0.4)))
+		uv.append(Vector2(0.5, 0.5) + offset / (size * MAP_SCALE))
 	draw_polygon(rim, PackedColorArray([Color.WHITE]), uv, map_texture)
 	for building in get_tree().get_nodes_in_group("buildings"):
 		draw_rect(Rect2(map_point(building.position)-Vector2(1,3), Vector2(3,3)), Color("#ffca63"))

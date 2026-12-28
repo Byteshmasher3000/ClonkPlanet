@@ -27,7 +27,8 @@ Leuchtpilze, Kristalle und Tropfsteine schmücken die Höhlen. Ab einer Kartenti
 von 1.250 Pixeln kannst du beim Graben versteckte Ammoniten und Fischskelette
 freilegen. Die Funde bleiben in der Wand sichtbar und werden mitgespeichert.
 Beleuchtete Stollen entstehen erst durch den Bau einer Verkleidung.
-In der Mischwelt entsteht im Osten des Startgebiets ein Binnenmeer mit Sandbänken.
+An der Oberfläche gehen die Ufer von Seen, Oasen und Inseln über flache
+Sandstrände ins Wasser über. Im Osten der Mischwelt liegt ein Binnenmeer.
 In den beiden oberen Höhlenebenen findest du Seen und geflutete Gänge mit
 zwei Zugängen. Achte beim Durchtauchen auf den Sauerstoffvorrat.
 In der tiefsten Ebene liegen Lavaseen. Die Lage hängt vom
@@ -35,14 +36,16 @@ Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
 ## Welten
 
-Alle Welten sind 6.000 × 3.000 Pixel groß. Beim Laden alter Spielstände
-bleibt der bisherige Bereich erhalten. Rechts und unterhalb davon entsteht
-zusätzliches Gelände. Beim nächsten Speichern wird die größere Karte gesichert.
+Alle Welten sind 6.000 × 4.500 Pixel groß. Spielstände mit 6.000 × 3.000
+oder 4.000 × 2.000 Pixeln behalten ihr bisheriges Gelände. Beim Laden
+entstehen im zusätzlichen Bereich trockene Höhlen und neue Rohstoffadern.
+Die alte Bodenschicht aus Stein kannst du mit der Spitzhacke durchbrechen.
+Die größere Karte wird beim nächsten Speichern gesichert.
 
 | Welt | Besonderheiten |
 |---|---|
 | Mischwelt | Vier Biome, Testanlagen und eine tiefe Bucht |
-| Schneewelt | Schneeberge, Schneefall und gefrierende Seen |
+| Schneewelt | Verschneite Fichten, Schneefall und gefrierende Seen |
 | Wüstenwelt | Tiefe Sandschichten, Dünen und zwei Oasen |
 | Unterwasserwelt | Inseln, Meer, Startboot und trockener Landepunkt |
 | Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
@@ -50,7 +53,7 @@ zusätzliches Gelände. Beim nächsten Speichern wird die größere Karte gesich
 
 **Naturwelten** sind Mischwelt, Schneewelt und Wüstenwelt. Die drei
 **Themenwelten** haben eigene Fassaden und Fahrzeuge. Burgruinen entstehen
-nur in der Ritterwelt, ausgebaute Goldminen nur im Wilden Westen und die
+nur in der Ritterwelt, ausgebaute Kohleminen nur im Wilden Westen und die
 Inselkette mit Startboot nur in der Unterwasserwelt. Die Spielregeln und
 verfügbaren Baupläne sind in allen Welten gleich.
 
@@ -103,15 +106,16 @@ Spritzer und kleine Wellen auf offenen Wasserflächen.
 | Wiesen ab x = 0 | Startgebiet, Blumen und Schmetterlinge |
 | Mischwald ab x = 1000 | Dunkler Boden, mehr Bewuchs, dichter Baumbestand hinter den Testgebäuden |
 | Dünen ab x = 2200 | Sandfarbene Hügel und Kakteen |
-| Schneeberge ab x = 3040 | Steile Hänge mit hellen Gipfeln |
+| Schneeberge ab x = 3040 | Steile Hänge, schneebedeckte Fichten und helle Gipfel |
 | Östlicher Wald ab x = 4250 | Dichte Baumgruppen am Gebirgsrand |
 | Wiesen ab x = 5160 | Sanfte Hügel bis zur östlichen Grenze |
 
 Die Bodenfarben verwenden weiterhin die vorhandenen Materialtypen.
 Blumen, Kakteen, Vögel und Schmetterlinge sind dekorativ.
-In drei Tiefenbereichen verlaufen verzweigte Stollen mit Kammern.
+In fünf Tiefenbereichen verlaufen je sechs verzweigte Stollen mit Kammern.
+Die beiden tiefsten Ebenen liegen ungefähr bei y = 3220 und y = 3960.
 Stein und Erz können den Weg versperren. Um y = 1150 gibt es Öl,
-um y = 1860 und 2670 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
+um y = 2860 und 4180 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
 verursacht bei Kontakt 30 Schaden und erstarrt an Wasser zu Stein.
 Die Wasserpumpe fördert weiterhin ausschließlich Wasser.
 
@@ -170,13 +174,16 @@ in einer frisch generierten Welt.
   Wähle den Setzling mit **Tab** im Inventar aus.
   Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
   **Rechtsklick** pflanzt genau einen Setzling.
-- Neue Welten enthalten 48 Eisenerz-, 48 Kohle-, 24 Gold- und 360 Steinvorkommen.
-  Dazu kommen je 24 Vorkommen Silber, Kupfer und Schwefel. Die Spitzhacke
+- Neue Welten enthalten 528 Steinvorkommen, je 48 Adern Eisenerz und Kohle,
+  24 Kupferadern und je 54 Vorkommen Gold, Silber und Schwefel. Die Spitzhacke
   liefert pro 100 Pixel ein Stück. Im Lager sind die Tasten **6**, **7** und **8**
   für diese Rohstoffe belegt. Auch Loren und Boote können sie transportieren.
-  Im Wilden Westen gibt es zusätzlich zwölf Goldvorkommen.
-  Ein Viertel der neuen Vorkommen und ein Drittel der ursprünglichen Erz- und
-  Kohlevorkommen liegen oberflächennah. Im Lager holst du Eisenerz mit **I**
+  In den ersten 600 Pixeln unter der Geländeoberfläche liegen nur Stein und
+  Kohle. Eisen und Kupfer findest du zwischen 600 und 1.250 Pixeln Tiefe.
+  Ab 1.400 Pixeln kommen Silber, Gold und Schwefel vor. Stein gibt es in
+  allen Schichten. Im Wilden Westen führen die Mineneingänge zu Kohle,
+  während die zwölf zusätzlichen Goldadern tief liegen.
+  Im Lager holst du Eisenerz mit **I**
   und Setzlinge mit **U** ab. Bestehende Spielstände behalten ihr Gelände.
 - **1** Schaufel, **2** Spitzhacke, **3** Axt. Linke Maustaste halten
   und auf die Abbaustelle zeigen. Im Stand arbeitest du punktgenau.
@@ -207,6 +214,10 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   angrenzenden Abschnitten ein. Linksklick baut weitere Abschnitte,
   **Esc** beendet den Bau. Zum Abreißen mit dem Hammer **X** halten.
   Ziele auf die Schiene am Boden oder auf die Verkleidung darüber.
+- **F** öffnet direkt an der Lore oder am Boot die Fracht. Klicke links zum
+  Einladen oder rechts zum Entladen. **F** und **Esc** schließen das Menü.
+- Fossilien kommen selten beim Graben in der Tiefe zum Vorschein. Berge sie
+  mit leerer Hand über **E**. **Tab → Funde** zeigt Namen und geschätztes Alter.
 - Auf Schienen kannst du auch die Handlore mit **L** besteigen. Mit **A/D**
   fährst du über das Gleis. Schienen tragen beide Lorentypen über Lücken.
 - **Elektroaufzug** per Kabel mit Strom versorgen (15 Leistungseinheiten).

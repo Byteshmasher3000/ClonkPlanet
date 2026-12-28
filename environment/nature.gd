@@ -25,6 +25,8 @@ const Ground = preload("res://environment/terrain.gd").MaterialType
 var flowers: Array[Vector2i] = []
 var animals: Array[Vector2] = []
 var surface := PackedInt32Array()
+var flight_heights := {}
+var surface_water := {}
 var daylight := 1.0
 var wind := 0.0
 
@@ -57,6 +59,11 @@ func _ready():
 	update_light()
 
 func populate():
+	flight_heights.clear()
+	surface_water.clear()
+	for p in water.water_pixels:
+		if p.y < 780:
+			record_water(p,true)
 	moving.clear()
 	thermal_edges.clear()
 	fluid_chunks.clear()
@@ -95,7 +102,12 @@ func populate():
 		var y := surface[x]
 		if terrain.get_terrain_material(x,y) not in [Ground.GRAS, Ground.SAND]:
 			continue
-		if x % 5 == 0 or terrain.biome(x) == 1 or x < 200:
+		var chance := 0.21
+		if terrain.profile == Worlds.MIXED:
+			chance += 0.72*(smoothstep(890,1110,x)*(1-smoothstep(2080,2320,x)) + smoothstep(4160,4400,x)*(1-smoothstep(5030,5270,x)))
+		elif terrain.biome(x) == 1:
+			chance = 0.9
+		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
 	for x in range(84,terrain.WIDTH-100,167):
 		animals.append(Vector2(x,surface[x]-40))
@@ -122,7 +134,25 @@ func wake_fluids(p: Vector2i):
 	if fluids.get(below) == LAVA and not fluids.has(p):
 		thermal_edges[below] = true
 
+func record_water(p: Vector2i, wet: bool):
+	if wet:
+		if not surface_water.has(p.x):
+			surface_water[p.x] = {}
+			flight_heights[p.x] = p.y
+		surface_water[p.x][p.y] = true
+		if p.y < flight_heights.get(p.x,0):
+			flight_heights[p.x] = p.y
+	elif surface_water.has(p.x):
+		surface_water[p.x].erase(p.y)
+		if surface_water[p.x].is_empty():
+			surface_water.erase(p.x)
+		if flight_heights.get(p.x,780) == p.y:
+			flight_heights.erase(p.x)
+
+
 func water_changed(p: Vector2i, wet: bool):
+	if p.y < 780:
+		record_water(p,wet)
 	wake_fluids(p)
 	if p.y > 680 or terrain.biome(p.x) != 3:
 		return
@@ -138,6 +168,8 @@ func water_changed(p: Vector2i, wet: bool):
 
 func on_terrain(p: Vector2i, solid: bool):
 	wake_fluids(p)
+	if not solid:
+		caves.plants.erase(p)
 	if solid:
 		fluids.erase(p)
 		var material: int = terrain.get_terrain_material(p.x,p.y)
@@ -380,7 +412,7 @@ func _draw():
 	if terrain.profile == Worlds.WEST:
 		for x in terrain.landmarks:
 			var base := Vector2(x,terrain.surface_height(x))
-			if terrain.get_terrain_material(x+160,int(base.y)+65) != Ground.GOLD:
+			if terrain.get_terrain_material(x+160,int(base.y)+65) not in [Ground.KOHLE, Ground.GOLD]:
 				continue
 			if not view.grow(180).has_point(base):
 				continue
@@ -402,28 +434,75 @@ func _draw():
 			continue
 		var cactus: bool = terrain.biome(p.x) == 2
 		var base := Vector2(p)
-		var bend := wind_at(p.x) * (0.7 if cactus else 1.7)
-		var tip := base + Vector2(sin(clock*2+p.x)-bend,-16 if cactus else -5-p.x%5)
+		if cactus:
+			draw_cactus(base, hash(Vector2i(p.x,terrain.map_seed)))
+			continue
+		var bend := wind_at(p.x)*1.7
+		var tip := base + Vector2(sin(clock*2+p.x)-bend,-5-p.x%5)
 		var green := Color("#49845a")
-		draw_line(base,tip,green,5 if cactus else 1)
-		draw_line(base+Vector2(0,-3),base+Vector2(4,-7),green,3 if cactus else 1)
+		draw_line(base,tip,green,1)
+		draw_line(base+Vector2(0,-3),base+Vector2(4,-7),green,1)
 		draw_circle(tip,2,[Color("#ffce56"),Color("#ffe6ed"),Color("#f77d74")][p.x%3])
 	for a in animals:
 		var bird := int(a.x)%2 == 0
 		var pos := a + Vector2(sin(clock*0.55+a.x)*62,sin(clock*1.6+a.x)*7)
+		if pos.x < view.position.x or pos.x >= view.end.x or view.position.y > 770:
+			continue
+		var ceiling := flight_height(roundi(pos.x))
+		pos.y = minf(pos.y,ceiling-20) if bird else ceiling-14+sin(clock*3)*4
 		if not view.has_point(pos):
 			continue
 		if bird:
-			pos.y = minf(pos.y,surface[int(pos.x)]-20)
 			var wing := sin(clock*9+a.x)*4
 			draw_polyline(PackedVector2Array([pos+Vector2(-6,wing),pos,pos+Vector2(6,wing)]),Color("#283149"),1.5)
 		elif daylight > 0.25 and not weather:
-			pos.y = surface[int(pos.x)]-13+sin(clock*3)*5
 			var w := 1.0+absf(sin(clock*10))*2
 			for side in [-1,1]:
 				draw_circle(pos+Vector2(w*side,0),w,Color("#ffb246"))
 			draw_line(pos-Vector2.DOWN*2,pos+Vector2.DOWN*2,Color("#492c38"),1)
 
+
+# Cache the top of each water column. Both wings must clear the bank.
+func flight_height(x: int) -> int:
+	var ceiling := 780
+	for column in range(maxi(0,x-7),mini(surface.size(),x+8)):
+		ceiling = mini(ceiling,surface[column])
+		if surface_water.has(column):
+			if not flight_heights.has(column):
+				flight_heights[column] = surface_water[column].keys().min()
+			ceiling = mini(ceiling,flight_heights[column])
+	return ceiling
+
+func draw_cactus(base: Vector2, code: int):
+	var height := 20 + code%15
+	var flower: Color = [Color("#ff5262"),Color("#ff963e"),Color("#ff65a4")][(code>>6)%3]
+	draw_set_transform(base,-0.012*wind_at(base.x))
+	draw_rect(Rect2(-8,-1,16,2),Color("#83482770"))
+	for side in [-1,1]:
+		var y: int = -8-(code >> (5+side))%7
+		var length: int = 6+(code >> (8+side))%7
+		var joint := Vector2(side*8,y)
+		draw_line(Vector2(0,y),joint,Color("#174b41"),6)
+		draw_line(Vector2(0,y-1),joint+Vector2.UP,Color("#5ea75b"),3)
+		cactus_stem(joint+Vector2.DOWN*2,length+3,2)
+	cactus_stem(Vector2.ZERO,height,3)
+	var bloom := Vector2(-1,-height-2)
+	for i in 5:
+		draw_circle(bloom+Vector2.RIGHT.rotated(i*TAU/5)*2,1.8,flower)
+	draw_circle(bloom,1.4,Color("#ffe98c"))
+	draw_set_transform(Vector2.ZERO)
+
+func cactus_stem(base: Vector2, height: int, radius: int):
+	var top := base-Vector2(0,height)
+	draw_circle(top,radius+0.5,Color("#174b41"))
+	draw_rect(Rect2(top-Vector2(radius,0),Vector2(radius*2+1,height)),Color("#174b41"))
+	draw_rect(Rect2(top-Vector2(radius-1,1),Vector2(radius*2-1,height)),Color("#418854"))
+	draw_line(top+Vector2(-1,-1),base+Vector2(-1,-1),Color("#9ad46b"),1.4)
+	for j in range(2,height-1,4):
+		var side := 1 if j%8 == 2 else -1
+		var tip := top+Vector2(side*radius,j)
+		draw_line(tip,tip+Vector2(side*1.6,-1.3),Color("#ffebaf"),0.8,true)
+		draw_circle(top+Vector2(1,j),0.55,Color("#f9eb98"))
 
 func draw_splashes(view: Rect2):
 	# Aufprallpunkte bleiben während eines Spritzers an derselben Weltposition.
@@ -456,7 +535,8 @@ func draw_splashes(view: Rect2):
 
 func snapshot() -> Dictionary:
 	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,
-		"sea":generator.sea,"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
+		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
+		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
@@ -464,11 +544,24 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	var coast = data.get("sea", Rect2i())
 	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
 		return false
+	var banks = data.get("banks", [])
+	if not banks is Array or banks.size() > generator.LAKE_COUNT:
+		return false
+	for bank in banks:
+		if not bank is Rect2i or not bank.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(bank):
+			return false
+	for field in ["plants","collection"]:
+		var points = data.get(field,{})
+		if not points is Dictionary or points.size() > 16384:
+			return false
+		for p in points:
+			if not p is Vector2i or not terrain.is_inside(p.x,p.y) or points[p] != true:
+				return false
 	var finds = data.get("fossils", {})
 	if not finds is Dictionary or finds.size() > 4096:
 		return false
 	for point in finds:
-		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or finds[point] != true:
+		if not point is Vector2i or not terrain.is_inside(point.x,point.y) or point.y < 1250 or finds[point] != true or data.get("collection",{}).has(point):
 			return false
 	for key in ["hour","remaining","clock","bolt","flash","tick"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key] < 0:
@@ -495,8 +588,16 @@ func restore(data: Dictionary):
 	step = data.get("step",0)
 	tick = data.get("tick",0.0)
 	generator.sea = data.get("sea", Rect2i())
+	generator.banks = data.get("banks", []).duplicate()
+	if generator.banks.is_empty() and generator.sea.has_area():
+		generator.banks.append(generator.sea.grow_individual(generator.BEACH_WIDTH,0,generator.BEACH_WIDTH,0))
 	caves.fossils = data.get("fossils",{}).duplicate()
 	caves.reveal_time.clear()
+	caves.collection = data.get("collection",{}).duplicate()
+	if data.has("plants"):
+		caves.plants = data.plants.duplicate()
+	else:
+		caves.seed_legacy_plants()
 	fluids = data.get("fluids",{}).duplicate()
 	populate()
 	update_light()

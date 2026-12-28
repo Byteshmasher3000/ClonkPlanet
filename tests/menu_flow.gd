@@ -21,7 +21,7 @@ func run():
 	assert(terrain.profile == Worlds.WEST)
 	assert(terrain.map_seed == 183762)
 	var mine: int = terrain.landmarks[0]
-	assert(terrain.get_terrain_material(mine+160,terrain.surface_height(mine)+65) == terrain.MaterialType.GOLD)
+	assert(terrain.get_terrain_material(mine+160,terrain.surface_height(mine)+65) == terrain.MaterialType.KOHLE)
 	var hud = world.get_node("HUD")
 	var variation: int = terrain.variation
 	SaveManager.slot_directory = "user://save_tests/menu_%d/" % Time.get_ticks_usec()

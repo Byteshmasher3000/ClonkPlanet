@@ -6,11 +6,17 @@ signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
 
 const WIDTH = 6000
-const HEIGHT = 3000
+const PREVIOUS_HEIGHT := 3000
+const HEIGHT := 4500
 const DIG_RADIUS = 9
 const CHUNK_SIZE = 128
 const ORE_COUNT := 120
 const STONE_COUNT := 360
+const EXTRA_STONE_COUNT := 168
+const EXTRA_ORE_COUNT := 30
+const MID_START := 600
+const MID_END := 1250
+const DEEP_START := 1400
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS, SILBER, KUPFER, SCHWEFEL }
 
@@ -65,7 +71,24 @@ const BIOMES = ["Wiesen", "Mischwald", "Dünen", "Schneeberge"]
 const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")]
 const SOIL = [Color("#805333"),Color("#644431"),Color("#ce9350"),Color("#79859d")]
 
+var soil_colors := PackedColorArray()
+var grass_colors := PackedColorArray()
+const BORDERS := [1000,2200,3040,4250,5160]
+
+func blended_color(x: int, palette: Array) -> Color:
+	if profile == Worlds.MIXED:
+		for edge in BORDERS:
+			if absi(x-edge) <= 120:
+				var t := smoothstep(edge-120,edge+120,x)
+				return palette[biome(edge-1)].lerp(palette[biome(edge)],t)
+	return palette[biome(x)]
+
 func configure_map():
+	soil_colors.resize(WIDTH)
+	grass_colors.resize(WIDTH)
+	for x in WIDTH:
+		soil_colors[x] = blended_color(x, SOIL)
+		grass_colors[x] = blended_color(x, TOP)
 	var layout := Worlds.generator(map_seed,profile,0)
 	deposits = Worlds.generator(map_seed,profile,1)
 	landmarks.clear()
@@ -96,10 +119,13 @@ func surface_height(x: int) -> int:
 			return roundi(512 + 24*sin(t*0.017) + 7*sin(t*0.041))
 		Worlds.OCEAN:
 			var floor_y := 557 + 19*sin(t*0.014) + 7*sin(t*0.053)
-			var shore := 1.0 - smoothstep(180,245,x)
+			var distance := x - 180
 			for center in islands:
-				shore = maxf(shore, 1.0-smoothstep(42,95,absf(x-center)))
-			return roundi(lerpf(floor_y,467+4*sin(t*0.03),shore))
+				distance = mini(distance, absi(x-center)-42)
+			var beach := Worlds.SEA_LEVEL + (distance-20)*0.32
+			if distance < 20:
+				return roundi(lerpf(467+4*sin(t*0.03),beach,smoothstep(-18,15,distance)))
+			return roundi(lerpf(beach,floor_y,smoothstep(24,83,distance)))
 		Worlds.WEST:
 			var mesa := smoothstep(0.1,0.65,sin(t*0.012)) * smoothstep(690,1020,x)
 			return roundi(517 - mesa*104 + sin(t*0.035)*4)
@@ -112,56 +138,74 @@ func surface_height(x: int) -> int:
 	return roundi(lerpf(mixed, 491 + 45*sin(t*0.008) + 10*sin(t*0.03), smoothstep(4000,4360,x)))
 
 
-func generate_terrain():
-	configure_map()
-	# Die tiefe Erdschicht wird als Texturblock kopiert. Erze folgen separat.
+func soil_tile(top: int) -> Image:
 	var deep := Image.create_empty(CHUNK_SIZE, CHUNK_SIZE, false, Image.FORMAT_RGBA8)
 	for y in CHUNK_SIZE:
 		for x in CHUNK_SIZE:
-			deep.set_pixel(x,y,get_material_color(MaterialType.ERDE,x,768+y))
+			deep.set_pixel(x,y,get_material_color(MaterialType.ERDE,x,top+y))
+	return deep
+
+func generate_terrain():
+	configure_map()
+	var tiles := {}
+	if not chunk_images.is_empty():
+		for top in [768,3072,3840]:
+			tiles[top] = soil_tile(top)
 	materials.fill(MaterialType.ERDE)
 	var air := PackedByteArray()
 	air.resize(768 * WIDTH)
 	materials = air + materials.slice(768 * WIDTH)
 	for key in chunk_images:
 		if key.y >= 6:
-			chunk_images[key].blit_rect(deep,Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
+			var top := 3840 if key.y >= 30 else (3072 if key.y >= 24 else 768)
+			chunk_images[key].blit_rect(tiles[top],Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
 			dirty_chunks[key] = true
 	for x in range(WIDTH):
 		var surface := surface_height(x)
+		var sand_depth := 0
+		var snow_depth := 30 if profile == Worlds.SNOW else 0
+		if profile == Worlds.MIXED:
+			var edge := 6*sin(x*0.093)+3*sin(x*0.28)
+			sand_depth = roundi(60*smoothstep(2130,2310,x+edge)*(1-smoothstep(2890,3050,x+edge)))
+			snow_depth = roundi(30*smoothstep(3015,3150,x+edge)*(1-smoothstep(4140,4320,x+edge)))
 		# Luft ist bereits transparent und hat die Material-ID null.
 		for y in range(surface,768):
 			var layer := MaterialType.GRAS if y < surface+5 else MaterialType.ERDE
 			if profile == Worlds.WEST and y < surface + 6:
 				layer = MaterialType.SAND
-			elif profile == Worlds.OCEAN and y >= Worlds.SEA_LEVEL and y < surface+12:
+			elif profile == Worlds.OCEAN and surface >= Worlds.SEA_LEVEL-10 and y < surface+12:
 				layer = MaterialType.SAND
 			elif profile == Worlds.DESERT and y < surface+88:
 				layer = MaterialType.SAND
-			elif profile == Worlds.MIXED and biome(x) == 2 and y < surface + 60:
+			elif y < surface + snow_depth:
+				layer = MaterialType.SCHNEE
+			elif y < surface + sand_depth:
 				layer = MaterialType.SAND
-			elif biome(x) == 3 and y < surface + 30:
-				var snow_depth := 30 if profile != Worlds.MIXED else roundi(30*smoothstep(0, 76, 4250-x))
-				if y < surface + snow_depth:
-					layer = MaterialType.SCHNEE
 			set_terrain_material(x,y,layer)
 		for y in range(HEIGHT-44,HEIGHT):
 			set_terrain_material(x,y,MaterialType.STEIN)
 
-	# Ein Drittel der Erze liegt in den oberen 330 Pixeln unter der Oberfläche.
+	# Erzstufen relativ zur örtlichen Oberfläche. Stein bleibt in allen Tiefen.
 	ore_bounds.clear()
 	for i in ORE_COUNT:
 		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
 			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
-		place_deposit(ore, i < 40)
+		place_deposit(ore)
 	if profile == Worlds.WEST:
 		for i in 12:
-			place_deposit(MaterialType.GOLD,true)
+			place_deposit(MaterialType.GOLD)
 	for ore in [MaterialType.SILBER, MaterialType.KUPFER, MaterialType.SCHWEFEL]:
 		for i in 24:
-			place_deposit(ore, i < 6)
+			place_deposit(ore)
 	for i in STONE_COUNT:
 		place_deposit(MaterialType.STEIN, i < 104)
+	# The new layers have their own stream so earlier veins keep their positions.
+	deposits = Worlds.generator(map_seed, profile, 6)
+	for ore in [MaterialType.GOLD, MaterialType.SILBER, MaterialType.SCHWEFEL]:
+		for i in EXTRA_ORE_COUNT:
+			place_deposit(ore, false, true)
+	for i in EXTRA_STONE_COUNT:
+		place_deposit(MaterialType.STEIN, false, true)
 	if profile == Worlds.KNIGHTS:
 		for x in landmarks:
 			build_keep(x)
@@ -179,7 +223,7 @@ func build_mine(start: int):
 			set_terrain_material(x,y,MaterialType.LUFT)
 		if dx >= 155:
 			for y in range(floor_y,floor_y+6):
-				set_terrain_material(x,y,MaterialType.GOLD)
+				set_terrain_material(x,y,MaterialType.KOHLE)
 
 func build_keep(center: int):
 	var base := surface_height(center)
@@ -194,7 +238,7 @@ func build_keep(center: int):
 			set_terrain_material(center+dx,y,MaterialType.ZIEGEL if solid else MaterialType.LUFT)
 
 
-func place_deposit(material: int, shallow: bool):
+func place_deposit(material: int, shallow := false, extension := false):
 	var stone := material == MaterialType.STEIN
 	var rx := deposits.randi_range(27, 46) if stone else deposits.randi_range(35, 46)
 	var ry := deposits.randi_range(13, 23) if stone else deposits.randi_range(12, 16)
@@ -204,9 +248,28 @@ func place_deposit(material: int, shallow: bool):
 	for attempt in 300:
 		var x := deposits.randi_range(60, WIDTH - 60)
 		var surface := surface_height(x)
-		var y := surface + deposits.randi_range(100, 330) if shallow and attempt < 150 else deposits.randi_range(surface + 350, HEIGHT - 110)
+		var low := surface + 145
+		var high := PREVIOUS_HEIGHT - 110
+		match material:
+			MaterialType.STEIN:
+				if shallow and attempt < 150:
+					high = surface + 470
+			MaterialType.KOHLE:
+				high = surface + 465
+			MaterialType.EISEN, MaterialType.KUPFER:
+				low = surface + MID_START + 90
+				high = surface + MID_END - 90
+			MaterialType.GOLD, MaterialType.SILBER, MaterialType.SCHWEFEL:
+				low = surface + DEEP_START + 90
+		if extension:
+			low = PREVIOUS_HEIGHT + 60
+			high = HEIGHT - 110
+		var y := deposits.randi_range(low, high)
 		var bounds := Rect2i(Vector2i(x, y) - padding, padding * 2 + Vector2i.ONE)
 		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other)):
+			continue
+		# Check the whole vein against the hills on both sides, not only its centre.
+		if not stone and not fits_stratum(material, bounds):
 			continue
 		ore_bounds.append(bounds)
 		# Gefuellte, ueberlappende Spalten verhindern isolierte Erzpixel.
@@ -220,25 +283,46 @@ func place_deposit(material: int, shallow: bool):
 		return
 
 
+func fits_stratum(material: int, bounds: Rect2i) -> bool:
+	for x in range(bounds.position.x, bounds.end.x):
+		var surface := surface_height(x)
+		var top := bounds.position.y - surface
+		var bottom := bounds.end.y - surface
+		if material == MaterialType.KOHLE:
+			if top < 65 or bottom > MID_START:
+				return false
+		elif material in [MaterialType.EISEN, MaterialType.KUPFER]:
+			if top < MID_START or bottom > MID_END:
+				return false
+		elif top < DEEP_START:
+			return false
+	return true
+
 func get_material_color(material: int, x := 0, y := 0) -> Color:
 	var color: Color
 	match material:
 		MaterialType.LUFT:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
-			color = SOIL[biome(x)] if y < 680 else Color("#684336")
-			if profile == Worlds.MIXED and y < 680 and x >= 4170 and x <= 4330:
-				color = SOIL[3].lerp(SOIL[1], smoothstep(4170, 4330, x))
+			color = soil_colors[x] if y < 680 else Color("#684336")
+			if y >= 3840:
+				color = Color("#493343") if (y + roundi(4*sin(x*TAU/64.0)))%32 < 27 else Color("#563949")
+			elif y >= 3072:
+				color = Color("#634044")
 			if profile == Worlds.WEST and y < 720:
 				color = Color("#a95135") if y%32 < 23 else Color("#d57744")
 		MaterialType.EIS:
 			color = Color("#84d8fa")
 		MaterialType.SAND:
 			color = Color("#f3cc78")
+			if profile == Worlds.MIXED and x >= 2100 and x <= 3100:
+				color = grass_colors[x].lerp(color, smoothstep(2120,2250,x)*(1-smoothstep(2970,3060,x)))
 		MaterialType.SCHNEE:
 			color = Color("#e0f4ff")
+			if profile == Worlds.MIXED and y < 680:
+				color = grass_colors[x].lerp(color, smoothstep(3000,3090,x)*(1-smoothstep(4200,4320,x)))
 		MaterialType.GRAS:
-			color = TOP[biome(x)]
+			color = grass_colors[x]
 		MaterialType.STEIN:
 			color = Color("#777B80")
 		MaterialType.SILBER:

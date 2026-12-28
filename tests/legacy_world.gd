@@ -6,6 +6,19 @@ func _ready():
 func run():
 	var world = get_parent()
 	var state = SaveManager.Snapshot.capture(world)
+	var t = $"../Terrain"
+	var former := Vector2i(6000,3000)
+	var previous := state.duplicate()
+	previous.dimensions = former
+	previous.terrain = state.terrain.slice(0,former.x*former.y)
+	previous.terrain[former.x*former.y-1] = t.MaterialType.ZIEGEL
+	var original: PackedByteArray = previous.terrain
+	assert(SaveManager.Snapshot.expand_legacy(previous))
+	assert(previous.dimensions == Vector2i(6000,4500))
+	assert(previous.terrain.slice(0,original.size()) == original)
+	var extension: PackedByteArray = previous.terrain.slice(original.size())
+	assert(extension.has(t.MaterialType.LUFT) and extension.has(t.MaterialType.GOLD))
+	assert(extension[-1] == t.MaterialType.STEIN)
 	state.erase("dimensions")
 	var data := PackedByteArray()
 	for y in 2000:
@@ -17,11 +30,10 @@ func run():
 	state.active = []
 	state.nature.fluids.clear()
 	assert(SaveManager.Snapshot.restore(world,state))
-	var t = $"../Terrain"
 	assert(t.get_terrain_material(3999,1999) == t.MaterialType.ZIEGEL)
 	assert($"../Water".has_water(99,80))
-	assert(t.materials.size() == 18000000)
-	assert(t.is_solid(5900,2999) and not t.is_solid(5900,50))
+	assert(t.materials.size() == 27000000)
+	assert(t.is_solid(5900,4499) and not t.is_solid(5900,50))
 	assert($"../Player/Camera2D".limit_right == t.WIDTH and $"../Player/Camera2D".limit_bottom == t.HEIGHT)
 	print("PASS legacy world")
 	get_tree().quit()

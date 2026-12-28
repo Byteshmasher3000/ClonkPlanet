@@ -23,6 +23,21 @@ func run():
 			assert(t.materials.count(t.MaterialType.ZIEGEL) == 0)
 		if id not in [Worlds.KNIGHTS,Worlds.WEST]:
 			assert(t.landmarks.is_empty())
+		for tree in get_tree().get_nodes_in_group("trees"):
+			assert(tree.is_spruce() == (t.biome(int(tree.position.x)) == 3))
+		var banks = world.get_node("WaterGenerator").banks
+		assert(banks.size() == (0 if id == Worlds.OCEAN else (2 if id in [Worlds.DESERT,Worlds.WEST] else 6)))
+		for bank in banks:
+			var water = world.get_node("Water")
+			var x: int = bank.get_center().x
+			assert(water.has_water(x, bank.position.y+2))
+			for side in [-1,1]:
+				var shore := x
+				while water.has_water(shore,bank.position.y):
+					shore += side
+				var y: int = world.find_surface(shore)
+				assert(absi(y-bank.position.y) <= 2)
+				assert(t.get_terrain_material(shore,y) == t.MaterialType.SAND)
 		match id:
 			Worlds.OCEAN:
 				assert(world.get_node("Water").water_pixels.size() > 100000)
@@ -32,6 +47,7 @@ func run():
 			Worlds.WEST:
 				assert(t.ore_bounds.size() > 240)
 			Worlds.SNOW:
+				assert(get_tree().get_nodes_in_group("trees").size() > 5)
 				assert(t.biome(10) == 3 and t.materials.count(t.MaterialType.SCHNEE) > 90000)
 			Worlds.DESERT:
 				assert(t.biome(3100) == 2 and t.materials.count(t.MaterialType.SAND) > 250000)

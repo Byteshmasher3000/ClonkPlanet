@@ -203,8 +203,6 @@ func spawn_tree(x: int, surface_y := -1):
 		return null
 	var tree = TREE_SCENE.instantiate()
 	tree.position = to_local(terrain.to_global(Vector2(x, surface_y)))
-	if terrain.biome(x) == 3:
-		tree.modulate = Color("#b4d7ff")
 	tree.z_index = -1
 	add_child(tree)
 	return tree

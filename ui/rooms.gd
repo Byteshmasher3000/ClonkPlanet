@@ -26,6 +26,11 @@ var card := PanelContainer.new()
 var title := Label.new()
 var status := Label.new()
 var grid := GridContainer.new()
+var freight: Button
+var vehicle
+var details := VBoxContainer.new()
+var cargo_rows := [null,null]
+var auto_button: Button
 var bag := ColorRect.new()
 var cells: Array[Button] = []
 var bag_title := Label.new()
@@ -61,6 +66,8 @@ func button(parent: Node, caption: String, action: Callable) -> Button:
 
 func _ready():
 	layer = 5
+	freight = button(self,"",open_cargo)
+	freight.hide()
 	hud.style_button(door)
 	door.pressed.connect(enter)
 	door.hide()
@@ -153,7 +160,10 @@ func create_pack():
 	button(tools_row, "Werkzeug", choose_slot.bind(-1))
 	build_tab = button(tools_row, "Bauen", func(): toggle_pack(); hud.dialogs.open_build())
 	device_tab = button(tools_row, "Geräte", show_crafting)
-	button(tools_row, "Esc · Schließen", toggle_pack)
+	button(tools_row, "Funde", show_finds)
+	button(tools_row, "Esc", toggle_pack)
+	column.add_child(details)
+	details.hide()
 	column.add_child(crafting)
 	crafting.custom_minimum_size.x = 390
 	crafting.add_theme_constant_override("separation", 10)
@@ -180,7 +190,129 @@ func draw_device(row: Button, id: int):
 	row.draw_set_transform(Vector2.ZERO)
 
 
+func list_column(parent: Control, width: int) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(width, 216)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	return rows
+
+
+func show_finds():
+	slots.hide()
+	tools_row.hide()
+	details.show()
+	var caves = world.get_node("Nature").caves
+	bag_title.text = "Fossilien   ·   1 Fund" if caves.collection.size() == 1 else "Fossilien   ·   %d Funde" % caves.collection.size()
+	var rows := list_column(details, 396)
+	if caves.collection.is_empty():
+		var hint_label := Label.new()
+		hint_label.text = "Noch keine Funde.\nGrabe tief und sammle Fossilien\nmit leerer Hand über %s ein." % Bindings.caption(KEY_E)
+		rows.add_child(hint_label)
+	for p in caves.collection:
+		var entry := Label.new()
+		entry.text = caves.description(p)
+		entry.add_theme_color_override("font_color", hud.MINT)
+		rows.add_child(entry)
+	button(details, "Zurück zum Inventar", show_inventory)
+
+
+func clear_details():
+	if is_instance_valid(vehicle):
+		vehicle.cargo_open = false
+	vehicle = null
+	details.hide()
+	for child in details.get_children():
+		details.remove_child(child)
+		child.queue_free()
+
+
+func nearby_vehicle():
+	if active or builder.build_mode or player.is_dead:
+		return null
+	for cart in get_tree().get_nodes_in_group("carts"):
+		if not cart.is_queued_for_deletion() and cart.global_position.distance_to(player.global_position) <= cart.MAX_HANDLE_DISTANCE and cart.is_active_cart():
+			return cart
+	return null
+
+
+func open_cargo():
+	var target = nearby_vehicle()
+	if bag.visible or not target:
+		return
+	toggle_pack()
+	vehicle = target
+	vehicle.cargo_open = true
+	slots.hide()
+	tools_row.hide()
+	details.show()
+	var columns := HBoxContainer.new()
+	details.add_child(columns)
+	for loading in [true,false]:
+		var side := VBoxContainer.new()
+		columns.add_child(side)
+		var heading := Label.new()
+		heading.text = "Inventar   →" if loading else "←   Fracht"
+		heading.add_theme_color_override("font_color",hud.MINT)
+		side.add_child(heading)
+		var rows := list_column(side,208)
+		for i in vehicle.CARGO_TYPES.size():
+			var row := button(rows,"",move_cargo.bind(i,loading))
+			row.add_theme_font_size_override("font_size",14)
+			row.draw.connect(draw_stock_icon.bind(row,vehicle.CARGO_TYPES[i]))
+		var empty := Label.new()
+		empty.text = "Keine Ladung"
+		rows.add_child(empty)
+		cargo_rows[int(loading)] = rows
+	var actions := HBoxContainer.new()
+	details.add_child(actions)
+	auto_button = button(actions,"",toggle_transfer)
+	button(actions,"Esc · Schließen",toggle_pack)
+	refresh_cargo()
+
+
+func toggle_transfer():
+	if is_instance_valid(vehicle) and vehicle == nearby_vehicle():
+		vehicle.automatic = not vehicle.automatic
+		refresh_cargo()
+
+
+func move_cargo(i: int, loading: bool):
+	if not is_instance_valid(vehicle) or vehicle != nearby_vehicle():
+		return
+	if loading:
+		if vehicle.get_total_cargo() < vehicle.CAPACITY and player.consume_items(vehicle.CARGO_TYPES[i],1):
+			vehicle.cargo[i] += 1
+	else:
+		vehicle.selected_cargo = i
+		vehicle.unload_item()
+	refresh_cargo()
+
+
+func refresh_cargo():
+	var total: int = vehicle.get_total_cargo()
+	bag_title.text = "%s   ·   %d / %d" % [["Lore","Motorlore","Boot"][vehicle.model],total,vehicle.CAPACITY]
+	auto_button.text = "Automatik   " + ("An" if vehicle.automatic else "Aus")
+	for loading in [true,false]:
+		var rows = cargo_rows[int(loading)]
+		var empty := true
+		for i in vehicle.CARGO_TYPES.size():
+			var id: int = vehicle.CARGO_TYPES[i]
+			var count: int = player.count_items(id) if loading else vehicle.cargo[i]
+			var row = rows.get_child(i)
+			row.visible = count > 0
+			if count > 0:
+				empty = false
+				row.text = "    %s  × %d" % [vehicle.ITEM_NAMES[i],count]
+				row.disabled = total >= vehicle.CAPACITY if loading else player.slot_for(id) < 0
+		rows.get_child(-1).visible = empty
+
+
 func show_inventory():
+	clear_details()
 	crafting.hide()
 	slots.show()
 	tools_row.show()
@@ -195,6 +327,7 @@ func show_crafting():
 	builder.build_mode = false
 	if not bag.visible:
 		toggle_pack()
+	clear_details()
 	slots.hide()
 	tools_row.hide()
 	crafting.show()
@@ -255,6 +388,8 @@ func pack_caption() -> String:
 		return "Setzling - Rechtsklick"
 	if held:
 		return Bindings.caption(KEY_TAB) + "   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
+	if not active and world.get_node("Nature").caves.nearest_find(player.position + Vector2.UP * 12).x >= 0:
+		return Bindings.caption(KEY_E) + " · Fossil bergen"
 	return Bindings.caption(KEY_TAB) + "   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
 
 
@@ -263,6 +398,8 @@ func toggle_pack():
 		return
 	bag.visible = not bag.visible
 	player.inventory_open = bag.visible
+	if not bag.visible:
+		clear_details()
 	if bag.visible:
 		hud.fingers.clear()
 		hud.update_movement()
@@ -270,6 +407,10 @@ func toggle_pack():
 
 
 func refresh_pack():
+	if details.visible:
+		if is_instance_valid(vehicle):
+			refresh_cargo()
+		return
 	if crafting.visible:
 		refresh_crafting()
 		return
@@ -464,7 +605,12 @@ func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key = Bindings.logical(event)
-	if key == KEY_G and not active:
+	if key == KEY_F and not bag.visible and nearby_vehicle():
+		open_cargo()
+	elif bag.visible and details.visible and is_instance_valid(vehicle):
+		if key in [KEY_ESCAPE,KEY_F,KEY_TAB]:
+			toggle_pack()
+	elif key == KEY_G and not active:
 		if bag.visible and crafting.visible:
 			toggle_pack()
 		else:
@@ -496,8 +642,15 @@ func _input(event):
 
 
 func _process(_delta):
+	var cart = nearby_vehicle()
+	freight.visible = cart != null and not bag.visible
+	if freight.visible:
+		freight.text = "%s · Fracht %d/%d" % [Bindings.caption(KEY_F),cart.get_total_cargo(),cart.CAPACITY]
+		freight.reset_size()
+		freight.position = cart.get_global_transform_with_canvas().origin - Vector2(freight.size.x/2,112)
+		freight.position = freight.position.clamp(bounds.position,bounds.end-freight.size)
 	if bag.visible:
-		if player.is_dead:
+		if player.is_dead or (vehicle != null and (not is_instance_valid(vehicle) or vehicle != cart)):
 			toggle_pack()
 		else:
 			refresh_pack()

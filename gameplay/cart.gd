@@ -87,6 +87,7 @@ var grounded := false
 var wheel_rotation := 0.0
 
 var grabbed := false
+var cargo_open := false
 var player_nearby := false
 
 var status_text := ""
@@ -117,7 +118,7 @@ func _physics_process(delta):
 
 	player_nearby = is_active_cart()
 	transfer_timer -= delta
-	if automatic and transfer_timer <= 0:
+	if automatic and not cargo_open and transfer_timer <= 0:
 		transfer_timer = 0.25
 		transfer()
 
@@ -137,7 +138,7 @@ func _physics_process(delta):
 
 	var direction := 0
 
-	if grabbed:
+	if grabbed and not player.inventory_open:
 
 		if Bindings.held(KEY_A):
 			direction -= 1
@@ -266,7 +267,7 @@ func is_active_cart() -> bool:
 
 
 func _input(event):
-	if is_instance_valid(player.inside):
+	if player.inventory_open:
 		return
 
 	if player.is_dead or is_instance_valid(player.inside):
@@ -308,6 +309,7 @@ func _input(event):
 		selected_cargo = (
 			selected_cargo + 1
 		) % ITEM_NAMES.size()
+		show_status(ITEM_NAMES[selected_cargo])
 
 
 func toggle_grab():
@@ -607,9 +609,8 @@ func _draw():
 			1.5
 		)
 
-	if player_nearby or grabbed:
-
-		draw_cargo_display()
+	if player_nearby and status_timer > 0 and not player.inventory_open:
+		draw_info_line(status_text, -28, Color.WHITE)
 
 
 func draw_wheel(pos: Vector2):
@@ -673,77 +674,6 @@ func draw_cargo():
 			)
 
 			index += 1
-
-
-# Fahrzeugmenue
-func draw_cargo_display():
-
-	draw_rect(
-		Rect2(-67, -250, 134, 212),
-		Color("#202830EE")
-	)
-
-	draw_rect(
-		Rect2(-67, -250, 134, 212),
-		Color("#E7C56D"),
-		false,
-		1.0
-	)
-
-	draw_info_line(
-		["Lore", "Motorlore", "Boot"][model] + ": " + str(get_total_cargo())
-		+ "/" + str(CAPACITY),
-		-238,
-		Color.WHITE
-	)
-
-	for i in range(cargo.size()):
-
-		var prefix := "  "
-
-		if i == selected_cargo:
-			prefix = "> "
-
-		draw_info_line(
-			prefix + ITEM_NAMES[i]
-			+ ": " + str(cargo[i]),
-			-226 + i * 10,
-			Color("#A0A4AC") if i == 6 else ITEM_COLORS[i]
-		)
-
-	var grab_text := "L: Greifen"
-
-	if model != Model.HAND:
-		grab_text = "L: Aussteigen" if grabbed else "L: Einsteigen"
-	elif grabbed:
-		grab_text = "L: Loslassen"
-	grab_text += "  M: " + ("Auto" if automatic else "Manuell")
-
-	draw_info_line(
-		grab_text,
-		-64,
-		Color.WHITE
-	)
-
-	draw_info_line(
-		"P: Laden / Ö: Entladen",
-		-53,
-		Color.WHITE
-	)
-
-	draw_info_line(
-		"Ä: Material wechseln",
-		-42,
-		Color.WHITE
-	)
-
-	if status_timer > 0.0:
-
-		draw_info_line(
-			status_text,
-			-187,
-			Color.WHITE
-		)
 
 
 func draw_info_line(

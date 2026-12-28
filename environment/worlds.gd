@@ -7,7 +7,7 @@ const DETAILS = [
 	"Eisige Bergseen unter weißen Gipfeln",
 	"Hohe Dünen und seltene Oasen",
 	"Inseln, tiefe Buchten und ein Startboot",
-	"Rote Tafelberge und Goldminen",
+	"Rote Tafelberge und Kohleminen",
 	"Bewaldete Hügel und alte Burgen"
 ]
 const DEFAULT_ZOOM := 1.5

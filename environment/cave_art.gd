@@ -7,16 +7,82 @@ const GEMS := [Color("#52e6f4"), Color("#c59aff"), Color("#69eeba"), Color("#ffa
 
 var fossils := {}
 var reveal_time := {}
+var collection := {}
+var plants := {}
+
+func fossil_anchor(cell: Vector2i) -> Vector2i:
+	var code := hash(Vector3i(cell.x, cell.y, terrain.map_seed))
+	return cell * Vector2i(384,144) + Vector2i(12*((code >> 8)%32), code%144)
+
+func description(point: Vector2i) -> String:
+	# Local RNG keeps each find's name and estimate stable across reloads.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(point.x,point.y,terrain.map_seed))
+	var prefixes := ["Bernstein", "Mond", "Kupfer", "Nebel", "Stern", "Korallen", "Sonnen", "Silber", "Tiefsee", "Schatten"]
+	var prefix: String = prefixes[rng.randi_range(0,prefixes.size()-1)]
+	var names := ["ammonit", "spirale", "horn", "nautilus"] if hash(point)%2 else ["flosser", "hecht", "barsch", "hai"]
+	var years := rng.randi_range(68, 245) if hash(point)%2 else rng.randi_range(55, 390)
+	return "%s%s  ·  ca. %d Mio. Jahre" % [prefix,names[rng.randi_range(0,3)],years]
+
+func nearest_find(origin: Vector2) -> Vector2i:
+	var best := Vector2i(-1,-1)
+	var distance := 26.0
+	for p in fossils:
+		var d := origin.distance_to(Vector2(p))
+		if d < distance and not terrain.is_solid(p.x,p.y):
+			distance = d
+			best = p
+	return best
+
+func collect(origin: Vector2) -> String:
+	var p := nearest_find(origin)
+	if p.x < 0:
+		return ""
+	fossils.erase(p)
+	reveal_time.erase(p)
+	collection[p] = true
+	return description(p)
+
+func seed_plants(data: PackedByteArray):
+	plants.clear()
+	var width: int = terrain.WIDTH
+	for col in ceili(width/21.0):
+		var x := col*21 + hash(Vector2i(col,terrain.map_seed))%10
+		if x >= width:
+			continue
+		for row in range(672,terrain.HEIGHT-17,16):
+			var index := row*width+x
+			if data[index] != 0 or data[index+16*width] == 0:
+				continue
+			var y := row
+			while data[y*width+x] == 0:
+				y += 1
+			var region := region_at(x,y)
+			var value := hash(Vector3i(x,y,terrain.map_seed))
+			var height := 7+value%16 if region == 0 else 18
+			if region in [0,1] and (value%3 == 0) == (region == 0) and data[(y-height)*width+x] == 0 and not nature.water.has_water(x,y-3):
+				plants[Vector2i(x,y)] = true
+
+func seed_legacy_plants():
+	# For older saves reconstruct natural galleries, excluding player-cut tunnels.
+	var original = preload("res://environment/terrain.gd").new()
+	original.materials.resize(terrain.WIDTH*terrain.HEIGHT)
+	original.materials.fill(original.MaterialType.ERDE)
+	var generator = preload("res://environment/water_generator.gd").new()
+	generator.terrain = original
+	generator.rng = Worlds.generator(terrain.map_seed,terrain.profile,2)
+	generator.generate_caves()
+	seed_plants(original.materials)
+	generator.free()
+	original.free()
+
 
 func uncover(point: Vector2i):
 	# A buried find is tied to one pixel in its stratum, never to exposed cave walls.
 	if point.y < 1250 or point.x % 12 != 0:
 		return
-	var cell := Vector2i(point.x / 96, point.y / 72)
-	var code := hash(Vector3i(cell.x, cell.y, terrain.map_seed))
-	if point.x % 96 != 12*((code >> 8)%8) or point.y%72 != code%72:
-		return
-	if fossils.has(point):
+	var cell := Vector2i(point.x / 384, point.y / 144)
+	if point != fossil_anchor(cell) or collection.has(point) or fossils.has(point):
 		return
 	fossils[point] = true
 	reveal_time[point] = nature.clock
@@ -103,6 +169,8 @@ func _draw():
 					var drift := 3*sin(nature.clock*1.6+i+x)
 					draw_line(p, p+Vector2(drift+4*i-4, -h+i*2), Color("#47bfa8"), 2)
 				continue
+			if region in [0,1] and not plants.has(Vector2i(x,y)):
+				continue
 			match region:
 				0:
 					if value%3 != 0 or terrain.is_solid(x,y-h):
@@ -115,8 +183,6 @@ func _draw():
 				1:
 					if value%3 != 0 and not terrain.is_solid(x,y-18):
 						mushroom(p, 0.8 + (value%7)*0.07, value)
-						if value%4 == 1 and terrain.is_solid(x+8,y) and not terrain.is_solid(x+8,y-2):
-							mushroom(p+Vector2(8,0), 0.56, value+2)
 				4:
 					if value%5 == 0:
 						dripstone(p, -1, h, value)

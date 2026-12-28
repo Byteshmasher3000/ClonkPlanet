@@ -4,7 +4,8 @@ extends Node2D
 const LAKE_COUNT = 6
 const BEACH_WIDTH := 112
 const RESERVOIR_COUNT = 15
-const CAVE_COUNT = 18
+const CAVE_LEVELS := [870, 1530, 2310, 3220, 3960]
+const CAVE_COUNT := 30
 
 const SAFE_START_X = 700
 const WATER_BUDGET = 180000
@@ -14,6 +15,7 @@ var cave_paths := []
 var lake_centers := []
 var dives: Array[Vector2i] = []
 var sea := Rect2i()
+var banks := []
 var rng := RandomNumberGenerator.new()
 
 @onready var world = get_parent()
@@ -60,6 +62,7 @@ func generate_water_world():
 	# Generated basins are at rest. Digging and pumps wake their neighbours.
 	water.active_pixels.clear()
 	$"../Nature".populate()
+	$"../Nature".caves.seed_plants(terrain.materials)
 
 	terrain.update_chunks()
 	water.update_chunks()
@@ -99,13 +102,15 @@ func generate_lakes():
 		)
 
 		if i == 1:
-			x = 1900 if terrain.profile != Worlds.WEST else 1610
+			x = 1950 if terrain.profile != Worlds.WEST else 1610
 		if i == 3:
 			x = 3650 if terrain.profile != Worlds.WEST else 3860
 			if terrain.profile == Worlds.MIXED:
 				x = 3710
 		var half_width = rng.randi_range(30, 45)
 		var depth = rng.randi_range(18, 30)
+		if terrain.profile == Worlds.MIXED and i == 0:
+			half_width = 44
 		if terrain.profile == Worlds.MIXED and i == 2:
 			x = 2780
 			half_width = 100
@@ -121,6 +126,10 @@ func generate_lakes():
 			x = rng.randi_range(4740, 4810)
 			half_width = rng.randi_range(340, 405)
 			depth = rng.randi_range(84, 121)
+		if terrain.biome(x) == 3:
+			x = valley_center(x, half_width)
+		elif terrain.profile == Worlds.MIXED and i == 5:
+			x = valley_center(x, half_width)
 		create_lake(
 			x,
 			half_width,
@@ -128,109 +137,106 @@ func generate_lakes():
 		)
 
 
+# Prefer hollows where both hills rise away from the waterline.
+func valley_center(origin: int, radius: int) -> int:
+	var best := origin
+	var score := -INF
+	var first := maxi(origin-195, 985)
+	var last := mini(origin+195, terrain.WIDTH-120)
+	if terrain.profile == Worlds.MIXED:
+		if terrain.biome(origin) == 3:
+			first = 3710
+			last = 4120
+		else:
+			first = maxi(first,5420)
+	for x in range(first,last,4):
+		var left: int = terrain.surface_height(x-radius)
+		var right: int = terrain.surface_height(x+radius)
+		var rim := maxi(left,right)
+		var hollow: float = terrain.surface_height(x) - rim
+		var candidate := rim + 0.6*hollow - absf(left-right) - absf(origin-x)*0.035
+		if candidate > score:
+			score = candidate
+			best = x
+	return best
+
 func create_lake(
 	center_x: int,
 	half_width: int,
 	depth: int
 ):
 
-	var water_level := 0
-
-	# Tiefsten Oberflaechenpunkt ermitteln
-	for x in range(
-		center_x - half_width,
-		center_x + half_width + 1
-	):
-
-		var surface = world.find_surface(x)
-
-		if surface < 0:
-			return
-
-		water_level = maxi(
-			water_level,
-			surface
-		)
-
-	water_level += 2
-
 	var ocean := half_width >= 300
-	var phase := rng.randf_range(0, TAU) if ocean else 0.0
+	var phase := rng.randf_range(0, TAU) if ocean else center_x*0.017
+	var bank := BEACH_WIDTH if ocean else clampi(half_width, 38, 72)
+	var left := center_x - half_width
+	var right := center_x + half_width
+	var start := left - bank
+	var finish := right + bank
+	var mill: bool = world.test_buildings_on_start and terrain.profile == Worlds.MIXED and center_x < 1200
+	if mill:
+		# Preserve the mill foundation and keep the wheel in the water.
+		start = left - 2
+	var water_level := maxi(world.find_surface(left), world.find_surface(right)) + 1
 	if ocean:
 		water_level = 495 + roundi(6*sin(phase))
-		sea = Rect2i(center_x - half_width, water_level, half_width * 2, depth)
-	var bank := BEACH_WIDTH if ocean else 0
-	# Seebecken ausheben
-	for x in range(
-		center_x - half_width - bank,
-		center_x + half_width + bank + 1
-	):
-
-		var relative_x = (
-			float(x - center_x)
-			/ float(half_width)
-		)
-
-		var bowl = sqrt(
-			maxf(
-				0.0,
-				1.0 - relative_x * relative_x
-			)
-		)
-
-		var bottom = (
-			water_level
-			+ roundi(bowl * depth)
-		)
-
-		var surface = world.find_surface(x)
-
-		if surface < 0:
-			continue
-
+		sea = Rect2i(left, water_level, half_width * 2, depth)
+	elif mill:
+		water_level = world.find_surface(left) + 2
+	else:
+		# Avoid cutting through the crest of a steep snow ridge.
+		for x in range(left, right + 1):
+			water_level = mini(water_level, world.find_surface(x) + 54)
+	banks.append(Rect2i(start,water_level,finish-start+1,depth))
+	var ground = terrain.MaterialType
+	for x in range(start, finish + 1):
+		var surface: int = world.find_surface(x)
 		var inland := absi(x-center_x) - half_width
-		if ocean:
-			# Both sides meet at the same shallow beach slope at the waterline.
-			var beach := water_level - 0.23*inland
-			if inland >= 0:
-				bottom = roundi(lerpf(beach, surface, smoothstep(25, bank, inland)))
-			else:
-				var deep := water_level + depth*(0.78 + 0.13*sin(x*0.024+phase) + 0.05*sin(x*0.065))
-				bottom = roundi(lerpf(beach, deep, smoothstep(22, 185, -inland)))
-			# Remove the previous turf before raising the beach.
-			if bottom < surface:
-				for y in range(surface, surface + 5):
-					if terrain.get_terrain_material(x,y) == terrain.MaterialType.GRAS:
-						terrain.set_terrain_material(x,y,terrain.MaterialType.ERDE)
+		var beach := water_level - 0.23*inland
+		var bottom: int
+		if inland >= 0:
+			var reach := left-start if x < center_x else finish-right
+			bottom = roundi(lerpf(beach, surface, smoothstep(reach*0.22, reach, inland)))
+		elif ocean:
+			var deep := water_level + depth*(0.78 + 0.13*sin(x*0.024+phase) + 0.05*sin(x*0.065))
+			bottom = roundi(lerpf(beach, deep, smoothstep(22, 185, -inland)))
+		else:
+			var deep := water_level + depth*(0.94 + 0.06*sin(x*0.12+phase))
+			bottom = roundi(lerpf(beach, deep, smoothstep(2, half_width, -inland)))
+
+		if bottom < surface:
+			for y in range(surface, surface + 30):
+				if terrain.get_terrain_material(x,y) in [ground.GRAS,ground.SCHNEE]:
+					terrain.set_terrain_material(x,y,ground.ERDE)
 			for y in range(bottom, surface):
-				terrain.set_terrain_material(x, y, terrain.MaterialType.ERDE)
+				terrain.set_terrain_material(x,y,ground.ERDE)
 		for y in range(surface, bottom):
-			var material: int = terrain.get_terrain_material(x, y)
-			if material not in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SCHNEE, terrain.MaterialType.SAND]:
+			if terrain.get_terrain_material(x,y) not in [ground.ERDE, ground.GRAS, ground.SCHNEE, ground.SAND]:
 				bottom = y
 				break
-			terrain.set_terrain_material(
-				x,
-				y,
-				terrain.MaterialType.LUFT
-			)
+			terrain.set_terrain_material(x,y,ground.LUFT)
 
-		if ocean:
-			var beach_end := 39 + roundi(5*sin(x*0.09+phase))
-			var sand := inland <= beach_end
-			var cap := clampi(2 + (beach_end-inland)/3, 2, 7) if sand else 4
-			for y in range(bottom, bottom + cap):
-				if terrain.get_terrain_material(x,y) in [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND]:
-					terrain.set_terrain_material(x, y, terrain.MaterialType.SAND if sand else terrain.MaterialType.GRAS)
-			if inland >= 0:
-				continue
-		# Becken mit Wasser fuellen
-		for y in range(water_level, bottom):
-
-			if water.water_pixels.size() >= WATER_BUDGET:
-				break
-
-			water.add_water(x, y)
+		var snow: bool = terrain.biome(x) == 3
+		var dry: bool = terrain.biome(x) == 2
+		var beach_end := roundi(bank*(0.35+0.045*sin(x*0.09+phase)))
+		var sand := dry or inland <= beach_end
+		var cover: int = ground.SAND if sand else (ground.SCHNEE if snow else ground.GRAS)
+		var cap := clampi(2 + (beach_end-inland)/3, 2, 7) if sand else 4
+		for y in range(bottom, bottom+cap):
+			if terrain.get_terrain_material(x,y) in [ground.ERDE,ground.GRAS,ground.SAND,ground.SCHNEE]:
+				terrain.set_terrain_material(x,y,cover)
+		if snow:
+			# Thin the snowpack towards the wet sand, even on a previously snowy slope.
+			var thickness := roundi(30*smoothstep(-6, bank*0.85, inland))
+			for y in range(bottom, bottom+30):
+				if terrain.get_terrain_material(x,y) not in [ground.ERDE,ground.SCHNEE]:
+					continue
+				terrain.set_terrain_material(x,y,ground.SCHNEE if y < bottom+thickness else ground.ERDE)
+		if inland < 0:
+			for y in range(water_level, bottom):
+				if water.water_pixels.size() >= WATER_BUDGET:
+					break
+				water.add_water(x,y)
 
 	# Baeume im Seebecken entfernen
 	for tree in get_tree().get_nodes_in_group("trees"):
@@ -239,7 +245,7 @@ func create_lake(
 			tree.global_position
 		)
 
-		if absf(tree_pos.x - center_x) <= half_width + bank:
+		if tree_pos.x >= start and tree_pos.x <= finish:
 
 			tree.queue_free()
 
@@ -279,7 +285,7 @@ func generate_reservoirs():
 func generate_caves():
 	for i in CAVE_COUNT:
 		var x := 240 + (i % 6) * 960 + rng.randi_range(-65, 65)
-		var y: int = [870, 1530, 2310][floori(i/6.0)] + rng.randi_range(-125,125)
+		var y: int = CAVE_LEVELS[floori(i/6.0)] + rng.randi_range(-125,125)
 		var phase := rng.randf_range(0, TAU)
 		var amplitude := rng.randf_range(24, 80)
 		var frequency := rng.randf_range(0.055, 0.115)
@@ -330,12 +336,12 @@ func generate_caves():
 
 func generate_cave_lakes():
 	# Je zwei Seen pro Tiefenstufe, die heißesten in der untersten Ebene.
-	for layer in 3:
+	for layer in CAVE_LEVELS.size():
 		var first := rng.randi_range(0, 5)
 		var placed := 0
 		for sector in 6:
 			var path = cave_paths[layer * 6 + (first + sector) % 6]
-			if try_cave_lake(path, layer == 2):
+			if try_cave_lake(path, layer == CAVE_LEVELS.size()-1):
 				placed += 1
 				if placed == 2:
 					break
@@ -458,7 +464,7 @@ func generate_pools():
 		if i in [3, 5, 11]:
 			continue
 		var kind := 1 if i % 2 else 2
-		var y := (2670 if i % 4 == 3 else 1860) if kind == 1 else 1150
+		var y := (4180 if i % 4 == 3 else 2860) if kind == 1 else 1150
 		for attempt in 40:
 			var p := Vector2i(250 + i * 480 + rng.randi_range(-150,150), y + rng.randi_range(-80,80))
 			if terrain.ore_bounds.any(func(r): return r.intersects(Rect2i(p - Vector2i(43,26),Vector2i(86,52)))):

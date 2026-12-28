@@ -25,11 +25,12 @@ func run():
 				previous_height = height
 		for mouth in generator.dives:
 			assert(world.get_node("Water").has_water(mouth.x, mouth.y + 5))
-		assert(lakes.size() == 6 and state.nature.fluids.size() <= 6000)
+		assert(generator.cave_paths.size() == 30)
+		assert(lakes.size() == 10 and state.nature.fluids.size() <= 6000)
 		for center in lakes:
 			for dx in range(-20, 21):
 				var cell = center + Vector2i(dx, 2)
-				if center.y > 2000:
+				if center.y > 3600:
 					assert(state.nature.fluids.get(cell) == world.get_node("Nature").LAVA)
 				else:
 					assert(world.get_node("Water").has_water(cell.x, cell.y))

@@ -221,6 +221,103 @@ func _draw():
 			Color("#67462F")
 		)
 
+	# Die Krone federt etwas stärker als der Stamm.
+	if not is_falling and nature.wind > 0.0:
+		var pivot := Vector2(0,-37).rotated(angle)*growth
+		var crown := angle + weather_angle()*0.55
+		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*growth,crown,Vector2.ONE*growth)
+	if is_spruce():
+		draw_spruce()
+	else:
+		draw_deciduous()
+
+	# Beschaedigter Stamm
+	if health < MAX_HEALTH:
+		draw_rect(
+			Rect2(
+				-4,
+				-14,
+				float(MAX_HEALTH - health),
+				3
+			),
+			Color("#D6A579")
+		)
+
+	draw_set_transform(Vector2.ZERO)
+	if burning:
+		for i in 5:
+			var base := Vector2(i * 3 - 6, -2)
+			var tip := base + Vector2(sin(sway_phase * 10 + i) * 3, -16 + 6 * cos(sway_phase * 14 + i))
+			draw_colored_polygon(PackedVector2Array([base - Vector2(4,0), tip, base + Vector2(4,0)]), Color("#f65b1e"))
+			draw_circle(base + Vector2.UP * 4, 3, Color("#ffd451"))
+
+	if not is_falling and breeze_time > 0.0 and breeze_time < 4.0:
+		if breeze_variant < 0.85 * breeze_strength:
+			draw_leaf(breeze_time - leaf_delay, breeze_variant, Color("#83B94B"))
+		if breeze_variant < 0.24 * breeze_strength:
+			draw_leaf(breeze_time - 0.65, breeze_variant + 0.6, Color("#B7CB59"))
+
+	if not is_falling and growth >= 1.0 and nature.wind > 0.1:
+		for i in ceili(nature.wind*3.0):
+			var phase := fposmod(nature.clock*(0.48 + 0.07*i)+i*0.618+sway_rate*7,1.0)
+			var origin := Vector2(-14+5*i,-54+4*sin(i)).rotated(angle)
+			var drift := Vector2(-phase*(54+30*nature.wind),46*phase*phase+4*sin(phase*14+i))
+			var tint := Color("#afcc61") if i%2 == 0 else Color("#66aa57")
+			if is_spruce():
+				tint = Color("#d5f3ff")
+			tint.a = minf(1.0,nature.wind) * sin(phase*PI)
+			draw_set_transform(origin+drift,phase*9+i)
+			draw_rect(Rect2(-2,-1,4,2),tint)
+		draw_set_transform(Vector2.ZERO)
+	# Lebensanzeige des Baumes
+	if health < MAX_HEALTH and not is_falling:
+		draw_rect(
+			Rect2(-15, -84 if is_spruce() else -73, 30, 4),
+			Color("#333333")
+		)
+
+		draw_rect(
+			Rect2(
+				-15,
+				-84 if is_spruce() else -73,
+				30.0 * health / MAX_HEALTH,
+				4
+			),
+			Color("#4CAF50")
+		)
+
+
+func is_spruce() -> bool:
+	return world.terrain.biome(int(position.x)) == 3
+
+func draw_spruce():
+	var variant := hash(Vector2i(int(position.x),world.terrain.map_seed))
+	var breadth := 0.88 + 0.04*(variant%6)
+	var tip := -65 + (variant>>5)%6
+	var shade := Color("#123e40")
+	var green := Color("#227063")
+	var light := Color("#3d9480")
+	# Overlapping boughs, with snow resting on the upper side of each branch.
+	for layer in 5:
+		var w := roundi((23-3*layer)*breadth)
+		var y := tip+43-layer*10
+		var apex := Vector2(0,y-12)
+		for side in [-1,1]:
+			var end := Vector2(side*w,y+9)
+			var elbow := Vector2(side*roundi(w*0.55),y+3)
+			draw_colored_polygon([apex,end,Vector2(side*w*0.66,y+8),Vector2(side*w*0.72,y+11),
+				Vector2(side*w*0.3,y+8),Vector2(0,y+12)],shade)
+			draw_colored_polygon([apex,end,elbow+Vector2(0,3),Vector2(0,y+7)],green if side == 1 else light)
+			var crest := Vector2(side*w*0.42,y-1)
+			draw_colored_polygon([apex,crest,elbow,end,elbow+Vector2(0,4),
+				Vector2(side*w*0.25,y+3),Vector2(0,y+5)],Color("#b5d8ed") if side==1 else Color("#e8faff"))
+			draw_line(apex,crest,Color("#f5fdff"),1.5)
+			draw_line(crest,end,Color("#e4f6ff"),1.4)
+			if layer < 3 and (variant+side+layer)%3 == 0:
+				draw_rect(Rect2(side*w*0.6,y+8,2,4),Color("#855137"))
+	draw_line(Vector2(0,tip-8),Vector2(0,tip-13),Color("#f2ffff"),2)
+
+func draw_deciduous():
 	# Aeste
 	draw_line(
 		Vector2(0, -25),
@@ -236,11 +333,6 @@ func _draw():
 		4.0
 	)
 
-	# Die Krone federt etwas stärker als der Stamm.
-	if not is_falling and nature.wind > 0.0:
-		var pivot := Vector2(0,-37).rotated(angle)*growth
-		var crown := angle + weather_angle()*0.55
-		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*growth,crown,Vector2.ONE*growth)
 	# Baumkrone
 	draw_rect(
 		Rect2(-23, -57, 46, 22),
@@ -278,60 +370,6 @@ func _draw():
 		Color("#579B42")
 	)
 
-	# Beschaedigter Stamm
-	if health < MAX_HEALTH:
-		draw_rect(
-			Rect2(
-				-4,
-				-14,
-				float(MAX_HEALTH - health),
-				3
-			),
-			Color("#D6A579")
-		)
-
-	draw_set_transform(Vector2.ZERO)
-	if burning:
-		for i in 5:
-			var base := Vector2(i * 3 - 6, -2)
-			var tip := base + Vector2(sin(sway_phase * 10 + i) * 3, -16 + 6 * cos(sway_phase * 14 + i))
-			draw_colored_polygon(PackedVector2Array([base - Vector2(4,0), tip, base + Vector2(4,0)]), Color("#f65b1e"))
-			draw_circle(base + Vector2.UP * 4, 3, Color("#ffd451"))
-
-	if not is_falling and breeze_time > 0.0 and breeze_time < 4.0:
-		if breeze_variant < 0.85 * breeze_strength:
-			draw_leaf(breeze_time - leaf_delay, breeze_variant, Color("#83B94B"))
-		if breeze_variant < 0.24 * breeze_strength:
-			draw_leaf(breeze_time - 0.65, breeze_variant + 0.6, Color("#B7CB59"))
-
-	if not is_falling and growth >= 1.0 and nature.wind > 0.1:
-		for i in ceili(nature.wind*3.0):
-			var phase := fposmod(nature.clock*(0.48 + 0.07*i)+i*0.618+sway_rate*7,1.0)
-			var origin := Vector2(-14+5*i,-54+4*sin(i)).rotated(angle)
-			var drift := Vector2(-phase*(54+30*nature.wind),46*phase*phase+4*sin(phase*14+i))
-			var tint := Color("#afcc61") if i%2 == 0 else Color("#66aa57")
-			tint.a = minf(1.0,nature.wind) * sin(phase*PI)
-			draw_set_transform(origin+drift,phase*9+i)
-			draw_rect(Rect2(-2,-1,4,2),tint)
-		draw_set_transform(Vector2.ZERO)
-	# Lebensanzeige des Baumes
-	if health < MAX_HEALTH and not is_falling:
-		draw_rect(
-			Rect2(-15, -73, 30, 4),
-			Color("#333333")
-		)
-
-		draw_rect(
-			Rect2(
-				-15,
-				-73,
-				30.0 * health / MAX_HEALTH,
-				4
-			),
-			Color("#4CAF50")
-		)
-
-
 func draw_leaf(age: float, variant: float, tint: Color):
 	if age <= 0.0 or age >= 3.3:
 		return
@@ -339,6 +377,8 @@ func draw_leaf(age: float, variant: float, tint: Color):
 	var flutter := age * 5.0 + variant * TAU
 	var x := 12.0 + (70.0 + 34.0 * variant) * (1.0 - exp(-2.2 * t)) + 6.0 * sin(flutter)
 	var y := -55.0 + 13.0 * variant + 39.0 * t * t + 3.0 * cos(flutter)
+	if is_spruce():
+		tint = Color("#d5f3ff")
 	tint.a = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.68, 1.0, t))
 	draw_set_transform(Vector2(x, y).round(), sin(flutter) * 0.85)
 	draw_rect(Rect2(-2, -1, 4, 1), tint)

@@ -173,7 +173,13 @@ func use_hand():
 	elif carried_item:
 		drop_item()
 	else:
-		pickup_item()
+		var found: String = world.get_node("Nature").caves.collect(position + Vector2.UP * 12)
+		if found.is_empty():
+			pickup_item()
+		else:
+			var hud = world.get_node("HUD")
+			hud.notification.text = found
+			hud.notification_time = 4.0
 
 
 func use_bucket(target: Vector2i) -> bool:

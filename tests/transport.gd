@@ -41,6 +41,18 @@ func run():
 	cart.transfer()
 	assert(depot.parts == before + 1 and cart.cargo[12] == 14)
 	cart.position = base
+	var rooms = world.get_node("HUD").rooms
+	rooms.open_cargo()
+	assert(player.inventory_open and rooms.vehicle == cart)
+	rooms.move_cargo(12,false)
+	assert(cart.cargo[12] == 13)
+	rooms.move_cargo(12,true)
+	assert(cart.cargo[12] == 14)
+	player.position.x += 100
+	rooms._process(0)
+	rooms.open_cargo()
+	assert(not player.inventory_open and not cart.cargo_open)
+	player.position = base
 	for mode in 3:
 		var rig = preload("res://gameplay/transport.tscn").instantiate()
 		rig.mode = mode

@@ -140,6 +140,7 @@ func check_landscape(world, player, terrain):
 		deposits[kind] = deposits.get(kind, 0) + 1
 		if kind == terrain.MaterialType.STEIN:
 			continue
+		assert(terrain.fits_stratum(kind, bounds))
 		var size := 0
 		var previous := Vector2i()
 		for x in range(bounds.position.x, bounds.end.x):
@@ -158,10 +159,10 @@ func check_landscape(world, player, terrain):
 	print("Vorkommen ", deposits)
 	assert(deposits.get(terrain.MaterialType.EISEN) == 48)
 	assert(deposits.get(terrain.MaterialType.KOHLE) == 48)
-	assert(deposits.get(terrain.MaterialType.GOLD) == 24)
-	for ore in [terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL]:
-		assert(deposits.get(ore) == 24)
-	assert(deposits.get(terrain.MaterialType.STEIN) == 360)
+	assert(deposits.get(terrain.MaterialType.KUPFER) == 24)
+	for ore in [terrain.MaterialType.SILBER, terrain.MaterialType.GOLD, terrain.MaterialType.SCHWEFEL]:
+		assert(deposits.get(ore) == 54)
+	assert(deposits.get(terrain.MaterialType.STEIN) == 528)
 	assert(gold > 0 and coal > 0)
 	var event := InputEventMouseButton.new()
 	event.pressed = true

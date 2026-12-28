@@ -299,25 +299,40 @@ static func apply_fields(node, kind, values) -> void:
 
 
 static func expand_legacy(state: Dictionary) -> bool:
-	const OLD := Vector2i(4000,2000)
-	if state.has("dimensions") or not state.get("terrain") is PackedByteArray or state.terrain.size() != OLD.x * OLD.y:
+	const Ground = preload("res://environment/terrain.gd")
+	if not state.get("terrain") is PackedByteArray:
+		return false
+	var old_size = state.get("dimensions", Vector2i(4000,2000))
+	if old_size not in [Vector2i(4000,2000), Vector2i(Ground.WIDTH,Ground.PREVIOUS_HEIGHT)]:
 		return true
+	if state.terrain.size() != old_size.x * old_size.y:
+		return not state.has("dimensions") and state.terrain.size() == Ground.WIDTH * Ground.HEIGHT
 	if not Worlds.valid_profile(state) or not state.get("water") is Array:
 		return false
 	# Frische Randgebiete erzeugen, ohne Daten aus der gerade gespielten Welt zu übernehmen.
-	var extra = preload("res://environment/terrain.gd").new()
+	var extra = Ground.new()
+	extra.map_seed = state.get("map_seed",-1)
 	extra.profile = state.get("profile",0)
 	extra.variation = state.get("variation",0)
 	extra.materials.resize(extra.WIDTH * extra.HEIGHT)
 	extra.generate_terrain()
+	# Only dry caves in the extension: keep all saved water and lava unchanged.
+	var caves = preload("res://environment/water_generator.gd").new()
+	caves.terrain = extra
+	caves.rng = Worlds.generator(extra.map_seed,extra.profile,2)
+	caves.generate_caves()
+	caves.free()
 	var old: PackedByteArray = state.terrain
 	var expanded := PackedByteArray()
-	for y in OLD.y:
-		expanded.append_array(old.slice(y*OLD.x,(y+1)*OLD.x))
-		expanded.append_array(extra.materials.slice(y*extra.WIDTH+OLD.x,(y+1)*extra.WIDTH))
-	expanded.append_array(extra.materials.slice(OLD.y*extra.WIDTH))
+	if old_size.x == extra.WIDTH:
+		expanded = old + extra.materials.slice(old.size())
+	else:
+		for y in old_size.y:
+			expanded.append_array(old.slice(y*old_size.x,(y+1)*old_size.x))
+			expanded.append_array(extra.materials.slice(y*extra.WIDTH+old_size.x,(y+1)*extra.WIDTH))
+		expanded.append_array(extra.materials.slice(old_size.y*extra.WIDTH))
 	if extra.profile == Worlds.OCEAN:
-		for x in range(OLD.x,extra.WIDTH):
+		for x in range(old_size.x,extra.WIDTH):
 			for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
 				state.water.append(Vector2i(x,y))
 	state.terrain = expanded
@@ -385,8 +400,6 @@ static func restore(world, state: Dictionary) -> bool:
 		world.add_child(node)
 		nodes.append(node)
 		apply_fields(node, record.kind, record.values)
-		if record.kind == "tree" and terrain.biome(int(node.position.x)) == 3:
-			node.modulate = Color("#b4d7ff")
 		if record.kind == "tree" and node.is_cut:
 			node.queue_free()
 		if record.has("damage") and node.is_in_group("buildings"):
