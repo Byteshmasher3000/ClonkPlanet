@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"defense": preload("res://buildings/defense.tscn"),
 	"settlement": preload("res://buildings/settlement.tscn"),
 	"market": preload("res://buildings/market.tscn"),
 	"museum": preload("res://buildings/museum.tscn"),
@@ -21,6 +22,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
+	"defense": "model cooldown",
 	"settlement": "model staff grain flour bread progress cooldown",
 	"market": "",
 	"museum": "featured",
@@ -78,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
@@ -203,12 +206,16 @@ static func valid_fields(node, kind, values) -> bool:
 	for key in fields(kind):
 		if not values.has(key) or typeof(values[key]) != typeof(node.get(key)):
 			return false
+	if kind == "defense":
+		return values.model in range(3) and is_finite(values.cooldown) and values.cooldown >= 0 and values.cooldown <= 2
 	if kind == "settlement":
 		return preload("res://buildings/settlement.gd").valid(values)
 	return true
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if not world.combat.valid(state.get("combat",{})):
+		return false
 	if state.has("population") and not world.population.valid(state.population):
 		return false
 	if state.has("market") and not world.market.valid(state.market):
@@ -412,6 +419,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	world.market.restore(state.get("market",{}))
+	world.combat.restore(state.get("combat",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true
 	var player = world.get_node("Player")

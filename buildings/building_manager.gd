@@ -87,7 +87,9 @@ func register_buildings():
 
 		var max_health := 100.0
 
-		if building.is_in_group("workshops"):
+		if building.is_in_group("defenses"):
+			max_health = [150.0,240.0,70.0][building.model]
+		elif building.is_in_group("workshops"):
 			max_health = 150.0
 		elif building.is_in_group("coal_power_plants"):
 			max_health = COAL_MAX_HEALTH
@@ -138,7 +140,9 @@ func calculate_support(building: Node2D) -> float:
 
 	var half_width := 12 if building.is_in_group("wind_turbines") else 32
 
-	if building.is_in_group("workshops"):
+	if building.is_in_group("defenses"):
+		half_width = building.WIDTHS[building.model]
+	elif building.is_in_group("workshops"):
 		half_width = 36
 	elif building.is_in_group("coal_power_plants"):
 		half_width = COAL_FOUNDATION_HALF_WIDTH
@@ -180,6 +184,8 @@ func calculate_support(building: Node2D) -> float:
 
 # Tastatursteuerung
 func plan_id(node) -> int:
+	if node.is_in_group("defenses"):
+		return Plan.WACHTURM + node.model
 	if node.is_in_group("settlements"):
 		return Plan.WOHNHAUS + node.model
 	if node.is_in_group("fluid_stations"):
@@ -213,7 +219,10 @@ func find_target(point: Vector2) -> Node2D:
 			var offset: Vector2 = point - node.global_position
 			var width := 36 if group == "buildings" else 14
 			var height := 85 if group == "buildings" else 38
-			if node.is_in_group("mine_sections"):
+			if node.is_in_group("defenses"):
+				width = node.WIDTHS[node.model]
+				height = node.HEIGHTS[node.model]
+			elif node.is_in_group("mine_sections"):
 				width = 24
 				height = 5 if node.mode == RigMode.TRACK else 26
 				if node.mode == RigMode.LINING and offset.y > -5 and get_tree().get_nodes_in_group("rails").any(func(rail): return not rail.is_queued_for_deletion() and rail.position == node.position):

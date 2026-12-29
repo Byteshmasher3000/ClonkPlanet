@@ -13,6 +13,7 @@ const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y]
 const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C]
+var gear_rows: Array[Button] = []
 var exchange := HBoxContainer.new()
 var deposits := []
 var empty_labels := []
@@ -212,6 +213,15 @@ func create_pack():
 		row.add_theme_font_size_override("font_size", 15)
 		row.draw.connect(draw_device.bind(row, id))
 		device_rows[id] = row
+	var equipment := GridContainer.new()
+	equipment.columns = 2
+	crafting.add_child(equipment)
+	for i in 4:
+		var row := button(equipment,"",world.combat.craft.bind(i))
+		row.custom_minimum_size = Vector2(192,48)
+		row.add_theme_color_override("font_disabled_color",hud.MUTED)
+		row.add_theme_font_size_override("font_size",13)
+		gear_rows.append(row)
 	var actions := HBoxContainer.new()
 	crafting.add_child(actions)
 	button(actions, "Inventar", show_inventory)
@@ -416,6 +426,15 @@ func make_device(id: int):
 func refresh_crafting():
 	bag_title.text = "Gegenstände herstellen"
 	var supply = builder.Materials.new(player, player.global_position)
+	for i in gear_rows.size():
+		var cost: Dictionary = world.combat.COST[i]
+		var owned: bool = world.combat.gear[i]
+		var labels := PackedStringArray()
+		for id in cost:
+			labels.append("%s %d/%d" % [ITEMS[id],supply.count(id),cost[id]])
+		var key := Bindings.caption(KEY_7+i) if i < 3 else "Passiv"
+		gear_rows[i].text = key+" · "+world.combat.GEAR[i]+"\n"+("Ausgerüstet" if owned else "   ".join(labels))
+		gear_rows[i].disabled = owned or not supply.enough(cost)
 	for id in device_rows:
 		var recipe: Dictionary = builder.DEVICES[id]
 		var row: Button = device_rows[id]

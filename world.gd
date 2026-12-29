@@ -17,6 +17,7 @@ var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
 var population := preload("res://environment/population.gd").new()
 var market := preload("res://gameplay/market.gd").new()
+var combat = preload("res://gameplay/combat.gd").new()
 var reserve_worker
 
 
@@ -69,6 +70,7 @@ func _process(delta):
 			tree.schedule_breeze(delay, strength * weight)
 
 func _ready():
+	add_child(combat)
 	add_child(population)
 	if not Worlds.pending.is_empty():
 		terrain.z_index = -2

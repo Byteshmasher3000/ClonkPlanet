@@ -289,6 +289,13 @@ func add_audio_row(column: VBoxContainer, channel: String, caption: String) -> v
 	mute.toggled.connect(func(on: bool): GameAudio.change(channel, "muted", on))
 	row.add_child(mute)
 
+var peace_toggle := CheckButton.new()
+
+func sync_combat():
+	peace_toggle.set_pressed_no_signal(get_parent().combat.peaceful)
+	peace_toggle.text = "Friedlich" if get_parent().combat.peaceful else "Kämpfe aktiv"
+	peace_toggle.disabled = get_parent().get_node("Coop").joining
+
 func create_save_menu() -> void:
 	save_menu.layer = 100
 	save_menu.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -339,6 +346,12 @@ func create_save_menu() -> void:
 	var options := HBoxContainer.new()
 	column.add_child(options)
 	options.add_child(controls)
+	options.add_child(peace_toggle)
+	peace_toggle.tooltip_text = "Friedlich entfernt alle Gegner. Ausrüstung bleibt erhalten."
+	peace_toggle.toggled.connect(func(value):
+		get_parent().combat.set_peaceful(value)
+		sync_combat()
+	)
 	var coop := Button.new()
 	coop.text = "LAN-Koop"
 	style_button(coop)
@@ -384,6 +397,7 @@ func create_save_menu() -> void:
 
 
 func open_menu() -> void:
+	sync_combat()
 	var terrain = get_parent().get_node("Terrain")
 	world_info.text = Worlds.NAMES[terrain.profile] + (" · Seed %d" % terrain.map_seed if terrain.map_seed >= 0 else " · Ohne Seed")
 	fingers.clear()
@@ -479,6 +493,7 @@ func apply_slot_action(saving: bool) -> void:
 	var slot := slot_picker.get_selected_id()
 	var ok := SaveManager.save_game(get_parent(), slot) if saving else SaveManager.load_game(get_parent(), slot)
 	refresh_slots(slot_picker.selected)
+	sync_combat()
 	if saving:
 		save_status.text = "Spiel gespeichert." if ok else "Speichern fehlgeschlagen."
 	else:

@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world.tscn" id="1"]
+[ext_resource type="Script" path="res://tests/combat.gd" id="2"]
+
+[node name="World" instance=ExtResource("1")]
+test_buildings_on_start = false
+
+[node name="CombatTest" type="Node" parent="."]
+script = ExtResource("2")
+

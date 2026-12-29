@@ -291,7 +291,7 @@ func ack(number: int):
 func control(mask: int, selected: int, offset: Vector2):
 	if not hosting or not ready_peer or multiplayer.get_remote_sender_id() != remote:
 		return
-	if selected < 0 or selected > 2 or mask < 0 or mask > 127 or not offset.is_finite():
+	if selected < 0 or selected > 2 or mask < 0 or mask > 1023 or not offset.is_finite():
 		return
 	guest.command = mask
 	guest.pointer = offset.limit_length(500)
@@ -329,6 +329,9 @@ func _process(delta):
 				for key in [KEY_A,KEY_D,KEY_SPACE,KEY_W,KEY_S]:
 					if Bindings.held(key):
 						bits |= {KEY_A:1,KEY_D:2,KEY_SPACE:4,KEY_W:8,KEY_S:16}[key]
+				for key in [KEY_7,KEY_8,KEY_9]:
+					if Bindings.held(key):
+						bits |= 128 << (key-KEY_7)
 				if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 					bits |= 32
 					if Input.is_key_pressed(KEY_SHIFT):
@@ -354,6 +357,11 @@ func send_frame():
 	state.water = wet
 	state.nature = [nature.clock,nature.hour,nature.weather,nature.flash]
 	state.torches = nature.atmosphere.torches
+	state.combat.shots = world.combat.shots
+	state.combat.guard = world.combat.guarding
+	state.combat.aim = world.combat.aim
+	state.combat.weapon = world.combat.weapon
+	state.combat.attack = world.combat.attack_time
 	if last_fluids != nature.fluids:
 		state.fluids = nature.fluids
 		last_fluids = nature.fluids.duplicate()
@@ -381,6 +389,14 @@ func frame(number: int, packet: PackedByteArray):
 			water.water_pixels.erase(p)
 		water.draw_water_pixel(p,state.water[p])
 	water.update_chunks()
+	if state.has("combat") and world.combat.valid(state.combat):
+		world.combat.restore(state.combat)
+		world.combat.shots = state.combat.shots
+		world.combat.guarding = state.combat.guard
+		world.combat.aim = state.combat.aim
+		world.combat.weapon = state.combat.weapon
+		world.combat.attack_time = state.combat.attack
+		world.combat.time = state.nature[0]
 	nature.clock = state.nature[0]
 	nature.hour = state.nature[1]
 	nature.weather = state.nature[2]

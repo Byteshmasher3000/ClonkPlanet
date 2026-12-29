@@ -25,6 +25,37 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Gegner und Verteidigung
+
+Neue Welten und ältere Spielstände beginnen **friedlich**. Öffne **Esc**
+und schalte **Friedlich** aus, um Angriffe zuzulassen. Nach dem Einschalten
+der Kämpfe hat das Team 25 Sekunden Vorbereitungszeit. Zurück zu „Friedlich“
+entfernt Gegner und Pfeile sofort. Ausrüstung und Verteidigungsbauten bleiben
+erhalten. Umweltgefahren bleiben in beiden Modi aktiv.
+
+Stelle Ausrüstung über **G** aus Inventar und Lager her. Sie gilt dauerhaft
+für das Team. Ziele mit der Maus und halte die jeweilige Taste gedrückt.
+
+| Taste | Aktion | Kosten |
+| --- | --- | --- |
+| 7 | Nahkampf, ohne Schwert ein schwächerer Schlag | Schwert aus 1 Eisenbarren und 1 Holz |
+| 8 | Bogenschuss mit fallender Flugbahn, unbegrenzte Pfeile | 3 Holz |
+| 9 | Schild in Zeigerrichtung halten, währenddessen keine Angriffe | 2 Bretter und 1 Stein |
+| automatisch | Rüstung mindert Gegnerschaden um rund 35 % | 3 Eisenbarren und 1 Brett |
+
+**B → Verteidigung** bietet Wachtürme, Steinmauern und Stachelfallen.
+Türme beschießen Gegner in Sichtweite bis 215 Pixel. Bodenangreifer greifen
+Mauern und Türme an. Verbündete können sie passieren. Fallen lösen auf
+kurze Entfernung aus und sind nach zwei Sekunden wieder bereit.
+
+Räuber kommen in Gruppen. Zwischen 20 und 6 Uhr können Nachtflügel erscheinen,
+die bei Tageslicht verschwinden. Unter Tage ab Kartenhöhe 771 lauern
+Höhlenkriecher. Jede sechste Oberflächenwelle führt ein Räuberhauptmann an,
+der bei weniger als der Hälfte seiner Lebenspunkte schneller wird.
+Jede fünfte Höhlenwelle bringt einen Basaltwächter. Verlasse bei seinem
+Angriff den markierten Kreis innerhalb von 1,15 Sekunden oder blocke.
+Die beiden Bosse bringen 34 bzw. 55 Münzen.
+
 ## Eine eigene Siedlung gründen
 
 Öffne **B → Siedlung**. Baue zuerst ein Wohnhaus, dann einen Bauernhof,

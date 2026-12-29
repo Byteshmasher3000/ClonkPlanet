@@ -1,6 +1,9 @@
 extends CanvasLayer
 
 const ICONS = {
+	31:["   yy   ","  yyyy  ","yyyyyyyy"," b ww b ","bbbbbbbb"," b yy b "," by  yb "," b    b "],
+	32:["ww ww ww","ww ww ww","bbbbbbbb","www www "," www www","www www "," www www","bbbbbbbb"],
+	33:["        ","        "," w  w  w"," w  w  w","ww ww ww","ww ww ww","bbbbbbbb","yyyyyyyy"],
 	26:["   yy   ","  yyyy  "," yyyyyy ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
 	27:["  yyyy  "," yyyyyy ","yybwwbyy","bbbbbbbb","bwwyywwb","bbyyyybb","bbyyyybb","bbyyyybb"],
 	28:["   y    ","y yyy  y","yy y  yy"," y y  y "," y y yy "," y y  y ","bbbbbbbb","yyyyyyyy"],
@@ -39,6 +42,7 @@ const CATEGORIES = {
 	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
+	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],
 	"Siedlung": [Plan.WOHNHAUS,Plan.HOF,Plan.FELD,Plan.MUEHLE,Plan.BACKSTUBE],
 	"Transport": [Plan.STOLLEN, Plan.SCHIENE, Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.SORTIERER, Plan.LADESTATION, Plan.MOTORLORE, Plan.BOOT]
 }

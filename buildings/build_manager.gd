@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -45,7 +45,10 @@ const PLANS = {
 	BuildingType.HOF: ["Bauernhof", {2:3, 0:2}],
 	BuildingType.FELD: ["Getreidefeld", {2:1, 7:2}],
 	BuildingType.MUEHLE: ["Getreidemühle", {3:3, 0:3}],
-	BuildingType.BACKSTUBE: ["Bäckerei", {3:2, 4:3}]
+	BuildingType.BACKSTUBE: ["Bäckerei", {3:2, 4:3}],
+	BuildingType.WACHTURM: ["Wachturm", {3:4,0:3,10:1}],
+	BuildingType.MAUER: ["Steinmauer", {0:3}],
+	BuildingType.FALLE: ["Stachelfalle", {2:2,0:1}]
 }
 
 func costs() -> Dictionary:
@@ -197,6 +200,8 @@ func equipment_height() -> int:
 	return 24
 
 func get_half_width() -> int:
+	if selected_building >= BuildingType.WACHTURM:
+		return preload("res://buildings/defense.gd").WIDTHS[selected_building-BuildingType.WACHTURM]
 	if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
 		return 24
 	if selected_building == BuildingType.AUFZUG:
@@ -475,6 +480,8 @@ func check_building_distance() -> bool:
 			)
 
 			var clearance := 55
+			if building.is_in_group("defenses"):
+				clearance = building.WIDTHS[building.model]+1
 
 			if building.is_in_group("wind_turbines"):
 				clearance = 35
@@ -516,6 +523,9 @@ func place_building():
 
 	match selected_building:
 
+		BuildingType.WACHTURM, BuildingType.MAUER, BuildingType.FALLE:
+			building = preload("res://buildings/defense.tscn").instantiate()
+			building.model = selected_building - BuildingType.WACHTURM
 		BuildingType.WOHNHAUS, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE:
 			building = preload("res://buildings/settlement.tscn").instantiate()
 			building.model = selected_building - BuildingType.WOHNHAUS
@@ -596,6 +606,11 @@ func _draw():
 			draw_set_transform(Vector2.ZERO)
 		draw_rect(bounds, preview_color)
 		draw_rect(bounds, outline_color, false)
+	elif selected_building >= BuildingType.WACHTURM:
+		var h: int = preload("res://buildings/defense.gd").HEIGHTS[selected_building-BuildingType.WACHTURM]
+		var area := Rect2(pos-Vector2(half_width,h),Vector2(2*half_width,h))
+		draw_rect(area,preview_color)
+		draw_rect(area,outline_color,false)
 	elif selected_building == BuildingType.KOHLEKRAFTWERK:
 		draw_coal_preview(pos, preview_color, outline_color)
 	elif selected_building == BuildingType.WINDRAD:
