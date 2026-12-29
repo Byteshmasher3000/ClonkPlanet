@@ -151,7 +151,7 @@ func populate():
 			chance = 0.9
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
-	for x in range(84,terrain.WIDTH-100,167):
+	for x in range(84,terrain.WIDTH-100,319):
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 

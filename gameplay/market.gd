@@ -46,11 +46,17 @@ func restore(data: Dictionary):
 	offers.clear()
 	orders.clear()
 
+func quote(post, id: int) -> Dictionary:
+	var offer = offers[id]
+	if not post.is_in_group("town_shops"):
+		return offer
+	return {sell=offer.sell,buy=maxi(offer.sell,post.price(id,offer.buy))}
+
 func transact(post, quoted_day: int, action: String, key: int) -> String:
 	if not is_instance_valid(post) or post.is_queued_for_deletion():
 		return "Handelsposten geschlossen"
 	var roaming: bool = post.is_in_group("locals") and post.role == post.MERCHANT
-	if not roaming and not post.is_in_group("markets"):
+	if not roaming and not post.is_in_group("markets") and not post.is_in_group("town_shops"):
 		return "Handelsposten geschlossen"
 	var world = post.world if roaming else post.get_parent()
 	var player = world.get_node("Player")
@@ -67,12 +73,14 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 		if not stock.consume({job.id:job.amount}):
 			return "Lieferung unvollständig"
 		completed |= 1<<key
+		if post.is_in_group("town_shops"):
+			world.population.relations[post.zone] = maxi(1,world.population.relations[post.zone])
 		coins += job.reward
 		world.get_node("HUD").journal.earned += job.reward
 		return "Geliefert · +%d Münzen" % job.reward
 	if not offers.has(key):
 		return "Ware nicht verfügbar"
-	var price = offers[key]
+	var price = quote(post,key)
 	if action == "sell":
 		if not stock.consume({key:1}):
 			return "Kein Bestand"

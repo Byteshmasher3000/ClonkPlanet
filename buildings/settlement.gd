@@ -185,13 +185,16 @@ func partner_name() -> String:
 		return world.population.TOWNS[other.y%4]
 	return other.town_name()
 
+func bread_price(village: Vector2i) -> int:
+	return 8 if world.population.relations[village.y] == 2 else 5
+
 func trade():
 	var other = partner()
 	if cooldown > 0 or other == null or bread < 2:
 		return
 	if other is Vector2i:
-		world.market.coins += 5
-		trade_note = "+5 Münzen"
+		world.market.coins += bread_price(other)
+		trade_note = "+%d Münzen" % bread_price(other)
 	else:
 		if other.grain < 3 or other.bread > LIMIT-2 or grain > LIMIT-3:
 			trade_note = "Getreide oder Platz fehlt"
@@ -287,7 +290,7 @@ func panel(rooms):
 	rooms.town_hint.text = milestone
 	keys[KEY_J].text = Bindings.caption(KEY_J) + " · " + partner_name()
 	keys[KEY_J].disabled = other == null
-	keys[KEY_O].text = Bindings.caption(KEY_O) + " · " + ("Warten %d s" % ceili(cooldown) if cooldown > 0 else ("2 Brot → 5 Münzen" if other is Vector2i else "2 Brot → 3 Getreide"))
+	keys[KEY_O].text = Bindings.caption(KEY_O) + " · " + ("Warten %d s" % ceili(cooldown) if cooldown > 0 else ("2 Brot → %d Münzen" % bread_price(other) if other is Vector2i else "2 Brot → 3 Getreide"))
 	keys[KEY_O].disabled = other == null or cooldown > 0 or bread < 2
 
 func _draw():

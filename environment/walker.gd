@@ -44,11 +44,10 @@ func dialogue() -> String:
 		return "Bei diesem Wetter bleibe ich in der Nähe der Häuser."
 	if town.nature.daylight < 0.3:
 		return "Siehst du die Glühwürmchen? Gleich mache ich Feierabend."
-	var tips := ["Das Museum kennt Spuren verborgener Kammern. Schau ins Fundbuch.",
-		"Die Händler wechseln um Mitternacht ihre Angebote. Lieferungen bringen mehr als Einzelverkäufe.",
-		"Für Kupfer musst du bis in die mittleren Schichten graben.",
-		"Achte tief im Berg auf den Hinweis »Hohler Klang«. Dort verbirgt sich eine Kammer."]
-	return tips[(code+town.visit)%tips.size()]
+	for house in town.houses:
+		if house.zone == (code/2)%4 and house.shop:
+			return house.greeting()
+	return "An der gestreiften Markise findest du den Handel."
 
 func help_guest():
 	if role != GUEST or helped or town.player.inside != self or is_queued_for_deletion():
@@ -88,7 +87,7 @@ func advance(delta: float):
 	visible = true
 	var animal := role >= HARE
 	var speed := 18.0 if role == MERCHANT else 10.0
-	var radius := 240 if role == MERCHANT else (90 if animal else 32)
+	var radius := 240 if role == MERCHANT else (90 if animal else 18)
 	var sheltered: bool = town.nature.weather == 2 or town.nature.daylight<0.24
 	var near := position.distance_to(town.player.position)
 	var fleeing := animal and near < 46

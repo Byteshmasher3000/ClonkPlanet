@@ -42,6 +42,7 @@ var town_hint := Label.new()
 var factory_auto: Button
 var status := Label.new()
 var grid := GridContainer.new()
+var interior := Control.new()
 var recipe_scroll := ScrollContainer.new()
 var freight: Button
 var vehicle
@@ -121,6 +122,14 @@ func _ready():
 	factory_auto.hide()
 	market_tab = button(heading,"Aufträge",switch_market)
 	market_tab.hide()
+	column.add_child(interior)
+	interior.custom_minimum_size = Vector2(394,86)
+	interior.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interior.hide()
+	interior.draw.connect(func():
+		if is_instance_valid(player.inside) and player.inside.is_in_group("town_houses"):
+			player.inside.draw_room(interior)
+	)
 	status.custom_minimum_size = Vector2(394, 48)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_font_size_override("font_size", 15)
@@ -597,6 +606,10 @@ func nearby():
 				found = node
 				kind = group
 	if not builder.build_mode:
+		var house = world.population.doorway()
+		if house and not found:
+			kind = "markets" if house.shop else "council"
+			return house
 		var speaker = world.population.nearby()
 		if speaker and speaker.global_position.distance_squared_to(player.global_position) < distance:
 			found = speaker
@@ -622,16 +635,21 @@ func enter():
 	world.get_node("BuildManager").build_mode = false
 	door.hide()
 	pickup.hide()
-	title.text = target.caption() if target.is_in_group("locals") else (target.NAMES[target.model] if kind == "factories" else TYPES[kind])
+	interior.visible = target.is_in_group("town_houses")
+	interior.queue_redraw()
+	title.text = target.caption() if interior.visible or target.is_in_group("locals") else (target.NAMES[target.model] if kind == "factories" else TYPES[kind])
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
-	grid.columns = 1 if kind in ["museums","markets"] else 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if kind == "council" else Control.SIZE_SHRINK_BEGIN
+	grid.columns = 1 if kind in ["museums","markets","council"] else 2
 	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	town_hint.visible = kind == "settlements" and target.model == 0
 	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else 252)
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
 	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else 256),125,max_height)) if scrollable else Vector2.ZERO
+	if interior.visible:
+		recipe_scroll.custom_minimum_size = Vector2(438,clampf(bounds.size.y-358,100,158) if target.shop else 96)
 	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
@@ -643,6 +661,9 @@ func enter():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
+		"council":
+			option(KEY_U,"Spenden",target.negotiate.bind(0))
+			option(KEY_I,"Abkommen",target.negotiate.bind(1))
 		"settlements":
 			target.configure(self)
 		"locals":
@@ -732,6 +753,11 @@ func create_market():
 		trade_list.remove_child(child)
 		child.queue_free()
 	var entries: Array = range(market.orders.size()) if orders_open else market.offers.keys()
+	if interior.visible and not orders_open:
+		var goods: Array = player.inside.SPECIALS[player.inside.style]
+		for id in goods:
+			entries.erase(id)
+		entries = goods + entries
 	for key in entries:
 		var id: int = market.orders[key].id if orders_open else key
 		var line := HBoxContainer.new()
@@ -747,7 +773,7 @@ func create_market():
 			entry.deliver.custom_minimum_size.x = 142
 			entry.deliver.add_theme_font_size_override("font_size",14)
 		else:
-			var offer = market.offers[id]
+			var offer = market.quote(player.inside,id)
 			entry.buy = button(line,"Kaufen\n%d" % offer.buy,trade.bind("buy",id,quote_day))
 			entry.sell = button(line,"Verkaufen\n%d" % offer.sell,trade.bind("sell",id,quote_day))
 			for b in [entry.buy,entry.sell]:
@@ -766,6 +792,9 @@ func refresh_market():
 	var nature = world.get_node("Nature")
 	var now: float = nature.clock
 	var note := "Bestand aus Inventar und Lager · Kauf ins Inventar"
+	if interior.visible:
+		var rank: int = world.population.relations[player.inside.zone]
+		note = "%s · %s · %d %%" % [player.inside.RANKS[rank],player.inside.goods_text(),rank*10]
 	if orders_open:
 		note = "Lieferung bis 00:00 · 25 % Zuschlag, aufgerundet"
 	status.text = "●  %d Münzen     ·     Tag %d     ·     %02d:%02d\n%s" % [market.coins,market.day+1,int(nature.hour),int(nature.hour*60)%60,note if trade_message.is_empty() else trade_message]
@@ -782,7 +811,7 @@ func refresh_market():
 			row.deliver.text = "Geliefert" if done else "Liefern · +%d" % job.reward
 			row.deliver.disabled = done or count < job.amount
 		else:
-			var price = market.offers[row.id]
+			var price = market.quote(player.inside,row.id)
 			var change := roundi(100.0*price.sell/market.BASE[row.id])-100
 			row.info.text = "        %s\n        × %d    %+d %%" % [ITEMS[row.id],count,change]
 			row.info.tooltip_text = "Bestand und Abweichung vom Grundpreis"
@@ -939,7 +968,9 @@ func _process(_delta):
 	if not active:
 		var target = nearby()
 		door.visible = target != null
-		if target and target.is_in_group("locals"):
+		if target and target.is_in_group("town_houses"):
+			door.text = Bindings.caption(KEY_W)+(" · Markthalle betreten" if target.shop else " · Rathaus betreten")
+		elif target and target.is_in_group("locals"):
 			door.text = Bindings.caption(KEY_W)+" · "+target.caption()
 		elif target:
 			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind in ["factories","settlements"] else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
@@ -966,6 +997,8 @@ func refresh(b):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
 		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
+		"council":
+			b.council(self)
 		"settlements":
 			b.panel(self)
 		"locals":

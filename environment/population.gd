@@ -2,7 +2,33 @@ extends Node2D
 
 const Walker = preload("res://environment/walker.gd")
 const TOWNS := ["Weidenau","Hellergrund","Kupferhain","Falkenruh"]
+const House = preload("res://environment/town_house.gd")
 var villages := []
+var houses := []
+var relations := [0,0,0,0]
+
+func build_houses():
+	for house in houses:
+		house.free()
+	houses.clear()
+	# Vor die Baumkronen, hinter den Spieler zeichnen.
+	world.move_child(self,-1)
+	for village in villages:
+		for shop in [true,false]:
+			var house := House.new()
+			house.setup(self,village,shop)
+			world.add_child(house)
+			world.move_child(house,get_index())
+			houses.append(house)
+
+func doorway():
+	for house in houses:
+		if absf(player.position.x-house.position.x) <= 12 and dry(int(house.position.x)):
+			house.align_ground()
+			if absf(player.position.y-house.position.y) <= 12:
+				return house
+	return null
+
 var next_visit := 0.0
 var visit := 0
 var elapsed := 0.0
@@ -62,7 +88,7 @@ func spawn(role: int, x: int, code: int):
 
 func generate():
 	var rng := Worlds.generator(world.terrain.map_seed,world.terrain.profile,70)
-	next_visit = nature.clock+rng.randf_range(24,44)
+	next_visit = nature.clock+rng.randf_range(70,115)
 	visit = 0
 	var sites := occupied_sites()
 	var trees := get_tree().get_nodes_in_group("trees")
@@ -77,15 +103,14 @@ func generate():
 		if center < 0:
 			continue
 		villages.append(Vector2i(center,zone))
-		spawn(Walker.VILLAGER,center-34,zone*2)
-		spawn(Walker.VILLAGER,center+34,zone*2+1)
-		spawn(Walker.MERCHANT,center,zone+1)
+		spawn(Walker.VILLAGER,center,zone*2+rng.randi_range(0,1))
+	build_houses()
 	# A trader also covers the starting area, including small starting islands.
 	for x in range(120,50,-1):
 		if dry(x):
 			spawn(Walker.MERCHANT,x,0)
 			break
-	for start in range(90,5800,210):
+	for start in range(90,5800,430):
 		for attempt in 14:
 			var x := start+rng.randi_range(0,170)
 			if dry(x):
@@ -107,12 +132,12 @@ func encounter():
 		var slot := (start+attempt*37)%152
 		var x := roundi(player.position.x)+(55+slot%76)*(1 if slot<76 else -1)
 		if dry(x) and absf(nature.surface[x]-player.position.y)<46 and clear_site(x,48,sites):
-			if speakers.any(func(n): return absf(n.position.x-x)<22):
+			if houses.any(func(h): return absf(h.position.x-x)<28) or speakers.any(func(n): return absf(n.position.x-x)<22):
 				continue
 			var guest = spawn(Walker.GUEST,x,rng.randi_range(0,9999))
 			guest.departure = nature.clock+75
 			visit += 1
-			next_visit = nature.clock+rng.randf_range(100,175)
+			next_visit = nature.clock+rng.randf_range(210,330)
 			return
 
 func _process(delta):
@@ -132,6 +157,9 @@ func _process(delta):
 			continue
 		npc.advance(npc.pending_time)
 		npc.pending_time = 0.0
+	for house in houses:
+		if view.has_point(house.position):
+			house.align_ground()
 	elapsed = 0
 	queue_redraw()
 
@@ -152,7 +180,7 @@ func snapshot() -> Dictionary:
 	for npc in get_children():
 		if not npc.is_queued_for_deletion():
 			people.append([npc.role,npc.home,npc.code,npc.position.x,npc.facing,npc.departure,npc.helped])
-	return {villages=villages.duplicate(),people=people,visit=visit,next=next_visit}
+	return {relations=relations.duplicate(),villages=villages.duplicate(),people=people,visit=visit,next=next_visit}
 
 func valid(data) -> bool:
 	if not data is Dictionary or not data.get("villages") is Array or not data.get("people") is Array:
@@ -160,6 +188,9 @@ func valid(data) -> bool:
 	if data.villages.size()>4 or data.people.size()>64 or not data.get("visit") is int or data.visit<0:
 		return false
 	if not data.get("next") is float or not is_finite(data.next) or data.next<0:
+		return false
+	var ranks = data.get("relations",[0,0,0,0])
+	if not ranks is Array or ranks.size()!=4 or not ranks.all(func(r): return r is int and r in range(3)):
 		return false
 	for v in data.villages:
 		if not v is Vector2i or v.x<70 or v.x>=world.terrain.WIDTH-70 or v.y not in range(4):
@@ -176,6 +207,7 @@ func valid(data) -> bool:
 	return true
 
 func sync(data: Dictionary):
+	relations = data.get("relations",[0,0,0,0]).duplicate()
 	if data.people.size() != get_child_count() or villages != data.villages:
 		restore(data)
 		return
@@ -199,14 +231,29 @@ func sync(data: Dictionary):
 func restore(data: Dictionary):
 	for npc in get_children():
 		npc.free()
+	relations = data.get("relations",[0,0,0,0]).duplicate()
 	villages.clear()
 	if data.is_empty():
 		generate()
 	else:
 		villages = data.villages.duplicate()
+		build_houses()
 		next_visit = data.next
 		visit = data.visit
+		var legacy := not data.has("relations")
+		var animals := 0
+		if legacy:
+			for v in villages:
+				spawn(Walker.VILLAGER,v.x,v.y*2)
 		for a in data.people:
+			if legacy:
+				# Alte Hinweisgeber und Dorfhändler ziehen in die Häuser um.
+				if a[0] == Walker.VILLAGER or (a[0] == Walker.MERCHANT and a[2] != 0):
+					continue
+				if a[0] >= Walker.HARE:
+					animals += 1
+					if animals%2 == 0:
+						continue
 			var npc = spawn(a[0],a[1],a[2])
 			npc.position.x = a[3]
 			npc.position.y = nature.surface[roundi(a[3])]
@@ -222,39 +269,9 @@ func _draw():
 	for v in villages:
 		if v.x<view.position.x-90 or v.x>view.end.x+90:
 			continue
-		var snowy: bool = world.terrain.biome(v.x)==3
-		for side in [-1,1]:
-			var x: int = v.x+side*35
-			if not dry(x):
-				continue
-			var y: int = nature.surface[x]
-			for j in range(x-24,x+25):
-				y = mini(y,nature.surface[j])
-			draw_set_transform(Vector2(x,y))
-			var roof: Color = [Color("#ac5033"),Color("#31747a"),Color("#8d4148"),Color("#42628a")][(v.y+int(side>0))%4]
-			var h := 29 if side<0 else 37
-			for j in range(-23,24):
-				draw_line(Vector2(j,0),Vector2(j,clampi(nature.surface[x+j]-y,0,28)),Color("#584336"),1)
-			draw_rect(Rect2(-23,-h,46,h),Color("#e7ba77"))
-			for j in [-22,-7,5,20]:
-				draw_rect(Rect2(j,-h,3,h),Color("#6c4335"))
-			draw_rect(Rect2(-5,-19,10,19),Color("#493237"))
-			draw_circle(Vector2(2,-9),1,Color.GOLD)
-			for j in [-14,14]:
-				draw_rect(Rect2(j-5,-21,10,12),Color("#573733"))
-				draw_rect(Rect2(j-4,-20,8,9),Color("#ffce68") if nature.daylight<0.7 else Color("#6095a3"))
-				draw_line(Vector2(j,-20),Vector2(j,-11),Color("#563531"),1)
-			draw_rect(Rect2(10,-h-16,6,14),Color("#804b40"))
-			for j in 4:
-				var t := fposmod(nature.clock*0.28+j*0.25,1.0)
-				draw_circle(Vector2(13-t*(8+nature.wind*12)+2*sin(t*8),-h-17-t*21),2+t*3,Color(0.82,0.86,0.91,0.45*(1-t)))
-			draw_colored_polygon([Vector2(-28,-h),Vector2(0,-h-17),Vector2(28,-h)],roof)
-			for edge in [-28,28]:
-				draw_line(Vector2(edge,-h),Vector2(0,-h-17),Color("#ecfaff") if snowy else roof.lightened(0.24),3)
-			draw_rect(Rect2(-27,-h,54,3),Color("#5e3931"))
-			draw_set_transform(Vector2.ZERO)
 		if dry(v.x):
 			var p := Vector2(v.x,nature.surface[v.x])
-			draw_line(p,p+Vector2.UP*44,Color("#714128"),3)
-			draw_rect(Rect2(p-Vector2(28,46),Vector2(56,12)),Color("#613722"))
-			draw_string(ThemeDB.fallback_font,p-Vector2(28,37),TOWNS[v.y],HORIZONTAL_ALIGNMENT_CENTER,56,8,Color("#ffe498"))
+			draw_line(p,p+Vector2.UP*52,Color("#714128"),3)
+			draw_rect(Rect2(p-Vector2(29,55),Vector2(58,14)),Color("#cf9654"))
+			draw_rect(Rect2(p-Vector2(28,54),Vector2(56,12)),Color("#613722"))
+			draw_string(ThemeDB.fallback_font,p-Vector2(28,45),TOWNS[v.y],HORIZONTAL_ALIGNMENT_CENTER,56,8,Color("#ffe498"))

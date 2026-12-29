@@ -528,7 +528,7 @@ func check_building_distance() -> bool:
 	# mehreren Gruppen registriert sind.
 	var checked: Dictionary = {}
 
-	for group_name in ["buildings", "coal_power_plants", "wind_turbines"]:
+	for group_name in ["buildings", "coal_power_plants", "wind_turbines", "town_houses"]:
 
 		for building in get_tree().get_nodes_in_group(group_name):
 
@@ -542,7 +542,7 @@ func check_building_distance() -> bool:
 				- preview_position.x
 			)
 
-			var clearance := 55
+			var clearance := 28 if building.is_in_group("town_houses") else 55
 			if building.is_in_group("defenses"):
 				clearance = building.WIDTHS[building.model]+1
 

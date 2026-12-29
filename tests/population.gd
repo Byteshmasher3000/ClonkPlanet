@@ -26,11 +26,61 @@ func run():
 	var nature = $"../Nature"
 	print("Villages ",population.villages)
 	assert(not population.villages.is_empty())
-	var trader = population.get_child(2)
+	var trader = population.get_children().filter(func(a): return a.role == Walker.MERCHANT)[0]
 	var resident = population.get_child(0)
 	assert(trader.role == Walker.MERCHANT and resident.role == Walker.VILLAGER)
-	player.position = trader.position+Vector2(-17,0)
+	assert(population.houses.size() == population.villages.size()*2)
+	assert(population.get_children().filter(func(a): return a.role >= Walker.HARE).size() <= 14)
+	var market = population.houses[0]
+	var council = population.houses[1]
+	for house in population.houses:
+		if house.shop:
+			player.position = house.position
+			await preview("town_"+str(house.style))
+	player.position = market.position
 	await preview("village")
+	rooms.enter()
+	assert(player.inside == market and rooms.interior.visible and not player.visible)
+	await preview("hall")
+	rooms.switch_market()
+	var job = world.market.orders[0]
+	var depot = get_tree().get_first_node_in_group("warehouses")
+	assert(depot.change_stock(job.id,job.amount))
+	rooms.trade_rows[0].deliver.pressed.emit()
+	assert(population.relations[market.zone] == 1)
+	rooms.leave()
+	player.position = council.position
+	rooms.enter()
+	assert(player.inside == council and rooms.kind == "council")
+	await preview("council")
+	var balance = world.market.coins
+	rooms.keys[KEY_I].pressed.emit()
+	council.negotiate(1)
+	assert(population.relations[market.zone] == 2 and world.market.coins == balance-council.COST)
+	rooms.leave()
+	player.position = market.position
+	rooms.enter()
+	var id = market.SPECIALS[market.style][0]
+	var quote = world.market.quote(market,id)
+	assert(quote.buy < world.market.offers[id].buy and quote.buy >= quote.sell)
+	balance = world.market.coins
+	assert(rooms.trade_rows[0].id == id)
+	rooms.trade_rows[0].buy.pressed.emit()
+	assert(world.market.coins == balance-quote.buy)
+	rooms.trade("sell",id,world.market.day)
+	rooms.leave()
+	if population.houses.size() >= 4:
+		var second = population.houses[3]
+		player.position = second.position
+		rooms.enter()
+		assert(player.inside == second)
+		var gift = second.GIFTS[second.style]
+		var material = gift.keys()[0]
+		assert(depot.change_stock(material,gift[material]))
+		var before = depot.get_stock(material)
+		rooms.keys[KEY_U].pressed.emit()
+		assert(population.relations[second.zone]==1 and depot.get_stock(material)==before-gift[material])
+		rooms.leave()
 	player.position = trader.position
 	rooms.enter()
 	assert(player.inside == trader and player.visible and rooms.kind == "markets")
@@ -45,6 +95,7 @@ func run():
 	rooms.enter()
 	assert(rooms.kind == "locals" and not rooms.status.text.is_empty())
 	rooms.leave()
+	player.position = Vector2(300,nature.surface[300])
 	population.encounter()
 	var guest = population.get_child(-1)
 	assert(guest.role == Walker.GUEST)
@@ -76,5 +127,13 @@ func run():
 	updated.people.pop_back()
 	population.sync(updated)
 	assert(population.snapshot() == updated)
+	updated.relations[0] = 3
+	assert(not population.valid(updated))
+	updated.erase("relations")
+	updated.people.append([Walker.MERCHANT,1000,1,1000.0,1,0.0,false])
+	assert(population.valid(updated))
+	population.restore(updated)
+	assert(population.relations == [0,0,0,0])
+	assert(population.get_children().filter(func(a): return a.role == Walker.MERCHANT).size()==1)
 	print("PASS population")
 	get_tree().quit()

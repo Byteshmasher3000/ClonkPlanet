@@ -26,7 +26,10 @@ func run():
 	var terrain = $"../Terrain"
 	var rooms = $"../HUD".rooms
 	var n = $"../Nature"
-	var base := 1350
+	# Die fünf Testgebäude dürfen keinen generierten Ort überbauen.
+	var base := 820
+	if world.population.houses.any(func(h): return h.position.x < 1370):
+		base = 1570
 	for x in range(base-240,base+560):
 		for y in range(250,520):
 			terrain.set_terrain_material(x,y,terrain.MaterialType.GRAS if y == 250 else terrain.MaterialType.ERDE)
@@ -88,6 +91,10 @@ func run():
 	if not world.population.villages.is_empty():
 		home.choose_partner()
 		assert(home.partner() is Vector2i)
+		var zone = home.partner().y
+		world.population.relations[zone] = 2
+		assert(home.bread_price(home.partner())==8)
+		world.population.relations[zone] = 0
 		var coins = world.market.coins
 		home.trade()
 		assert(world.market.coins == coins+5)

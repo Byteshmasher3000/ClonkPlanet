@@ -211,7 +211,29 @@ Beim Abriss eines Wohnhauses gehen seine Vorräte und die Belegschaft verloren.
 
 ## Siedlungen und Begegnungen
 
-Auf trockenem Boden können bis zu vier kleine Dörfer entstehen. Die Häuser sind Kulisse. Mit **W** sprichst du Bewohner und wandernde Händler an, mit **Esc** gehst du weiter. Bei den Händlern gelten dieselben Tagespreise und Aufträge wie am Handelsposten. Nachts und bei Sturm ziehen sich die Bewohner zu ihren Häusern zurück. Hasen und Füchse fliehen, wenn du näher kommst.
+Auf trockenem Boden entstehen bis zu vier Siedlungen. Mit **W** vor der Tür öffnest
+du die Innenansicht eines Hauses, mit **Esc** gehst du wieder hinaus. Mit **W**
+kannst du auch Ortskundige, Wanderhändler und Reisende ansprechen.
+
+| Ortstyp | Spezialitäten | Spende im Rathaus |
+| --- | --- | --- |
+| Holzfällerdorf | Holz und Bretter | 3 Stein |
+| Bergstadt | Kohle und Eisenerz | 3 Holz |
+| Handelsstadt | Kupfer und Kupferbarren | 4 Bretter |
+| Bergfestung | Stein und Ziegel | 2 Kohle |
+
+In der **Markthalle** unter der gestreiften Markise stehen die Spezialitäten oben.
+Tagespreise und Aufträge gelten weltweit. Die erste Lieferung in einer Markthalle
+schließt Freundschaft mit diesem Ort. Alternativ spendest du im **Rathaus**
+unter der Fahne mit **U** Baumaterial. Freunde erhalten 10 % Rabatt auf die
+örtlichen Spezialitäten. Mit **I** schließt du für 20 Münzen ein Handelsabkommen.
+Der Rabatt steigt auf 20 % (auf ganze Münzen gerundet) und deine Wohnhäuser
+bekommen für 2 Brot beim Handel mit diesem Ort 8 statt 5 Münzen.
+Die Beziehung zu jedem Ort wird getrennt gespeichert.
+
+Neue Welten haben einen Wanderhändler im Startgebiet und einen Ortskundigen
+pro Siedlung. Bei Nacht und Sturm bleiben sie in der Nähe ihrer Ausgangspunkte.
+Hasen und Füchse fliehen, wenn du näher kommst.
 
 Reisende mit einem **!** brauchen unterwegs Hilfe. Sprich sie mit **W** an und liefere die angezeigten Materialien mit **U** für eine einmalige Münzbelohnung. Nach 75 Sekunden ziehen sie weiter, ein laufendes Gespräch wartet auf dich. Der Spielstand merkt sich Dörfer, Figuren und erledigte Gesuche.
 
