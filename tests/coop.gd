@@ -5,6 +5,7 @@ extends Node
 var host := false
 var started := 0
 var phase := 0
+var next_report := 0
 var before := 0
 var crate
 var original := 0
@@ -21,6 +22,7 @@ func run():
 		get_tree().quit()
 		return
 	if host:
+		get_parent().rules.mode = get_parent().rules.COOP
 		lan.hud.open_menu()
 		lan.open_menu()
 		assert(lan.panel.visible)
@@ -40,7 +42,10 @@ func run():
 func _process(_delta):
 	if not started:
 		return
-	if Time.get_ticks_msec()-started > 45000:
+	if Time.get_ticks_msec() > next_report:
+		next_report = Time.get_ticks_msec()+10000
+		print("LAN standby ",phase," ",lan.sequence," ",lan.confirmed," ",lan.ready_peer," ",lan.remote," ",lan.status.text)
+	if Time.get_ticks_msec()-started > 100000:
 		print("TIMEOUT ",phase," ",lan.sequence," ",lan.confirmed," ",lan.status.text)
 		get_tree().quit(2)
 		return
@@ -56,6 +61,8 @@ func _process(_delta):
 			$"../Water".add_water(400,81)
 			crate = get_tree().get_first_node_in_group("warehouses")
 			crate.stored_wood = 7
+			crate.stored_planks = 2
+			crate.stored_coal = 1
 			get_parent().spawn_item(1,Vector2(490,120))
 			lan.guest.position = Vector2(700,terrain.surface_height(700)-1)
 			lan.guest.position.y = get_parent().find_surface(700)-1
@@ -63,7 +70,7 @@ func _process(_delta):
 			get_parent().spawn_item(1,lan.guest.position + Vector2.UP*13)
 			before = lan.player.earth_buffer
 			phase = 1
-		elif phase == 1 and (lan.player.earth_buffer != before or lan.player.count_items(7)>0):
+		elif phase == 1 and crate.stored_planks == 0 and (lan.player.earth_buffer != before or lan.player.count_items(7)>0):
 			assert(lan.guest.position.x > 701)
 			assert(lan.player.count_items(1) == gold + 1)
 			crate.stored_wood = 9
@@ -89,5 +96,9 @@ func _process(_delta):
 			get_tree().quit()
 		else:
 			assert(store.stored_wood == 7)
+			assert(get_parent().rules.mode == get_parent().rules.COOP)
+			if phase == 1:
+				lan.request_build.rpc_id(1,lan.guest_builder.BuildingType.STOLLEN,lan.guest.position+Vector2.UP*60)
+				phase = 2
 			lan.control.rpc_id(1,34,0,Vector2(18,1))
 

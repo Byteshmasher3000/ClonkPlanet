@@ -932,7 +932,7 @@ func refresh(b):
 			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\nAusbau: %s" % [count,b.CAPACITY,total,capacity,b.worker.action,upgrade.tooltip_text]
 			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
 			empty_labels[0].visible = empty
-			empty_labels[1].visible = total == 0
+			empty_labels[1].visible = total == 0 and not supply.unlimited
 			keys[KEY_F].disabled = empty or count >= b.CAPACITY
 			for i in ITEMS.size():
 				var amount = player.count_items(i)
@@ -944,7 +944,9 @@ func refresh(b):
 				stock.visible = supply.count(i) > 0
 				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), supply.count(i)]
 				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
-				stock.disabled = b.get_stock(i) == 0 or player.slot_for(i) < 0
+				if supply.unlimited:
+					stock.text = "    %s  ∞" % ITEMS[i]
+				stock.disabled = (b.get_stock(i) == 0 and not supply.unlimited) or player.slot_for(i) < 0
 		"hydro":
 			status.text = "%d / %d E · Wasser am Rad rechts erforderlich" % [b.current_power, 120 if builder.world.research.level >= 5 else 80]
 		"factories":

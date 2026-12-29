@@ -295,7 +295,8 @@ var peace_toggle := CheckButton.new()
 func sync_combat():
 	peace_toggle.set_pressed_no_signal(get_parent().combat.peaceful)
 	peace_toggle.text = "Friedlich" if get_parent().combat.peaceful else "Kämpfe aktiv"
-	peace_toggle.disabled = get_parent().get_node("Coop").joining
+	var rules = get_parent().rules
+	peace_toggle.disabled = get_parent().get_node("Coop").joining or (rules.mode in [rules.SURVIVAL,rules.DEFENSE] and not rules.winner)
 
 func create_save_menu() -> void:
 	save_menu.layer = 100
@@ -354,7 +355,7 @@ func create_save_menu() -> void:
 		sync_combat()
 	)
 	var coop := Button.new()
-	coop.text = "LAN-Koop"
+	coop.text = "LAN-Spiel"
 	style_button(coop)
 	coop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL

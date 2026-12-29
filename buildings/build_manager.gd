@@ -78,8 +78,13 @@ func required_level(id: int) -> int:
 func device_level(id: int) -> int:
 	return 2 if id == Item.ItemType.EIMER else 4
 
+var side := 0
+
+func plan_cost(plan: int) -> Dictionary:
+	return {} if world.rules.free_plan(plan,side) else PLANS[plan][1]
+
 func costs() -> Dictionary:
-	return PLANS[selected_building][1]
+	return plan_cost(selected_building)
 
 
 const BUILD_REACH = 100.0
@@ -267,6 +272,8 @@ func get_half_width() -> int:
 func get_cost_text() -> String:
 	var labels := PackedStringArray()
 	var recipe := costs()
+	if recipe.is_empty():
+		return "Wettbau · kostenlos"
 	for id in recipe:
 		labels.append("%s %d/%d" % [preload("res://buildings/warehouse.gd").ITEM_NAMES[id], stock.count(id), recipe[id]])
 	return "  ·  ".join(labels)
@@ -639,6 +646,7 @@ func place_building():
 		return
 
 	stock.consume(costs())
+	world.rules.built(selected_building,side)
 	build_mode = selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE, BuildingType.BAND]
 	can_build = false
 

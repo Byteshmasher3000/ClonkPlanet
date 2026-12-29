@@ -25,6 +25,26 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Spielmodi
+
+Wähle im Hauptmenü links neben dem Seed den Spielmodus und darüber die Welt.
+Ein Spielstand bringt seinen eigenen Modus und Fortschritt mit. Spielstände
+ohne Modusdaten bleiben im freien Spiel.
+
+| Modus | Spielregeln |
+| --- | --- |
+| Freies Spiel | Bisherige Regeln mit frei wählbarem Kampfmodus. |
+| Sandbox | Alle Technologien, kostenloser Bau, Herstellung und Reparaturen. Im Lager kannst du auch bei leerem Bestand Gegenstände entnehmen. |
+| Überleben | Kämpfe sind aktiv. Unwetter beschleunigen den Hunger. Bei 60 % Sättigung verbrauchst du automatisch eine der drei Startrationen, danach Brot im nächstgelegenen Wohnhaus innerhalb von 640 Pixeln. Bei 0 % verlierst du Lebenspunkte. |
+| Wirtschaft | Die erste Messung mit mindestens 500 Münzen im Geldbeutel gewinnt. Handel und Aufträge helfen beim Aufbau des Vermögens. |
+| Kampagne | Baue ein Wohnhaus, erreiche Handwerk und wirb eine Arbeitskraft an, lagere zwei Brote in einem Wohnhaus und erreiche Industrie mit 150 Münzen. Jede Mission bringt 15 Münzen. |
+| Verteidigung | Du beginnst mit Schwert und Handwerk. Nach 45 Sekunden folgt der erste Angriff. Zwischen den sechs Wellen liegen jeweils 20 Sekunden. In der letzten Welle erscheint ein Hauptmann. |
+| LAN · Kooperation | Gemeinsames Bauen mit Inventar und Lagern des Hosts. |
+| LAN · Wettbau | Wer zuerst Wohnhaus, Bauernhof und Getreidefeld errichtet, gewinnt. Jeder dieser drei Pläne ist für jede Seite einmal kostenlos, sobald beide verbunden sind. Die Wertung erfasst abgeschlossene Bauten. Die übrige Wirtschaft bleibt gemeinsam. |
+
+Nach einem Sieg kannst du weiterspielen. Die LAN-Modi öffnen bei einem
+Neustart direkt das Verbindungsmenü.
+
 ## Sprengen, Wasserdruck und Brandschutz
 
 Öffne **B → Sprengen & Löschen**. Wähle einen Plan und platziere ihn mit
@@ -97,7 +117,7 @@ wie das Holzwerkzeug. Roboter erhöhen das Produktionstempo um 50 %.
 
 ## Gegner und Verteidigung
 
-Neue Welten und ältere Spielstände beginnen **friedlich**. Öffne **Esc**
+Im freien Spiel beginnen neue Welten **friedlich**. Überleben und Verteidigung starten mit aktiven Kämpfen. Öffne **Esc**
 und schalte **Friedlich** aus, um Angriffe zuzulassen. Nach dem Einschalten
 der Kämpfe hat das Team 25 Sekunden Vorbereitungszeit. Zurück zu „Friedlich“
 entfernt Gegner und Pfeile sofort. Ausrüstung und Verteidigungsbauten bleiben
@@ -270,22 +290,24 @@ Im Pausenmenü (**Esc**) stehen Welttyp und Seed. Der Seed wird mitgespeichert.
 zur Auswahl zurückkehren. Speichere vorher manuell, wenn du den Fortschritt
 behalten möchtest. Spielstände ohne Welttyp werden als Mischwelt geladen.
 
-## LAN-Koop · Option F
+## LAN-Spiel für zwei Personen
 
 Zwei PCs mit derselben Spielversion im vertrauten lokalen Netzwerk verwenden.
 Die Verbindung läuft über UDP-Port 28741 ohne Passwort und Verschlüsselung.
 Keine Portweiterleitung ins Internet einrichten.
 
-1. **Host** öffnet die gewünschte Welt und wählt **Esc → LAN-Koop → Diese Welt freigeben**.
+1. **Host** öffnet die gewünschte Welt und wählt **Esc → LAN-Spiel → Diese Welt freigeben**.
    Die eigene IPv4-Adresse steht im LAN-Menü. Bei mehreren Adressen die des gemeinsamen Netzes verwenden.
-2. **Gast** startet das Spiel, öffnet **Esc → LAN-Koop**, trägt die IPv4-Adresse des Hosts ein
+2. **Gast** startet das Spiel, öffnet **Esc → LAN-Spiel**, trägt die IPv4-Adresse des Hosts ein
    und klickt auf **Beitreten**. Die lokale Welt des Gasts pausiert.
 3. Beide spielen mit eigener Kamera und eigenen Lebenspunkten. Die türkise Figur mit
    Pfeil ist der Gast. **A/D** bewegt, **Leertaste** springt, **W/S** schwimmt.
    **1/2/3** wählen Schaufel, Spitzhacke und Axt. Linke Maustaste zum Arbeiten halten.
    Die lokal eingestellte Tastenbelegung gilt auch beim Gast.
 4. Beide sammeln beim Darüberlaufen für das Inventar des Hosts. Abbaufortschritt
-   zählt gemeinsam. Der Host verwaltet Inventar, Lager, Bau, Fahrzeuge und Produktion.
+   zählt gemeinsam. Beide bauen mit **B**. Der Gast wechselt mit dem Mausrad den Plan,
+   platziert ihn mit Linksklick und beendet den Baumodus mit Rechtsklick oder **B**.
+   Der Host verwaltet Inventar, Lager, Fahrzeuge und Produktion.
    Seine Pause stoppt die Welt für beide. Der Gast öffnet mit **Esc** nur sein LAN-Menü.
 5. **Verbindung beenden** bringt den Gast zur vorherigen lokalen Welt zurück.
    Der Host kann weiterspielen oder im LAN-Menü die Freigabe beenden.

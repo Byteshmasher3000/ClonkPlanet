@@ -5,6 +5,8 @@ const INK := Color("#112735")
 const LIGHT := Color("#e8f4f3")
 const SKIES := ["#6cb9cd","#7399c5","#eeac63","#45b8c2","#e68056","#819ac9"]
 const LAND := ["#518757","#cae6f4","#d98b42","#18638a","#a84931","#426c63"]
+const Modes = preload("res://gameplay/game_modes.gd")
+var modes := OptionButton.new()
 var cards: Array[Button] = []
 var slots := OptionButton.new()
 var load_button := Button.new()
@@ -53,6 +55,14 @@ func _ready():
 		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		heading.add_theme_color_override("font_color",GOLD)
 		heading.add_theme_font_size_override("font_size",13)
+	style_button(modes)
+	for i in Modes.NAMES.size():
+		modes.add_item(Modes.NAMES[i],i)
+		modes.get_popup().set_item_tooltip(i,Modes.DETAILS[i])
+	modes.item_selected.connect(func(id):
+		detail.text = Modes.DETAILS[id]
+		modes.tooltip_text = detail.text
+	)
 	add_child(seed_input)
 	seed_input.placeholder_text = "Seed · leer für Zufall"
 	seed_input.tooltip_text = "Zahl von 0 bis 2147483647. Gleicher Welttyp und Seed ergeben dieselbe Startkarte."
@@ -117,10 +127,12 @@ func arrange():
 		cards[i].size = Vector2(w,123)
 	detail.position = Vector2(left,top+355)
 	detail.size.x = width
-	seed_input.position = Vector2(size.x/2-294,top+389)
-	seed_input.size = Vector2(246,46)
-	start.position = Vector2(size.x/2-34,top+389)
-	start.size = Vector2(328,46)
+	modes.position = Vector2(left,top+389)
+	modes.size = Vector2(width*0.32,46)
+	seed_input.position = Vector2(left+width*0.32+10,top+389)
+	seed_input.size = Vector2(width*0.31-20,46)
+	start.position = Vector2(left+width*0.63,top+389)
+	start.size = Vector2(width*0.37,46)
 	slots.position = Vector2(left,top+466)
 	slots.size = Vector2(width-268,40)
 	load_button.position = Vector2(left+width-256,top+466)
@@ -147,6 +159,7 @@ func launch(saved: bool):
 		detail.text = "Seed von 0 bis 2147483647 eingeben oder das Feld leer lassen."
 		seed_input.grab_focus()
 		return
+	modes.disabled = true
 	seed_input.editable = false
 	busy = true
 	start.text = "Spielstand wird geladen …" if saved else "Welt wird erzeugt …"
@@ -156,6 +169,7 @@ func launch(saved: bool):
 	await get_tree().process_frame
 	Worlds.pending = {}
 	if not saved:
+		Worlds.game_mode = modes.selected
 		Worlds.choose(choice,input.to_int() if not input.is_empty() else -1)
 	if saved:
 		Worlds.pending = SaveManager.read_slot(SaveManager.slot_path(slots.get_selected_id()))

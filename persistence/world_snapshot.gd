@@ -80,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"rules": world.rules.snapshot(),
 		"charges": world.hazards.charges.duplicate(true),
 		"research": world.research.level,
 		"combat": world.combat.snapshot(),
@@ -223,6 +224,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if not world.rules.valid(state.get("rules",{})):
+		return false
 	if not world.hazards.valid(state.get("charges",[])):
 		return false
 	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5]:
@@ -438,6 +441,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.hazards.restore(state.get("charges",[]))
 	world.research.level = state.get("research", 4)
 	world.combat.restore(state.get("combat",{}))
+	world.rules.restore(state.get("rules",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true
 	var player = world.get_node("Player")

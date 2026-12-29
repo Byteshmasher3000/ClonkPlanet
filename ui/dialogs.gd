@@ -223,9 +223,12 @@ func open_build():
 			b.disabled = true
 			b.text += " · Stufe %d" % required
 			b.add_theme_color_override("font_disabled_color", hud.MUTED)
-		for item in plan[1]:
+		var recipe: Dictionary = builder.plan_cost(id)
+		if recipe.is_empty():
+			b.text += "\nWettbau · kostenlos"
+		for item in recipe:
 			b.text += "\n%s  %d/%d" % [hud.rooms.ITEMS[item], builder.stock.count(item), plan[1][item]]
-		if not builder.stock.enough(plan[1]):
+		if not builder.stock.enough(recipe):
 			b.add_theme_color_override("font_color", hud.GOLD)
 
 func filter_plans(_value = null):
@@ -236,7 +239,7 @@ func filter_plans(_value = null):
 	var count := 0
 	for b in list.get_children():
 		var id = b.get_meta("plan")
-		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.PLANS[id][1])))
+		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
 		count += int(b.visible)
 	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
 	list.get_parent().scroll_vertical = 0

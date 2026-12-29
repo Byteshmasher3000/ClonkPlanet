@@ -335,6 +335,8 @@ func overlaps_item(x: int, y: int) -> bool:
 
 # Material verbrauchen
 func consume_material(material: int) -> bool:
+	if world.rules.mode == world.rules.SANDBOX:
+		return material in [terrain.MaterialType.ERDE,terrain.MaterialType.STEIN,terrain.MaterialType.ZIEGEL]
 
 	match material:
 

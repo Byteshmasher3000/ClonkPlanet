@@ -17,6 +17,7 @@ const KEEPS := [920,1750,2550,3390,4420,5480]
 const THEMES := [OCEAN, WEST, KNIGHTS]
 const MAX_SEED := 2147483647
 var map_seed := -1
+var game_mode := 0
 var selected := MIXED
 var variation := 0
 var pending := {}
@@ -39,6 +40,7 @@ func valid_profile(state: Dictionary) -> bool:
 	return id is int and id in range(NAMES.size()) and offset is int and offset >= 0 and offset < 10000 and value is int and value >= -1 and value <= MAX_SEED
 
 func return_to_menu():
+	game_mode = 0
 	pending = {}
 	selected = MIXED
 	map_seed = -1

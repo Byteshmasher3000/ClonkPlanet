@@ -5,16 +5,24 @@ var player
 var depots: Array
 var available := {}
 
+var unlimited := false
 var use_inventory: bool
 
 func _init(owner, origin: Vector2, include_inventory := true):
 	use_inventory = include_inventory
 	player = owner
+	var world = player.get_parent()
+	if world and "rules" in world:
+		unlimited = world.rules.mode == world.rules.SANDBOX
+		if player == world.get_node("Coop").guest:
+			player = world.get_node("Player")
 	depots = player.get_tree().get_nodes_in_group("warehouses").filter(func(d): return not d.is_queued_for_deletion())
 	depots.sort_custom(func(a, b): return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
 
 
 func count(id: int) -> int:
+	if unlimited:
+		return 999999
 	if not available.has(id):
 		var total: int = player.count_items(id) if use_inventory else 0
 		for depot in depots:
@@ -33,6 +41,8 @@ func enough(recipe: Dictionary) -> bool:
 func fits_after_crafting(recipe: Dictionary, output: int) -> bool:
 	if player.slot_for(output) >= 0:
 		return true
+	if unlimited:
+		return false
 	# consume_items leert die Stapel in Inventarreihenfolge.
 	var left := recipe.duplicate()
 	for stack in player.inventory:
@@ -44,6 +54,8 @@ func fits_after_crafting(recipe: Dictionary, output: int) -> bool:
 
 
 func consume(recipe: Dictionary) -> bool:
+	if unlimited:
+		return true
 	available.clear()
 	if not enough(recipe):
 		return false

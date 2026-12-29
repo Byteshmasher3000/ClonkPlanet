@@ -360,13 +360,14 @@ func repair_nearest_building(building = null):
 		material_type
 	)
 
-	if not is_instance_valid(warehouse):
+	var unlimited: bool = world.rules.mode == world.rules.SANDBOX
+	if not unlimited and not is_instance_valid(warehouse):
 
 		show_missing_repair_material(material_type)
 		return
 
 	# Nur nach erfolgreicher Abbuchung reparieren.
-	if not warehouse.change_stock(material_type, -1):
+	if not unlimited and not warehouse.change_stock(material_type, -1):
 		show_missing_repair_material(material_type)
 		return
 

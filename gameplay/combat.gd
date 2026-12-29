@@ -72,7 +72,7 @@ func free_at(p: Vector2, height: int) -> bool:
 	return true
 
 func send_wave():
-	var underground: bool = player.position.y > 770
+	var underground: bool = player.position.y > 770 and world.rules.mode != world.rules.DEFENSE
 	var night: bool = nature.hour < 6 or nature.hour >= 20
 	var kind := RAIDER
 	if underground:
@@ -83,7 +83,10 @@ func send_wave():
 		kind = BAT
 	var count := foes.size()
 	var side := 1 if player.position.x < 300 else (-1 if player.position.x > terrain.WIDTH-300 or wave%2 else 1)
-	for i in (1 if kind == GUARDIAN else 3):
+	var size := 1 if kind == GUARDIAN else 3
+	if world.rules.mode == world.rules.DEFENSE:
+		size = 3 + wave
+	for i in size:
 		for attempt in 16:
 			var x := roundi(player.position.x)+side*(190+i*25-attempt*7)
 			if x < 10 or x >= terrain.WIDTH-10:
@@ -107,6 +110,8 @@ func send_wave():
 			cave_visits += 1
 		announce("%s in der Nähe!" % NAMES[kind])
 		delay = 85.0 if kind >= GUARDIAN else 54.0
+		if world.rules.mode == world.rules.DEFENSE:
+			delay = 20.0
 	else:
 		delay = 8.0
 
@@ -318,8 +323,11 @@ func _physics_process(delta):
 		actors.append(partner)
 	for i in actors.size():
 		controls(actors[i],i,dt)
-	delay -= dt
-	if delay <= 0 and not player.is_dead and not is_instance_valid(player.inside):
+	var siege: bool = world.rules.mode == world.rules.DEFENSE
+	var waiting: bool = siege and (not foes.is_empty() or wave >= world.rules.WAVES)
+	if not waiting:
+		delay -= dt
+	if not waiting and delay <= 0 and not player.is_dead and (siege or not is_instance_valid(player.inside)):
 		send_wave()
 	var structures := get_tree().get_nodes_in_group("defenses")
 	defend(dt,structures)
@@ -327,7 +335,7 @@ func _physics_process(delta):
 	for enemy in foes:
 		if enemy.hp > 0:
 			advance(enemy,dt,actors,structures)
-	foes = foes.filter(func(e): return e.hp > 0 and e.pos.y < terrain.HEIGHT and actors.any(func(a): return a.position.distance_to(e.pos)<850))
+	foes = foes.filter(func(e): return e.hp > 0 and e.pos.y < terrain.HEIGHT and (siege or actors.any(func(a): return a.position.distance_to(e.pos)<850)))
 	queue_redraw()
 
 func snapshot() -> Dictionary:

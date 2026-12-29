@@ -151,6 +151,8 @@ func consume_slot(slot: int):
 
 
 func consume_items(type: int, amount: int) -> bool:
+	if world.rules.mode == world.rules.SANDBOX:
+		return true
 	if count_items(type) < amount:
 		return false
 	for i in inventory.size():
@@ -563,6 +565,8 @@ func die():
 
 # Wiederbelebung
 func respawn():
+	if not partner and world.rules.mode == world.rules.SURVIVAL:
+		world.rules.hunger = maxf(35,world.rules.hunger)
 	oxygen = MAX_OXYGEN
 	swimming = false
 	head_underwater = false

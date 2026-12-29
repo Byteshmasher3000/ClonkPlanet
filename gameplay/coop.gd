@@ -8,6 +8,8 @@ var hosting := false
 var joining := false
 var remote := 0
 var guest
+var guest_builder
+var build_cooldown := 0.0
 var backup := {}
 var replicas := {}
 var ground := {}
@@ -67,12 +69,12 @@ func setup_ui():
 	margin.add_child(box)
 	box.add_theme_constant_override("separation",10)
 	var title := Label.new()
-	title.text = "LAN-Koop   /   2 Spieler"
+	title.text = "LAN-Spiel   /   2 Spieler"
 	title.add_theme_font_size_override("font_size",22)
 	title.add_theme_color_override("font_color",hud.GOLD)
 	box.add_child(title)
 	var info := Label.new()
-	info.text = "Nur im vertrauten Netzwerk · UDP %d\nHost baut und speichert. Beide sammeln und graben." % PORT
+	info.text = "Nur im vertrauten Netzwerk · UDP %d\nBeide bauen mit B. Gast wechselt Pläne per Mausrad.\nDer Host speichert die gemeinsame Welt." % PORT
 	box.add_child(info)
 	var ips := PackedStringArray()
 	for ip in IP.get_local_addresses():
@@ -171,8 +173,20 @@ func spawn_partner():
 	guest.spawn_position = player.spawn_position
 	world.add_child(guest)
 	guest.position = player.position
+	guest_builder = preload("res://buildings/build_manager.gd").new()
+	guest_builder.name = "GuestBuilder"
+	world.add_child(guest_builder)
+	guest_builder.player = guest
+	guest_builder.side = 1
+	guest_builder.set_process(false)
+	guest_builder.set_process_input(false)
+	guest_builder.selected_building = guest_builder.BuildingType.WOHNHAUS
+	guest_builder.visible = joining
 
 func connected(id: int):
+	# Während eine große Karte aufgebaut wird, kann der Gast kurz keine Pakete bestätigen.
+	if peer and peer.get_peer(id):
+		peer.get_peer(id).set_timeout(32,30000,90000)
 	if not hosting or remote:
 		return
 	print("LAN: Gast verbunden")
@@ -200,6 +214,9 @@ func failed():
 		finish("Verbindung verloren oder Host nicht erreichbar.")
 
 func remove_partner():
+	if is_instance_valid(guest_builder):
+		guest_builder.free()
+	guest_builder = null
 	remote = 0
 	ready_peer = false
 	if is_instance_valid(guest):
@@ -298,7 +315,38 @@ func control(mask: int, selected: int, offset: Vector2):
 	guest.selected_slot = selected
 	silence = 0
 
+@rpc("any_peer","call_remote","reliable")
+func request_build(plan: int, point: Vector2):
+	if not hosting or not ready_peer or multiplayer.get_remote_sender_id() != remote:
+		return
+	if get_tree().paused or build_cooldown > 0 or guest.is_dead or not point.is_finite():
+		return
+	if not guest_builder.PLANS.has(plan) or guest.global_position.distance_to(point) > guest_builder.BUILD_REACH:
+		return
+	build_cooldown = 0.12
+	guest_builder.selected_building = plan
+	guest_builder.update_preview(point)
+	if guest_builder.can_build:
+		guest_builder.place_building()
+
 func _input(event):
+	if joining and ready_peer and not panel.visible and is_instance_valid(guest_builder):
+		if event is InputEventKey and event.pressed and not event.echo and Bindings.logical(event) == KEY_B:
+			guest_builder.build_mode = not guest_builder.build_mode
+			guest_builder.queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
+		if guest_builder.build_mode and event is InputEventMouseButton and event.pressed:
+			match event.button_index:
+				MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+					guest_builder.cycle_building(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+				MOUSE_BUTTON_LEFT:
+					request_build.rpc_id(1,guest_builder.selected_building,guest.get_global_mouse_position())
+				MOUSE_BUTTON_RIGHT:
+					guest_builder.build_mode = false
+					guest_builder.queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_ESCAPE and (panel.visible or joining):
@@ -315,13 +363,17 @@ func _input(event):
 func _process(delta):
 	if not peer:
 		return
+	build_cooldown = maxf(0,build_cooldown-delta)
 	timer += delta
 	silence += delta
 	if joining:
 		if not ready_peer:
-			if silence > 18:
+			if silence > 60:
 				failed()
 			return
+		if guest_builder.build_mode and not panel.visible:
+			guest_builder.update_preview(guest.get_global_mouse_position())
+			guest_builder.queue_redraw()
 		if timer >= 0.033:
 			timer = 0
 			var bits := 0
@@ -332,7 +384,7 @@ func _process(delta):
 				for key in [KEY_7,KEY_8,KEY_9]:
 					if Bindings.held(key):
 						bits |= 128 << (key-KEY_7)
-				if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				if not guest_builder.build_mode and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 					bits |= 32
 					if Input.is_key_pressed(KEY_SHIFT):
 						bits |= 64
@@ -389,6 +441,8 @@ func frame(number: int, packet: PackedByteArray):
 			water.water_pixels.erase(p)
 		water.draw_water_pixel(p,state.water[p])
 	water.update_chunks()
+	if world.rules.valid(state.get("rules",{})):
+		world.rules.restore(state.get("rules",{}))
 	if world.hazards.valid(state.get("charges",[])):
 		world.hazards.restore(state.get("charges",[]))
 	if state.get("research") in [1,2,3,4,5]:

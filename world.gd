@@ -18,6 +18,7 @@ var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
 var population := preload("res://environment/population.gd").new()
 var market := preload("res://gameplay/market.gd").new()
+var rules = preload("res://gameplay/game_modes.gd").new()
 var research = preload("res://gameplay/research.gd").new()
 var hazards = preload("res://gameplay/hazards.gd").new()
 var combat = preload("res://gameplay/combat.gd").new()
@@ -73,6 +74,7 @@ func _process(delta):
 			tree.schedule_breeze(delay, strength * weight)
 
 func _ready():
+	add_child(rules)
 	add_child(combat)
 	add_child(hazards)
 	add_child(population)
@@ -99,6 +101,7 @@ func _ready():
 	if test_buildings_on_start and terrain.profile == Worlds.MIXED:
 		spawn_test_buildings()
 	generate_trees()
+	rules.start(Worlds.game_mode)
 
 	# Auch beim Spielstart isolierte Stromanschluesse eindeutig zuordnen.
 	var cable_manager = get_node_or_null("CableManager")

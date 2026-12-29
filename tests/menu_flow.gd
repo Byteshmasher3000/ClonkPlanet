@@ -9,6 +9,13 @@ func run():
 	reparent(tree.root)
 	var menu = tree.current_scene
 	menu.cards[Worlds.WEST].pressed.emit()
+	assert(menu.modes.item_count == 8)
+	menu.modes.select(menu.Modes.CAMPAIGN)
+	menu.modes.item_selected.emit(menu.Modes.CAMPAIGN)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+		assert(get_viewport().get_texture().get_image().save_png("res://build/modes.png") == OK)
 	menu.seed_input.text = "ungueltig"
 	menu.start.pressed.emit()
 	assert(not menu.busy)
@@ -18,6 +25,7 @@ func run():
 	await tree.process_frame
 	var world = tree.current_scene
 	var terrain = world.get_node("Terrain")
+	assert(world.rules.mode == world.rules.CAMPAIGN)
 	assert(terrain.profile == Worlds.WEST)
 	assert(terrain.map_seed == 183762)
 	var mine: int = terrain.landmarks[0]
@@ -43,6 +51,7 @@ func run():
 	await tree.scene_changed
 	await tree.process_frame
 	terrain = tree.current_scene.get_node("Terrain")
+	assert(tree.current_scene.rules.mode == tree.current_scene.rules.CAMPAIGN)
 	assert(terrain.profile == Worlds.WEST and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks[0] == mine)
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(2)) == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_directory) == OK)

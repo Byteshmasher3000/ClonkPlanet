@@ -153,15 +153,16 @@ func deposit_type(type: int):
 	player.consume_slot(player.inventory.find(item))
 
 func withdraw_item(type: int):
-	if player.slot_for(type) < 0 or get_stock(type) <= 0:
+	var unlimited: bool = world.rules.mode == world.rules.SANDBOX
+	if type not in range(ITEM_NAMES.size()) or player.slot_for(type) < 0 or (not unlimited and get_stock(type) <= 0):
 		return
 	var spawn_pos = player.global_position + Vector2(player.facing * 12, -14)
 	var item = world.spawn_item(type, spawn_pos)
 	if not is_instance_valid(item):
 		return
 	if type == player.BATTERY:
-		item.charge = charges.back()
-	if not change_stock(type, -1):
+		item.charge = 1000.0 if unlimited else charges.back()
+	if not unlimited and not change_stock(type, -1):
 		item.queue_free()
 		return
 	player.store_item(item, true)
