@@ -500,10 +500,11 @@ func nearby():
 				distance = d
 				found = node
 				kind = group
-	if not found and not builder.build_mode:
-		found = world.population.nearby()
-		if found:
-			kind = "markets" if found.role == found.MERCHANT else "locals"
+	if not builder.build_mode:
+		var speaker = world.population.nearby()
+		if speaker and speaker.global_position.distance_squared_to(player.global_position) < distance:
+			found = speaker
+			kind = "markets" if speaker.role == speaker.MERCHANT else "locals"
 	return found
 
 

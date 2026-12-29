@@ -291,7 +291,7 @@ func ack(number: int):
 func control(mask: int, selected: int, offset: Vector2):
 	if not hosting or not ready_peer or multiplayer.get_remote_sender_id() != remote:
 		return
-	if selected < 0 or selected > 2 or mask < 0 or mask > 63 or not offset.is_finite():
+	if selected < 0 or selected > 2 or mask < 0 or mask > 127 or not offset.is_finite():
 		return
 	guest.command = mask
 	guest.pointer = offset.limit_length(500)
@@ -331,6 +331,8 @@ func _process(delta):
 						bits |= {KEY_A:1,KEY_D:2,KEY_SPACE:4,KEY_W:8,KEY_S:16}[key]
 				if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 					bits |= 32
+					if Input.is_key_pressed(KEY_SHIFT):
+						bits |= 64
 			control.rpc_id(1,bits,tool,guest.get_global_mouse_position()-guest.global_position)
 	elif ready_peer:
 		if silence > 0.4:

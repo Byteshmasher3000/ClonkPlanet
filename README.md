@@ -212,8 +212,8 @@ in einer frisch generierten Welt.
 - **0** blendet die runde Minimap unten links ein oder aus. Weiß markiert deine Figur, Türkis
   den Partner, Gold die Gebäude. Der Rahmen zeigt den Kameraausschnitt.
 - **Bild ↑ / Bild ↓** oder **+ / −** vergrößern und verkleinern die Ansicht.
-  **Pos1** stellt den Standardzoom von 1,5 wieder her. Das Mausrad bleibt für
-  Werkzeugwechsel und Baupläne frei.
+  **Pos1** stellt den Standardzoom von 1,5 wieder her. Das **Mausrad** zoomt
+  stufenlos zwischen 0,5 und 4,0.
 - **4** wählt den Hammer. Außerhalb der Bauvorschau auf ein nahes Gebäude,
   einen Mast oder eine Transportanlage zeigen und **X für 1,5 Sekunden**
   halten. Loslassen oder Wegzeigen bricht den Abriss ab. Lagerbestände,
@@ -242,7 +242,11 @@ in einer frisch generierten Welt.
 - **Leertaste** oder **↑** auf dem Touchscreen springt. Im Fallen kannst
   du einmal erneut springen, auch wenn du einfach über eine Kante gelaufen
   bist. Drücke dafür die Taste erneut. Die Landung gibt den Sprung wieder frei.
-- **Mausrad** wechselt zwischen allen sechs Werkzeugen. Im Baumodus
+- **W** wählt das nächstgelegene erreichbare Gebäude, Gerät oder Gegenüber.
+- Beim Laufen steigst du automatisch über bis zu acht Pixel hohe Stufen, sofern über dir Platz ist.
+- **Umschalt + linke Maustaste** gräbt mit Schaufel oder Spitzhacke im Radius von drei Pixeln.
+  Der Kreis zeigt die Abbaufläche. Beim normalen Tunnelbau zeigt ein Rechteck den Schnitt.
+- **Umschalt + Mausrad** wechselt zwischen allen sechs Werkzeugen. Im Baumodus
   wechselt es stattdessen den Gebäudetyp.
 - Beim Fällen bleiben drei Holzstücke und ein Setzling zurück.
   Wähle den Setzling mit **Tab** im Inventar aus.

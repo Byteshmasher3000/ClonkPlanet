@@ -55,7 +55,29 @@ func refresh():
 		picture.set_pixelv(p / stride, Color("#ff6536") if nature.fluids[p] == nature.LAVA else Color("#211935"))
 	map_texture.update(picture)
 
+var target_zoom := 0.0
+
+func limit_zoom(value: float) -> float:
+	var ratio := get_viewport_rect().size / Vector2(terrain.WIDTH,terrain.HEIGHT)
+	return clampf(value, maxf(0.5, maxf(ratio.x,ratio.y)), 4.0)
+
+func scroll_zoom(amount: float):
+	var camera := get_viewport().get_camera_2d()
+	if camera:
+		var base := target_zoom if target_zoom > 0 else camera.zoom.x
+		target_zoom = limit_zoom(base * pow(1.12, amount))
+
 func _process(delta):
+	if target_zoom > 0:
+		var camera := get_viewport().get_camera_2d()
+		if not camera or hud.rooms.active:
+			target_zoom = 0.0
+		else:
+			var value := lerpf(camera.zoom.x, target_zoom, 1.0 - exp(-18.0 * delta))
+			if absf(value - target_zoom) < 0.001:
+				value = target_zoom
+				target_zoom = 0.0
+			camera.zoom = Vector2.ONE * value
 	if not visible:
 		return
 	refresh_in -= delta
@@ -124,8 +146,7 @@ func handle_key(key: int) -> bool:
 		KEY_PAGEDOWN, KEY_KP_SUBTRACT, KEY_MINUS: zoom /= 1.25
 		KEY_HOME: zoom = Worlds.DEFAULT_ZOOM
 		_: return false
-	var ratio := get_viewport_rect().size / Vector2(terrain.WIDTH,terrain.HEIGHT)
-	var minimum := maxf(0.5, maxf(ratio.x,ratio.y))
-	camera.zoom = Vector2.ONE * clampf(zoom, minimum, 4.0)
+	target_zoom = 0.0
+	camera.zoom = Vector2.ONE * limit_zoom(zoom)
 	camera.force_update_scroll()
 	return true

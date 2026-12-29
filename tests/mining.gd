@@ -23,6 +23,20 @@ func run():
 	for x in range(70, 131):
 		for y in range(20, 91):
 			terrain.set_terrain_material(x, y, terrain.MaterialType.LUFT)
+	var feet: Vector2 = player.position
+	for y in range(51,61):
+		terrain.set_terrain_material(106,y,terrain.MaterialType.STEIN)
+	assert(not player.try_step_up(1.0))
+	terrain.set_terrain_material(106,51,terrain.MaterialType.LUFT)
+	assert(player.try_step_up(1.0) and player.position == feet + Vector2(1,-8))
+	player.position = feet
+	for y in range(52,61):
+		terrain.set_terrain_material(106,y,terrain.MaterialType.LUFT)
+	press(KEY_SHIFT, true)
+	player.swing_at(0.01,player.global_position + Vector2(20,-12))
+	assert(player.active_radius == 3 and not player.tunnel_preview.has_area())
+	press(KEY_SHIFT, false)
+	player.handle_digging(0.01)
 	check_jumps(player, terrain)
 	var target: Vector2 = terrain.to_global(Vector2(100, 66))
 	terrain.set_terrain_material(100, 60, terrain.MaterialType.EISEN)
@@ -167,6 +181,14 @@ func check_landscape(world, player, terrain):
 	var event := InputEventMouseButton.new()
 	event.pressed = true
 	event.button_index = MOUSE_BUTTON_WHEEL_UP
+	var camera = player.get_node("Camera2D")
+	var zoom = camera.zoom.x
+	player._input(event)
+	var map = world.get_node("HUD").minimap
+	map._process(0.016)
+	assert(camera.zoom.x > zoom and camera.zoom.x < map.target_zoom and player.selected_slot == 0)
+	map.handle_key(KEY_HOME)
+	event.shift_pressed = true
 	player._input(event)
 	assert(player.selected_slot == 5)
 	event.button_index = MOUSE_BUTTON_WHEEL_DOWN

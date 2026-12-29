@@ -13,7 +13,10 @@ const JUMP_BUFFER_TIME := 0.12
 
 const HALF_WIDTH = 6
 const BODY_HEIGHT = 24
-const STEP_HEIGHT = 6
+const STEP_HEIGHT = 8
+const PRECISION_RADIUS := 3
+var landing_time := 0.0
+var tunnel_preview := Rect2i()
 
 const DIG_REACH = 32.0
 
@@ -312,8 +315,12 @@ func _input(event):
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			if world.get_node("BuildManager").build_mode or get_viewport().gui_get_hovered_control():
 				return
-			select_hand(-1)
-			selected_slot = posmod(selected_slot + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 6)
+			var up: bool = event.button_index == MOUSE_BUTTON_WHEEL_UP
+			if event.shift_pressed:
+				select_hand(-1)
+				selected_slot = posmod(selected_slot + (-1 if up else 1), 6)
+			else:
+				world.get_node("HUD").minimap.scroll_zoom((1.0 if up else -1.0) * (event.factor if event.factor > 0 else 1.0))
 			get_viewport().set_input_as_handled()
 
 	if event is InputEventKey:
@@ -395,7 +402,13 @@ func _physics_process(delta):
 	var speed := get_movement_speed()
 	if working:
 		speed = minf(speed, 32.0)
-	velocity.x = direction * speed
+	var braking := direction == 0 or direction * velocity.x < 0
+	var acceleration := 2000.0 if braking else (1400.0 if grounded else 850.0)
+	velocity.x = move_toward(velocity.x, direction * speed, acceleration * delta)
+	if inventory_open or (working and selected_slot == 2):
+		velocity.x = 0.0
+	elif working:
+		velocity.x = clampf(velocity.x, -speed, speed)
 
 	if direction != 0:
 		facing = direction
@@ -442,11 +455,15 @@ func _physics_process(delta):
 
 	move_axis(velocity.y * delta, false)
 
+	var was_grounded := grounded
 	grounded = collides(
 		position + Vector2(0, 1)
 	)
 
+	landing_time = maxf(0.0, landing_time - delta)
 	if grounded:
+		if not was_grounded and impact_speed > 95.0 and not swimming:
+			landing_time = 0.13
 		fall_jump_used = false
 
 	# Fallschaden
@@ -466,7 +483,7 @@ func _physics_process(delta):
 	is_walking = grounded and not swimming and absf(velocity.x) > 0
 
 	if is_walking or swimming:
-		animation_time += delta * 14.0
+		animation_time += delta * (14.0 if swimming else absf(velocity.x) * 0.12)
 	else:
 		animation_time = 0.0
 
@@ -611,7 +628,9 @@ func swing_at(delta: float, pointer: Vector2):
 		facing = 1 if ray.x > 0 else -1
 	is_digging = true
 	var direction := Vector2(roundf(ray.x), roundf(ray.y))
-	var tunneling := direction.x != 0 and (held(KEY_D if direction.x > 0 else KEY_A))
+	var precise := selected_slot < 2 and ((command & 64) != 0 if partner else Input.is_key_pressed(KEY_SHIFT))
+	tunnel_preview = Rect2i()
+	var tunneling := not precise and direction.x != 0 and (held(KEY_D if direction.x > 0 else KEY_A))
 	var hit_tree = null
 	var cut := Rect2i()
 	if selected_slot == 2 or not tunneling:
@@ -639,7 +658,10 @@ func swing_at(delta: float, pointer: Vector2):
 			# Eine halbe Stufe stehen lassen, auf die try_step_up steigen kann.
 			cut.size.y -= depth >> 1
 		dig_target = origin + direction * Vector2(HALF_WIDTH + depth / 2.0, BODY_HEIGHT / 2.0 + depth / 2.0)
+		tunnel_preview = cut
 	active_radius = PICKAXE_RADIUS if selected_slot == 1 else SHOVEL_RADIUS
+	if precise:
+		active_radius = PRECISION_RADIUS
 	var interval: float = [SHOVEL_INTERVAL, PICKAXE_INTERVAL, 0.45][selected_slot]
 	interval *= 1.0 - 0.05 * streak
 	# Der Treffer liegt bei 70 Prozent, danach federt das Werkzeug zurueck.
@@ -837,17 +859,21 @@ func _draw():
 			front_lift = 2 + step
 			back_lift = 2 - step
 		elif not grounded:
-			step = 2
-			swing = -2
-			arm_y -= 6
-			front_lift = 3 if velocity.y < 0 else 0
-			back_lift = 1 if velocity.y < 0 else 3
+			var descent := smoothstep(-JUMP_FORCE, JUMP_FORCE, velocity.y)
+			step = roundi(3.0 - 2.0 * descent)
+			swing = roundi(5.0 * descent - 3.0)
+			arm_y -= roundi(4.0 + 4.0 * sin(PI * descent))
+			front_lift = roundi(4.0 * (1.0 - descent))
+			back_lift = roundi(1.0 + 2.0 * descent)
 		elif is_walking:
 			step = roundi(sin(animation_time) * 3)
 			swing = step
 			bob = -1 if absi(step) >= 2 else 0
 			front_lift = maxi(0, roundi(cos(animation_time) * 2))
 			back_lift = maxi(0, roundi(-cos(animation_time) * 2))
+
+		if grounded and landing_time > 0.0:
+			bob += roundi(2.0 * sin(PI * landing_time / 0.13))
 
 	var shadow := Color("#bac1d1")
 	draw_part(SLEEVE, 2 - swing, arm_y - 1 + bob, shadow)
@@ -885,7 +911,12 @@ func _draw():
 
 	if is_digging and not is_dead:
 		var target := to_local(dig_target).round()
-		for i in 4:
+		if tunnel_preview.has_area():
+			var corner := to_local(terrain.to_global(Vector2(tunnel_preview.position)))
+			draw_rect(Rect2(corner, Vector2(tunnel_preview.size)), Color("#ffda83bb"), false, 1.0)
+		elif selected_slot < 2:
+			draw_arc(to_local(dig_target), active_radius, 0, TAU, 32, Color("#ffda83bb"), 1.0)
+		for i in (0 if tunnel_preview.has_area() else 4):
 			var axis := Vector2.from_angle(PI * 0.5 * i)
 			var mark := target + axis * (active_radius + 2 - floorf(dig_animation * 3))
 			draw_rect(Rect2(mark - Vector2.ONE, Vector2(2, 2)), Color("#ffda83"))
