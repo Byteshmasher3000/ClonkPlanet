@@ -32,8 +32,13 @@ var daylight := 1.0
 var wind := 0.0
 var cloud_drift := 0.0
 
+var events = preload("res://environment/world_events.gd").new()
+
+func season() -> int:
+	return floori(clock / DAY) % 4
+
 func snowing(x: int) -> bool:
-	return weather > 0 and terrain.biome(x) == 3
+	return weather > 0 and (temperature(x) <= 0 or (terrain.biome(x) == 3 and season() != 1))
 
 func wind_at(x: float) -> float:
 	var gust := 0.5 + 0.5 * sin(clock*2.7 + x*0.012 + sin(clock*0.9))
@@ -85,6 +90,7 @@ func _ready():
 	sky.z_index = -10
 	terrain.solidity_changed.connect(on_terrain)
 	terrain.excavated.connect(caves.uncover)
+	events.setup(self)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.add_theme_font_size_override("font_size", 14)
 	caption.add_theme_constant_override("outline_size", 4)
@@ -97,11 +103,10 @@ func populate():
 	flight_heights.clear()
 	surface_water.clear()
 	frost_edges.clear()
-	var freezing: bool = terrain.profile in [Worlds.SNOW, Worlds.MIXED]
 	for p in water.water_pixels:
 		if p.y < 780:
 			record_water(p,true)
-			if freezing and p.y <= 680 and terrain.biome(p.x) == 3 and not water.has_water(p.x,p.y-1):
+			if p.y <= 680 and not water.has_water(p.x,p.y-1):
 				frost_edges[p] = true
 	moving.clear()
 	thermal_edges.clear()
@@ -204,7 +209,7 @@ func water_changed(p: Vector2i, wet: bool):
 	if p.y < 780:
 		record_water(p,wet)
 	wake_fluids(p)
-	if p.y > 680 or terrain.biome(p.x) != 3:
+	if p.y > 680:
 		return
 	var below := p+Vector2i.DOWN
 	if wet:
@@ -230,6 +235,7 @@ func on_terrain(p: Vector2i, solid: bool):
 		elif material == Ground.EIS:
 			ice[p] = true
 	else:
+		events.snow.erase(p)
 		ice.erase(p)
 		for x in range(p.x-1,p.x+2):
 			if terrain.get_terrain_material(x,p.y-1) == Ground.SAND:
@@ -350,7 +356,10 @@ func update_light():
 	if player.position.y > 680:
 		region = caves.REGIONS[caves.region_at(x, int(player.position.y))]
 	var conditions: String = ("Schneesturm" if weather == 2 else "Schnee") if snowing(x) else WEATHER[weather]
-	caption.text = "%02d:%02d · %s · %s · %d °C" % [int(hour),int(hour*60)%60,region,conditions,temperature(x)]
+	var event_name: String = events.EVENTS[events.hazard] if events.hazard else conditions
+	var text := "%02d:%02d · %s · %d °C\n%s · %s" % [int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
+	if caption.text != text:
+		caption.text = text
 
 func _exit_tree():
 	GameAudio.set_underground(false)
@@ -361,6 +370,7 @@ func _physics_process(delta):
 		return
 	tick = 0
 	step += 1
+	events.tick()
 	var depth: float = player.position.y - terrain.surface_height(int(player.position.x))
 	GameAudio.set_underground(depth > (114 if GameAudio.underground else 160))
 	settle_sand()
@@ -373,9 +383,7 @@ func _physics_process(delta):
 	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		if snowing(x):
-			var p := Vector2i(x,surface[x]-1)
-			if not occupied(p) and water.can_flow_to(p):
-				terrain.set_terrain_material(p.x,p.y,Ground.SCHNEE)
+			events.snowfall(x)
 		else:
 			water.add_water(x,surface[x]-2)
 	check_lava(player)
@@ -384,11 +392,11 @@ func _physics_process(delta):
 		check_lava(get_parent().reserve_worker)
 
 func temperature(x: int) -> int:
-	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2
+	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2 + [0,10,-6,-26][season()]
 
 func occupied(p: Vector2i) -> bool:
-	for actor in [player, get_node_or_null("../Partner")]:
-		if actor and not actor.is_dead and not is_instance_valid(actor.inside):
+	for actor in [player, get_node_or_null("../Partner"), get_parent().reserve_worker]:
+		if is_instance_valid(actor) and not actor.is_dead and not is_instance_valid(actor.inside):
 			var offset := p - Vector2i(actor.position)
 			if absi(offset.x) <= actor.HALF_WIDTH and offset.y < 0 and offset.y >= -actor.BODY_HEIGHT:
 				return true
@@ -450,10 +458,10 @@ func phase_changes():
 	freeze_edges(budget)
 
 func freeze_edges(budget: int):
-	if terrain.profile not in [Worlds.MIXED,Worlds.SNOW] or temperature(3200) >= 0:
+	if budget <= 0 or (season() != 3 and temperature(3200) >= 0):
 		return
 	for p in frost_edges.keys():
-		if not water.has_water(p.x, p.y) or water.active_pixels.has(p):
+		if temperature(p.x) >= 0 or not water.has_water(p.x, p.y) or water.active_pixels.has(p):
 			continue
 		if not water.can_flow_to(p + Vector2i.UP) or occupied(p):
 			continue
@@ -529,6 +537,7 @@ func visible_fluids(view: Rect2) -> Array:
 func _draw():
 	if surface.is_empty():
 		return
+	events.draw_warning()
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	view = view.grow(40)
 	if view.position.y < 780 and weather:
@@ -726,13 +735,15 @@ func draw_splashes(view: Rect2):
 			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
-	return {"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
+	return {"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
 		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
+		return false
+	if not events.valid(data.get("events",{})):
 		return false
 	var coast = data.get("sea", Rect2i())
 	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
@@ -795,6 +806,7 @@ func restore(data: Dictionary):
 	wind = float(weather)
 	remaining = data.get("remaining",150.0)
 	clock = data.get("clock",0.0)
+	events.restore(data.get("events",{}))
 	cloud_drift = data.get("drift",clock)
 	next_bolt = data.get("bolt",4.0)
 	flash = data.get("flash",0.0)

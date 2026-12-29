@@ -62,6 +62,7 @@ func check_fire(nature, water):
 		if health <= 0:
 			burning = false
 			is_cut = true
+			nature.events.remember_tree(roundi(position.x))
 	queue_redraw()
 
 func schedule_breeze(delay: float, strength: float):
@@ -153,6 +154,7 @@ func finish_felling():
 		return
 	is_falling = false
 	is_cut = true
+	nature.events.remember_tree(roundi(position.x))
 
 	world.spawn_item(preload("res://gameplay/item.gd").ItemType.SETZLING,
 		global_position + Vector2(0, -12), Vector2(0, -45))
@@ -366,6 +368,10 @@ func draw_deciduous():
 	)
 
 	var green: Color = [Color("#508f41"),Color("#3a905b"),Color("#779d37")][(shape>>9)%3]
+	if nature.season() == 2:
+		green = [Color("#da8834"),Color("#bc502e"),Color("#d1a739")][shape%3]
+	elif nature.season() == 3:
+		green = Color("#a5c2cf")
 	var clusters := [Vector2(-14,-45),Vector2(13,-46),Vector2(0,-43),Vector2(-7,-55),Vector2(8,-55)]
 	for i in clusters.size():
 		var p: Vector2 = clusters[i]

@@ -433,7 +433,7 @@ func cut_tunnel(area: Rect2i, allowed: Array) -> Dictionary:
 			if id not in allowed:
 				continue
 			set_terrain_material(x, y, MaterialType.LUFT)
-			if y >= 1250:
+			if y >= 800:
 				excavated.emit(Vector2i(x,y))
 			removed[id] = removed.get(id, 0) + 1
 	return removed
@@ -453,7 +453,7 @@ func dig(pos: Vector2, radius: int, allowed_materials: Array) -> Dictionary:
 			if material not in allowed_materials:
 				continue
 			set_terrain_material(x, y, MaterialType.LUFT)
-			if y >= 1250:
+			if y >= 800:
 				excavated.emit(Vector2i(x,y))
 			removed[material] = removed.get(material, 0) + 1
 	return removed

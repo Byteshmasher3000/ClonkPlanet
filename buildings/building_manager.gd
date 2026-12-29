@@ -546,6 +546,8 @@ func destroy_building(building: Node2D, manual := false):
 
 	if building.is_in_group("fluid_stations"):
 		building.detach()
+	if building.is_in_group("mine_sections") and building.mode == building.Mode.LINING:
+		get_parent().get_node("Nature").events.check_later(Vector2i(building.position) + Vector2i.UP*12)
 	building.queue_free()
 
 	if building.is_in_group("power_producers") or building.is_in_group("power_consumers") or is_battery or building.is_in_group("power_poles"):

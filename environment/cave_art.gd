@@ -44,10 +44,13 @@ func clue(origin: Vector2) -> String:
 	var vertical := "gleiche Höhe" if absf(delta.y)<50 else "ca. %d px %s" % [roundi(absf(delta.y)/50)*50,down]
 	return "Kammerspur · %s, %s" % [horizontal,vertical]
 
+func is_ruin(center: Vector2i) -> bool:
+	return hash(Vector3i(center.x,center.y,terrain.map_seed)) % 5 == 0
+
 func description(point: Vector2i) -> String:
 	var kind := find_kind(point)
 	if kind >= 4:
-		return Treasure.NAMES[kind]+"  ·  Kammerrelikt"
+		return Treasure.NAMES[kind] + (" · Ruinenrelikt" if is_ruin(point-Treasure.CHEST) else " · Kammerrelikt")
 	if kind > 0:
 		var weight := 10+hash(Vector3i(point.x,point.y,terrain.map_seed))%111
 		return "%s  ·  %.1f Karat" % [Treasure.NAMES[kind],weight/10.0]
@@ -78,6 +81,9 @@ func collect(origin: Vector2) -> String:
 	fossils.erase(p)
 	reveal_time.erase(p)
 	get_tree().call_group("museums","queue_redraw")
+	if find_kind(p) >= 4 and is_ruin(p-Treasure.CHEST):
+		nature.get_parent().market.coins += 25
+		return description(p) + " · +25 Münzen"
 	return description(p)
 
 func seed_plants(data: PackedByteArray):
@@ -275,6 +281,22 @@ func draw_chamber(center: Vector2i):
 	var opened := collection.has(chest)
 	var gold := Color("#ffd572")
 	draw_set_transform(center)
+	if is_ruin(center):
+		gold = Color("#61f5ce")
+		for row in 6:
+			for col in range(-4,5):
+				var tile := Vector2(col*8-4+(row%2)*4,17-row*6)
+				if absf(tile.x) < 14 or row > 3 + hash(Vector2i(col,center.x))%3:
+					continue
+				draw_rect(Rect2(tile,Vector2(7,5)),Color("#375456") if (col+row)%2 else Color("#52686b"))
+				draw_line(tile,tile+Vector2(6,0),Color("#75938b"))
+		for side in [-1,1]:
+			var base := Vector2(18*side,22)
+			draw_rect(Rect2(base-Vector2(3,28),Vector2(6,28)),Color("#293d51"))
+			for i in 3:
+				var rune := base+Vector2(0,-23+i*7)
+				draw_polyline([rune+Vector2(-2,-2),rune+Vector2(0,1),rune+Vector2(2,-2)],gold,1)
+			glow(base-Vector2(0,23),gold,9)
 	for side in [-1,1]:
 		var x: int = side*31
 		draw_rect(Rect2(x-3,-13,6,36),Color("#495062"))

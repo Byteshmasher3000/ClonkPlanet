@@ -155,10 +155,33 @@ Keine Portweiterleitung ins Internet einrichten.
    Nur der Host speichert die gemeinsame Welt. Die zweite Spielfigur ist temporär.
    Vor dem Laden eines anderen Spielstands die Freigabe beenden.
 
+## Jahreszeiten und Naturereignisse
+
+Die Welt startet im Frühling. Nach jeweils acht Spielminuten wechseln sich
+Frühling, Sommer, Herbst und Winter ab. Im Herbst verfärben sich Laubbäume.
+Im Winter kann auch auf Wiesen und im Mischwald Schnee liegen und ruhendes
+Oberflächenwasser gefrieren. Bei Wärme wird die neue Schneedecke wieder
+zu Wasser. Das ursprüngliche Schneegelände bleibt bestehen.
+
+Gefällte und verbrannte Bäume hinterlassen eine Stelle für Nachwuchs.
+Nach 90 bis 150 Sekunden kann dort ein Setzling wachsen, wenn Boden und
+Platz passen. Bäume säen sich auch in der Umgebung aus. Im Winter ruht die Aussaat.
+
+Nach fünf Sekunden Vorwarnung drohen an der Oberfläche örtlicher Starkregen
+oder Schneestürme. Unter Tage können Erdbeben ungestützte Decken lockern.
+Beim Graben ab Kartenhöhe 800 sind breite, ungestützte Hohlräume auch ohne
+Beben gefährdet. Gelber Staub und ein Countdown markieren die Bruchstelle.
+Du hast sieben Sekunden, um mit **B → Transport → Stollenverkleidung**
+abzustützen oder auszuweichen. Schienen allein schützen nicht.
+Beim Einsturz rieselt loses Material herunter und kann den Gang verschütten.
+
+Etwa jede fünfte Schatzkammer ist eine Ruine mit türkisfarbenen Runen.
+Berge ihr Relikt mit **E** und leerer Hand für einmalig 25 zusätzliche Münzen.
+
 ## Welt und Natur · Option E
 
 Eine neue Welt beginnt um 08:00 Uhr. Ein Spieltag dauert acht Minuten.
-Bei genügend Platz zeigt die obere Leiste Uhrzeit, Biom, Wetter und Temperatur.
+Bei genügend Platz zeigt die obere Leiste Uhrzeit, Jahreszeit, Biom, Wetter und Temperatur.
 Im Pausenmenü steht die Zeit still. Nach 150 Sekunden beginnt die erste
 Regenphase. Regen dauert 22 bis 38 Sekunden und geht mit 20 % Wahrscheinlichkeit
 in ein 12 bis 21 Sekunden langes Gewitter über. Danach bleibt es jeweils
