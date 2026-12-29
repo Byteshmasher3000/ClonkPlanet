@@ -244,15 +244,44 @@ func build_keep(center: int):
 			set_terrain_material(center+dx,y,MaterialType.ZIEGEL if solid else MaterialType.LUFT)
 
 
+# Benachbarte Adern dürfen sich an den Flanken überlagern. Die Kerne bleiben getrennt.
+func contact_partner(material: int, extension: bool) -> Rect2i:
+	var matches: Array[Rect2i] = []
+	for area in ore_bounds:
+		var p := area.get_center()
+		if (p.y >= PREVIOUS_HEIGHT) != extension:
+			continue
+		var other := get_terrain_material(p.x,p.y)
+		if other == material or other == MaterialType.STEIN:
+			continue
+		if material == MaterialType.KUPFER and other == MaterialType.EISEN:
+			matches.append(area)
+		elif material in [MaterialType.SILBER,MaterialType.SCHWEFEL] and other in [MaterialType.GOLD,MaterialType.SILBER]:
+			matches.append(area)
+	return matches[deposits.randi_range(0,matches.size()-1)] if not matches.is_empty() else Rect2i()
+
+
 func place_deposit(material: int, shallow := false, extension := false):
 	var stone := material == MaterialType.STEIN
-	var rx := deposits.randi_range(27, 46) if stone else deposits.randi_range(35, 46)
-	var ry := deposits.randi_range(13, 23) if stone else deposits.randi_range(12, 16)
-	var slope := deposits.randf_range(-0.4, 0.4)
-	var phase := deposits.randf_range(0, TAU)
-	var padding := Vector2i(rx + 3, ry + ceili(absf(slope) * rx) + 10)
+	var rx := deposits.randi_range(25,48) if stone else deposits.randi_range(26,54)
+	var ry := deposits.randi_range(12,24) if stone else roundi(deposits.randf_range(525,645)/rx)
+	var slope := deposits.randf_range(-0.72,0.72)
+	var phase := deposits.randf_range(0,TAU)
+	var bend := deposits.randf_range(2,8)
+	var fork := deposits.randf_range(0.12,0.46)
+	var arms := deposits.randi_range(0,3) if not stone else 0
+	var padding := Vector2i(rx+1,ry+ceili(absf(slope)*rx)+14)
+	var partner := Rect2i()
+	if not stone and deposits.randf() < 0.4:
+		partner = contact_partner(material,extension)
 	for attempt in 300:
 		var x := deposits.randi_range(60, WIDTH - 60)
+		var joined := partner.has_area() and attempt < 8
+		if joined:
+			var offset := rx+partner.size.x/2-deposits.randi_range(11,15)
+			x = partner.get_center().x+offset*(1 if attempt%2 else -1)
+			if x < 60 or x >= WIDTH-60:
+				continue
 		var surface := surface_height(x)
 		var low := surface + 145
 		var high := PREVIOUS_HEIGHT - 110
@@ -271,33 +300,77 @@ func place_deposit(material: int, shallow := false, extension := false):
 			low = PREVIOUS_HEIGHT + 60
 			high = HEIGHT - 110
 		var y := deposits.randi_range(low, high)
+		if joined:
+			y = partner.get_center().y+roundi(slope*(x-partner.get_center().x)*0.45)+deposits.randi_range(-5,5)
+			if y < low or y > high:
+				continue
 		var bounds := Rect2i(Vector2i(x, y) - padding, padding * 2 + Vector2i.ONE)
-		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other)):
+		if ore_bounds.any(func(other: Rect2i): return bounds.intersects(other) and (not joined or other != partner)):
 			continue
 		# Check the whole vein against the hills on both sides, not only its centre.
 		if not stone and not fits_stratum(material, bounds):
 			continue
 		ore_bounds.append(bounds)
-		# Gefuellte, ueberlappende Spalten verhindern isolierte Erzpixel.
+		# Auch die dünnen Nebenarme spaltenweise verbinden.
+		var last_tip := 0
+		var last_branch := 0
 		for dx in range(-rx, rx + 1):
 			var u := float(dx) / rx
-			var mid := y + roundi(slope * dx + 3 * sin(phase + dx * 0.09))
-			var thickness := ry * sqrt(1.0 - u * u) * (1.0 + 0.15 * sin(phase + dx * 0.17))
-			var half := maxi(2, roundi(thickness))
+			var wave := bend*sin(u*4.2+phase)+2*sin(dx*0.31+phase)
+			var mid := y+roundi(slope*dx+wave*absf(u))
+			var thickness := ry*sqrt(1.0-u*u)*(1.0+0.18*sin(phase+dx*0.19)+0.09*sin(dx*0.47))
+			var half := clampi(roundi(thickness),2,padding.y-absi(mid-y)-1)
 			# Split one flank into a tapering branch without changing the ore budget.
-			if not stone and absf(u) > 0.18 and half >= 5:
+			if (arms & (1 if dx < 0 else 2)) and absf(u) > fork and half >= 5:
 				var side := 1 if sin(phase+signf(u)) > 0 else -1
-				var separation := roundi(6*smoothstep(0.18,0.64,absf(u)))
+				var separation := mini(padding.y-absi(mid-y)-half,roundi(10*smoothstep(fork,0.76,absf(u))*smoothstep(3,8,half)))
 				var branch := maxi(2,roundi(half*0.43))
 				var edge := mid+side*half
+				var tip := edge+side*separation
+				if last_branch > 0:
+					# Beide Spalten müssen sich mindestens in einem Pixel berühren.
+					var delta := (tip-last_tip)*side
+					if delta >= branch:
+						tip -= side*(delta-branch+1)
+					elif delta <= -last_branch:
+						tip += side*(-delta-last_branch+1)
+				tip = clampi(tip,y-padding.y,y+padding.y)
+				last_tip = tip
+				last_branch = branch
 				for k in branch:
-					set_terrain_material(x+dx,edge+side*(separation-k),material)
+					set_terrain_material(x+dx,tip-side*k,material)
 				for k in range(branch,2*half+1):
 					set_terrain_material(x+dx,edge-side*k,material)
 				continue
+			last_branch = 0
 			for py in range(mid - half, mid + half + 1):
 				set_terrain_material(x + dx, py, material)
+		if joined:
+			trim_contact(partner,signi(x-partner.get_center().x))
 		return
+
+
+# Eine kreuzende Ader kann die Spitze der älteren abschneiden.
+# Nur die betroffene Flanke vom Kern aus prüfen.
+func trim_contact(area: Rect2i, side: int):
+	var core := area.get_center()
+	var ore := get_terrain_material(core.x,core.y)
+	var prev := Vector2i(core.y,core.y)
+	for dx in range(1,area.size.x/2):
+		var x := core.x+dx*side
+		var first := area.end.y
+		var last := -1
+		for y in range(area.position.y,area.end.y):
+			if get_terrain_material(x,y) == ore:
+				first = mini(first,y)
+				last = y
+		if first > prev.y or last < prev.x:
+			for y in range(first,last+1):
+				if get_terrain_material(x,y) == ore:
+					set_terrain_material(x,y,MaterialType.ERDE)
+			prev = Vector2i(-1,-1)
+		else:
+			prev = Vector2i(first,last)
 
 
 func fits_stratum(material: int, bounds: Rect2i) -> bool:

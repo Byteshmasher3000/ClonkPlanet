@@ -36,16 +36,23 @@ func run():
 	await preview("vault")
 	player.use_hand()
 	assert(caves.collection.has(chest) and caves.collect(chest).is_empty())
-	for i in 2:
-		var gem: Vector2i = caves.Treasure.gem_anchor(Vector2i(i+7,17),terrain.map_seed)
+	var found := 0
+	for i in 300:
+		var gem: Vector2i = caves.Treasure.gem_anchor(Vector2i(i%32,12+i/32),terrain.map_seed)
+		if gem.x < 0:
+			continue
 		terrain.set_terrain_material(gem.x,gem.y,terrain.MaterialType.ERDE)
 		terrain.dig(gem,1,[terrain.MaterialType.ERDE])
 		assert(caves.find_kind(gem) in [1,2,3])
 		assert(not caves.collect(gem).is_empty())
+		found += 1
+		if found == 2:
+			break
+	assert(found == 2)
 	var fossil: Vector2i
 	for i in 160:
 		fossil = caves.fossil_anchor(Vector2i(i%14,14+i/14))
-		if caves.grade(fossil)>0 and fossil != caves.Treasure.gem_anchor(fossil/Vector2i(180,120),terrain.map_seed):
+		if caves.grade(fossil)>0 and fossil != caves.Treasure.gem_anchor(fossil/caves.Treasure.GEM_CELL,terrain.map_seed):
 			break
 	assert(caves.grade(fossil)>0)
 	terrain.set_terrain_material(fossil.x,fossil.y,terrain.MaterialType.ERDE)

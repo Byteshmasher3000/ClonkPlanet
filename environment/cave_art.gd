@@ -136,7 +136,7 @@ func uncover(point: Vector2i):
 		elif gap.x < 73 and gap.y < 55:
 			hint_until = nature.clock+2.0
 	if point.y >= 1250 and point.x%5 == 0 and not collection.has(point) and not fossils.has(point):
-		var tile := point/Vector2i(180,120)
+		var tile := point/Treasure.GEM_CELL
 		if point == Treasure.gem_anchor(tile,terrain.map_seed):
 			fossils[point] = 1+hash(point)%3
 			reveal_time[point] = nature.clock

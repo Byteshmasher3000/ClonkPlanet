@@ -42,7 +42,7 @@ func run():
 	terrain.set_terrain_material(100, 60, terrain.MaterialType.EISEN)
 	player.selected_slot = 1
 	player.iron_buffer = 99
-	player.swing_at(0.23, target)
+	player.swing_at(player.PICKAXE_INTERVAL * terrain.HARDNESS[terrain.MaterialType.EISEN] * 0.75, target)
 	assert(player.iron_buffer == 0)
 	assert(get_tree().get_nodes_in_group("items").back().item_type == player.ITEM_IRON)
 	for mineral in ["SILBER", "KUPFER", "SCHWEFEL"]:
@@ -85,7 +85,8 @@ func run():
 	player.handle_digging(0.01)
 	for x in range(90, 106):
 		terrain.set_terrain_material(x, 60, terrain.MaterialType.ERDE)
-	for x in range(106, 125):
+	# Auch der dritte Schlag muss bei weicher Erde noch Material treffen.
+	for x in range(106, 146):
 		for y in range(36, 61):
 			terrain.set_terrain_material(x, y, terrain.MaterialType.ERDE)
 	press(KEY_D, true)
@@ -119,7 +120,7 @@ func run():
 	press(KEY_TAB, true)
 	press(KEY_TAB, false)
 	assert(rooms.bag.visible and rooms.cells.size() == 20)
-	assert(rooms.cells[19].text.contains("47"))
+	assert(rooms.cells[19].get_meta("stack").y == 47 and rooms.cells[19].tooltip_text.contains("47"))
 	rooms.cells[19].pressed.emit()
 	assert(not player.inventory_open and player.hand == 19)
 	player.drop_item()

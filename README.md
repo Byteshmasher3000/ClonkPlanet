@@ -240,7 +240,10 @@ Ab Y 1250 kannst du beim Graben Rubine, Saphire, Smaragde und Fossilien
 freilegen. Sammle sie mit leerer Hand über **E** ein. **Tab → Funde** zeigt
 den Fundort, die Seltenheit und je nach Fund das geschätzte Alter oder
 das Gewicht in Karat. Die Sammlung braucht keine Inventarplätze.
-Ab Y 3000 steigt die Chance auf legendäre Stücke.
+Ab Y 3000 steigt die Chance auf legendäre Stücke. Nur etwa jedes vierte
+Suchfeld von 180 × 120 Pixeln enthält einen möglichen Edelsteinfund.
+Für neue Welten sucht der Generator in fünf Tiefenbereichen jeweils Platz
+für eine oder zwei Schatzkammern. Bereits gespeicherte Kammern bleiben erhalten.
 
 Baue unter **B → Produktion → Museum** ein Museum aus 5 Brettern, 6 Ziegeln
 und 1 Goldbarren. Öffne es mit **W**. Klicke bis zu drei Funde an, um
@@ -478,7 +481,10 @@ in einer frisch generierten Welt.
   Ein grüner Umriss zeigt einen freien Pflanzplatz auf Erde oder Gras.
   **Rechtsklick** pflanzt genau einen Setzling.
 - Neue Welten enthalten 528 Steinvorkommen, je 48 Adern Eisenerz und Kohle,
-  24 Kupferadern und je 54 Vorkommen Gold, Silber und Schwefel. Die Spitzhacke
+  24 Kupferadern und je 54 Vorkommen Gold, Silber und Schwefel.
+  Adern variieren in Breite, Neigung, Krümmung und Verzweigung. Kupfer kann
+  direkt an Eisen grenzen. In der Tiefe treffen Gold, Silber und Schwefel
+  aufeinander. Die Spitzhacke
   liefert pro 100 Pixel ein Stück. Im Lager sind die Tasten **6**, **7** und **8**
   für diese Rohstoffe belegt. Auch Loren und Boote können sie transportieren.
   In den ersten 600 Pixeln unter der Geländeoberfläche liegen nur Stein und

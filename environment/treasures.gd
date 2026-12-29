@@ -2,13 +2,17 @@ extends RefCounted
 
 const NAMES := ["Fossil","Rubin","Saphir","Smaragd","Sonnenkrone","Sternkompass","Mondkelch"]
 const COLORS := [Color("#edcf99"),Color("#ff365f"),Color("#488cff"),Color("#23e5a1"),Color("#ffbf42"),Color("#6ce6ff"),Color("#e2bcff")]
+const GEM_CELL := Vector2i(180,120)
 const CELL := Vector2i(500,600)
 const HALF := Vector2i(40,23)
 const CHEST := Vector2i(0,16)
 
 static func gem_anchor(cell: Vector2i, seed_id: int) -> Vector2i:
 	var code := hash(Vector3i(cell.x,cell.y,seed_id+41))
-	return cell*Vector2i(180,120)+Vector2i(5*(code%36), (code>>8)%120)
+	# Bestehende Anker ausdünnen, damit bereits abgebaute Stellen keine neuen Funde erhalten.
+	if (code >> 20) & 3:
+		return Vector2i(-1,-1)
+	return cell*GEM_CELL+Vector2i(5*(code%36), (code>>8)%120)
 
 static func rarity(p: Vector2i, seed_id: int, kind: int) -> int:
 	if kind >= 4:
@@ -21,9 +25,10 @@ static func sites(terrain) -> Dictionary:
 	var result := {}
 	var data: PackedByteArray = terrain.materials
 	for row in range(2,7):
-		for col in 12:
-			if rng.randf() > 0.42:
-				continue
+		var remaining := rng.randi_range(1,2)
+		var columns := range(12)
+		while remaining > 0 and not columns.is_empty():
+			var col: int = columns.pop_at(rng.randi_range(0,columns.size()-1))
 			var cell := Vector2i(col,row)
 			for attempt in 24:
 				var center := cell*CELL+Vector2i(rng.randi_range(84,416),rng.randi_range(96,510))
@@ -35,6 +40,7 @@ static func sites(terrain) -> Dictionary:
 						break
 				if clear:
 					result[cell] = center
+					remaining -= 1
 					break
 	return result
 
