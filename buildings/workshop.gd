@@ -155,6 +155,7 @@ func finish_production():
 			Product.GOLDBARREN:
 				stored_bars += remaining
 		var name_text = preload("res://buildings/warehouse.gd").ITEM_NAMES[type]
+		world.get_node("HUD").journal.record(name_text,amount)
 		status_text = "%s × %d im Inventar" % [name_text, delivered]
 		if remaining:
 			status_text += " · %d in der Werkstatt" % remaining

@@ -1,6 +1,16 @@
 extends CanvasLayer
 
 const ICONS = {
+	34:["        ","    yy  "," yy  yy "," wy y  y","yyyyy  b","bbbbb  b","bwwwb   ","bbbbb   "],
+	35:["        "," yy     "," ww     ","yyyyy   ","byyyyb b","bbbbbbyy"," w  w   ","        "],
+	36:["     w  "," yy  ww "," wy  www","yyyyywww","bbbbbww "," w w w  ","bbbbb   ","        "],
+	37:["     bb "," yy  bb "," wy   b ","yyyybbbb","byyyyyyb","bbbbbbbb"," w ww w ","        "],
+	38:["        ","  yyyy  ","wwwwwwww"," wwwwww ","   bb   ","  yyyy  ","  bbbb  ","        "],
+	39:["  yyyy  "," yywwyy "," yywwyy ","  yyyy  ","   bb   ","   yy   ","   bb   ","        "],
+	40:["    bb  ","    b   ","  yyyy  ","byyyyyy ","bywwwwyy","byyyyyy ","  yyyy  ","        "],
+	41:["      y ","    ywyy","    b y ","  bb    "," wwwww  "," bybyb  "," bybyb  "," wwwww  "],
+	42:["       y","      b ","   b b  ","   bb   "," wwwwww "," bbybbb "," bbybbb "," wwwwww "],
+	43:["   bb   ","  bbbb  "," wwwwww ","   yy   "," w ww w ","w  ww  w","  w  w  "," w    w "],
 	31:["   yy   ","  yyyy  ","yyyyyyyy"," b ww b ","bbbbbbbb"," b yy b "," by  yb "," b    b "],
 	32:["ww ww ww","ww ww ww","bbbbbbbb","www www "," www www","www www "," www www","bbbbbbbb"],
 	33:["        ","        "," w  w  w"," w  w  w","ww ww ww","ww ww ww","bbbbbbbb","yyyyyyyy"],
@@ -51,6 +61,7 @@ const CATEGORIES = {
 var filters := HBoxContainer.new()
 var category := OptionButton.new()
 var search := LineEdit.new()
+var unlocked := CheckBox.new()
 var available := CheckBox.new()
 var list := GridContainer.new()
 var title := Label.new()
@@ -102,6 +113,9 @@ func _ready():
 	available.text = "Baubar"
 	available.toggled.connect(filter_plans)
 	filters.add_child(available)
+	unlocked.text = "Erforscht"
+	unlocked.toggled.connect(filter_plans)
+	filters.add_child(unlocked)
 	var scroll := ScrollContainer.new()
 	column.add_child(scroll)
 	scroll.custom_minimum_size = Vector2(692, 318)
@@ -129,6 +143,9 @@ func fit_dialog():
 	var compact := get_viewport().get_visible_rect().size.x < 750
 	list.columns = (1 if editing else 2) if compact else (2 if editing else 3)
 	var width := 424 if compact else 718
+	unlocked.text = "Stufe" if compact else "Erforscht"
+	unlocked.tooltip_text = "Nur bereits erforschte Baupläne anzeigen"
+	search.placeholder_text = "Suche" if compact else "Bauplan oder Material"
 	list.get_parent().custom_minimum_size = Vector2(width, minf(286 if compact else 318, maxf(110, get_viewport().get_visible_rect().size.y - 210)))
 	hint.custom_minimum_size.x = width
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -141,6 +158,7 @@ func begin(keys: bool):
 	category.select(0)
 	search.clear()
 	available.set_pressed_no_signal(false)
+	unlocked.set_pressed_no_signal(false)
 	pending = 0
 	rows.clear()
 	for child in list.get_children():
@@ -206,10 +224,16 @@ func open_build():
 	hud.update_movement()
 	get_tree().paused = true
 	begin(false)
-	title.text = "Baupläne"
-	hint.text = "Bestand / Bedarf   ·   Gold markiert fehlendes Material. Plan für Vorschau wählen."
+	title.text = "Baupläne   ·   "+builder.world.research.NAMES[builder.world.research.level-1]
+	hint.text = "Bestand / Bedarf    ·    Grün verfügbar    ·    Gold Material fehlt    ·    Grau Forschung nötig"
 	builder.stock = builder.Materials.new(hud.player, hud.player.global_position)
-	for id in builder.PLANS:
+	var plans: Array = builder.PLANS.keys()
+	plans.sort_custom(func(a,b):
+		var tier_a: int = builder.required_level(a)
+		var tier_b: int = builder.required_level(b)
+		return tier_a<tier_b if tier_a!=tier_b else a<b
+	)
+	for id in plans:
 		var plan = builder.PLANS[id]
 		var b := row(select_plan.bind(id))
 		b.custom_minimum_size = Vector2(196 if list.columns == 2 else 224, 96)
@@ -218,16 +242,21 @@ func open_build():
 		b.add_theme_font_size_override("font_size", 13)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = plan[0]
+		b.clip_text = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_color_override("font_color",hud.MINT)
 		var required: int = builder.required_level(id)
 		if required > builder.world.research.level:
 			b.disabled = true
-			b.text += " · Stufe %d" % required
+			b.text = "Stufe %d · " % required + b.text
+			b.add_theme_font_size_override("font_size",12)
 			b.add_theme_color_override("font_disabled_color", hud.MUTED)
 		var recipe: Dictionary = builder.plan_cost(id)
 		if recipe.is_empty():
 			b.text += "\nWettbau · kostenlos"
 		for item in recipe:
 			b.text += "\n%s  %d/%d" % [hud.rooms.ITEMS[item], builder.stock.count(item), plan[1][item]]
+		b.tooltip_text = b.text
 		if not builder.stock.enough(recipe):
 			b.add_theme_color_override("font_color", hud.GOLD)
 
@@ -239,7 +268,7 @@ func filter_plans(_value = null):
 	var count := 0
 	for b in list.get_children():
 		var id = b.get_meta("plan")
-		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
+		b.visible = (not unlocked.button_pressed or not b.disabled) and (group.is_empty() or id in group) and (query.is_empty() or query in b.text.to_lower()) and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
 		count += int(b.visible)
 	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
 	list.get_parent().scroll_vertical = 0
@@ -252,7 +281,7 @@ func icon_for(id: int) -> Texture2D:
 			var pixel = ICONS.get(id, ICONS[0])[y][x]
 			if palette.has(pixel):
 				img.set_pixel(x,y,palette[pixel])
-	img.resize(40,40,Image.INTERPOLATE_NEAREST)
+	img.resize(32,32,Image.INTERPOLATE_NEAREST)
 	return ImageTexture.create_from_image(img)
 
 func select_plan(id: int):

@@ -22,7 +22,7 @@ func run():
 	press(KEY_B)
 	assert(dialog.visible and get_tree().paused)
 	assert(dialog.list.get_child_count() == builder.PLANS.size())
-	var mast = dialog.list.get_child(builder.PLANS.keys().find(builder.BuildingType.STROMMAST))
+	var mast = dialog.list.get_children().filter(func(b): return b.get_meta("plan") == builder.BuildingType.STROMMAST).front()
 	assert(mast.icon != null)
 	dialog.category.select(2)
 	dialog.search.text = "mast"
@@ -37,7 +37,7 @@ func run():
 	assert(builder.selected_building == builder.BuildingType.STROMMAST)
 	press(KEY_ESCAPE)
 	press(KEY_B)
-	dialog.list.get_child(builder.PLANS.keys().find(builder.BuildingType.WERKSTATT)).pressed.emit()
+	dialog.list.get_children().filter(func(b): return b.get_meta("plan") == builder.BuildingType.WERKSTATT).front().pressed.emit()
 	assert(builder.build_mode and builder.selected_building == builder.BuildingType.WERKSTATT and not get_tree().paused)
 	press(KEY_ESCAPE)
 	assert(not builder.build_mode and not get_tree().paused)

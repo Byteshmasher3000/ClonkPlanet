@@ -20,7 +20,14 @@ var enabled := true
 
 func _ready():
 	name = "Minimap"
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tooltip_text = "Weltkarte · Statistik · Tutorial"
+	gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not hud.rooms.builder.build_mode:
+			accept_event()
+			hud.journal.open()
+	)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
@@ -102,6 +109,8 @@ func _draw():
 	draw_polygon(rim, PackedColorArray([Color.WHITE]), uv, map_texture)
 	for building in get_tree().get_nodes_in_group("buildings"):
 		draw_rect(Rect2(map_point(building.position)-Vector2(1,3), Vector2(3,3)), Color("#ffca63"))
+	for pin in hud.journal.pins:
+		draw_circle(map_point(pin),2.5,Color("#ff654f"))
 	var camera := get_viewport().get_camera_2d()
 	if camera:
 		var extent := map_point(get_viewport_rect().size / camera.zoom) - map_point(Vector2.ZERO)

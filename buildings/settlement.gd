@@ -149,6 +149,7 @@ func produce(home,seconds: float,speed: float,farms: int):
 		progress += seconds*speed/DURATIONS[model]
 		if progress >= 1:
 			progress = fmod(progress,1.0)
+			world.get_node("HUD").journal.record(["Getreide","Mehl","Brot"][model-FIELD],6 if model == FIELD else 2)
 			match model:
 				FIELD: home.grain += 6
 				MILL:

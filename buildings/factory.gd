@@ -126,6 +126,7 @@ func finish_production():
 	var recipe = RECIPES[model][job]
 	var product = preload("res://buildings/warehouse.gd").ITEM_NAMES[recipe.output]
 	stock[job] += recipe.amount
+	world.get_node("HUD").journal.record(product,recipe.amount)
 	production_active = false
 	status_text = product + " fertig"
 	if model == SMITHY and auto_job < 0 and chain == 0:

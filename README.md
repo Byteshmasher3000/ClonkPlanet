@@ -25,6 +25,30 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Karte, Statistik und Tutorial
+
+Klicke auf die Minikarte oder öffne **Esc → Karte**. Das Spiel pausiert.
+Mit dem Mausrad zoomst du bis auf das Zwölffache, mit gedrückter linker
+Maustaste verschiebst du die Ansicht. Ein Linksklick setzt einen von 32
+nummerierten Pins, ein Rechtsklick entfernt ihn. Die Minikarte zeigt die
+Pins ebenfalls an. Der Spielstand speichert sie zusammen mit dem Tutorial
+und den Statistiken.
+
+**Esc → Statistik** zeigt fertige Produkte aus Werkstätten, Fabriken und
+Landwirtschaft, aktive Betriebe, Lagerbelegung, Beschäftigte und Brotvorrat.
+Der Handelssaldo umfasst Verkäufe, Aufträge und Einkäufe am Markt. Bei
+älteren Spielständen beginnt die Aufzeichnung nach dem ersten Laden.
+
+**Esc → Tutorial** startet fünf Aufgaben. Klicke auf den Aufgabenhinweis
+im Spiel, um das Tutorial fortzusetzen oder zu beenden.
+
+Im Inventar (**Tab**) rüstet ein Klick den Gegenstand aus. Ziehe einen
+Stapel auf einen anderen Platz, um ihn zu verschieben oder zu tauschen.
+Gleiche Waren lassen sich bis zur Stapelgrenze zusammenlegen. Batterien
+und Eimer bleiben einzeln. Im Baukatalog (**B**) sind die Pläne nach
+Forschungsstufe sortiert. Suche nach Namen oder Material und kombiniere
+die Filter für Kategorie, erforschte und sofort baubare Pläne.
+
 ## Spielmodi
 
 Wähle im Hauptmenü links neben dem Seed den Spielmodus und darüber die Welt.

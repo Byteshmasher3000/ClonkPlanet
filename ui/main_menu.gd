@@ -19,6 +19,8 @@ var seed_input := LineEdit.new()
 var themes := Label.new()
 var choice := 0
 var busy := false
+var time := 0.0
+var frame_wait := 0.0
 
 func box(color: Color, border := Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -183,10 +185,48 @@ func launch(saved: bool):
 	SaveManager.elapsed = 0
 	get_tree().change_scene_to_file("res://campaign.tscn")
 
+func _process(delta):
+	time += delta
+	frame_wait -= delta
+	if frame_wait <= 0 and not busy:
+		frame_wait = 1.0/24
+		queue_redraw()
+		cards[choice].queue_redraw()
+
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#0c1e2b"))
-	for i in 74:
-		draw_circle(Vector2(fmod(i*193,size.x),fmod(i*i*79,size.y)),1,Color("#577482"))
+	for band in 48:
+		var tint := Color("#163451").lerp(Color("#357d89"),float(band)/47)
+		draw_rect(Rect2(0,band*size.y/48,size.x,size.y/48+1),tint)
+	var sun := Vector2(size.x*0.82,42+sin(time*0.3)*5)
+	for radius in [51,39,29]:
+		draw_circle(sun,radius,Color("#ffe39721"))
+	draw_circle(sun,21,Color("#ffe9ad"))
+	for i in 9:
+		var x := fposmod(time*(5+i%3*3)+i*227,size.x+180)-90
+		var y := 18+i%4*17
+		for j in 4:
+			draw_circle(Vector2(x+j*12,y),[6,11,9,5][j],Color("#a3e4eb24"))
+	for layer in 3:
+		var ridge := PackedVector2Array([Vector2(0,size.y)])
+		for x in range(0,int(size.x)+20,16):
+			var phase := x*0.013 + layer*3.1
+			var y := size.y*(0.3+layer*0.17) + 77*sin(phase) + 36*cos(phase*2.35)
+			ridge.append(Vector2(x,y))
+		ridge.append(Vector2(size.x,size.y))
+		draw_colored_polygon(ridge,[Color("#22536b"),Color("#173949"),Color("#102737")][layer])
+	for i in 46:
+		var x := fposmod(i*113,size.x)
+		var y := size.y-58+cos(i*13.0)*40
+		for j in 3:
+			var p := Vector2(x+sin(i+time)*1.5,y+j*17)
+			draw_colored_polygon(PackedVector2Array([p-Vector2(0,44),p+Vector2(-20,0),p+Vector2(20,0)]),Color("#0b1c29"))
+	draw_rect(Rect2(0,size.y-135,size.x,135),Color("#091b2aca"))
+	for i in 4:
+		var p := Vector2(fposmod(time*21+i*17,size.x+100)-50,33+sin(i)*10)
+		var wing := Vector2(5,3*sin(time*4+i))
+		draw_line(p,p+wing,INK,1.5)
+		draw_line(p,p+Vector2(-wing.x,wing.y),INK,1.5)
 	draw_line(slots.position - Vector2(0,15),exit_button.position + Vector2(122,-15),Color("#345061"))
 
 func draw_card(b: Button, id: int):
@@ -195,6 +235,11 @@ func draw_card(b: Button, id: int):
 	var land := Color(LAND[id])
 	b.draw_rect(Rect2(5,5,w-10,81),sky)
 	b.draw_circle(Vector2(w*0.75,28),14,Color("#ffe6a1"))
+	var t := time if id == choice else 0.0
+	for i in 3:
+		var cloud := Vector2(fposmod(t*7+i*127+id*57,w+54)-27,17+i*8)
+		for j in 3:
+			b.draw_circle(cloud+Vector2(j*8,0),8 if j==1 else 5,Color("#ffffff6a"))
 	for x in range(5,int(w)-5,3):
 		var y := 52 + sin(x*0.048+id)*9 + sin(x*0.09)*3
 		if id == Worlds.SNOW:
@@ -202,7 +247,7 @@ func draw_card(b: Button, id: int):
 		if id == Worlds.WEST:
 			y = 70-35*clampf(4*sin(x*0.061),0,1)
 		if id == Worlds.OCEAN:
-			y = 39+sin(x*0.1)*2
+			y = 39+sin(x*0.1+t*2)*2
 		b.draw_rect(Rect2(x,floorf(y),3,86-floorf(y)),land)
 		if id == Worlds.SNOW and y < 38:
 			b.draw_rect(Rect2(x,floorf(y),3,7),Color.WHITE)
@@ -215,8 +260,10 @@ func draw_card(b: Button, id: int):
 			b.draw_rect(Rect2(x-8,52,4,9),Color("#31534a"))
 			b.draw_rect(Rect2(x+9,48,4,14),Color("#31534a"))
 	elif id == Worlds.OCEAN:
+		b.draw_set_transform(Vector2(5*sin(t),2*sin(t*2)))
 		b.draw_rect(Rect2(w*0.3,36,39,6),Color("#713f33"))
 		b.draw_colored_polygon(PackedVector2Array([Vector2(w*0.3+18,10),Vector2(w*0.3+18,34),Vector2(w*0.3+37,34)]),LIGHT)
+		b.draw_set_transform(Vector2.ZERO)
 		for i in 6:
 			b.draw_circle(Vector2(w*0.6+i*7,67-i*4),2,LIGHT)
 	elif id == Worlds.KNIGHTS:

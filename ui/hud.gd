@@ -40,6 +40,7 @@ var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
+var journal = preload("res://ui/journal.gd").new()
 var minimap = preload("res://ui/minimap.gd").new()
 var dialogs = preload("res://ui/dialogs.gd").new()
 var rooms = preload("res://ui/rooms.gd").new()
@@ -99,6 +100,7 @@ func _ready():
 	add_child(minimap)
 	add_child(rooms)
 	add_child(dialogs)
+	add_child(journal)
 	create_save_menu()
 	update_hotbar()
 	update_oxygen_display()
@@ -321,10 +323,19 @@ func create_save_menu() -> void:
 	column.add_theme_constant_override("separation", 7)
 	margin.add_child(column)
 	var title := Label.new()
-	title.text = "Pause  ·  Spielstände"
+	title.text = "Pause"
 	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", GOLD)
-	column.add_child(title)
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	heading.add_child(title)
+	for i in 3:
+		var tab := Button.new()
+		style_button(tab)
+		tab.text = ["Karte","Statistik","Tutorial"][i]
+		tab.pressed.connect(journal.open.bind(i))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(tab)
 	column.add_child(world_info)
 	world_info.tooltip_text = "Automatische Sicherung alle 5 Spielminuten"
 	column.add_child(slot_picker)

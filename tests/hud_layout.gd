@@ -97,6 +97,9 @@ func run() -> void:
 	var museum = preload("res://buildings/museum.tscn").instantiate()
 	museum.position = Vector2(1640,300)
 	get_parent().add_child(museum)
+	var home = preload("res://buildings/settlement.tscn").instantiate()
+	home.position = Vector2(1810,300)
+	get_parent().add_child(home)
 	for group in rooms.TYPES:
 		var target = get_tree().get_first_node_in_group(group)
 		player.global_position = target.global_position
@@ -104,7 +107,7 @@ func run() -> void:
 		get_viewport().push_input(event)
 		assert(rooms.active and player.inside == target and player.visible == target.is_in_group("devices"), group)
 		assert(rooms.card.get_combined_minimum_size().x <= 520, group)
-		assert(rooms.card.get_combined_minimum_size().y <= 520, group)
+		assert(rooms.card.get_combined_minimum_size().y <= 520, str(group,rooms.card.get_combined_minimum_size()))
 		if group == "factories":
 			assert(rooms.keys[KEY_I].text.contains("Bauteil"))
 			assert(rooms.keys[KEY_U].text.contains("Werkzeug"))

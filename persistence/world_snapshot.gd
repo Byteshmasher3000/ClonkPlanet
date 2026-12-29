@@ -80,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"journal": world.get_node("HUD").journal.snapshot() if not live else {},
 		"rules": world.rules.snapshot(),
 		"charges": world.hazards.charges.duplicate(true),
 		"research": world.research.level,
@@ -224,6 +225,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if not world.get_node("HUD").journal.valid(state.get("journal",{})):
+		return false
 	if not world.rules.valid(state.get("rules",{})):
 		return false
 	if not world.hazards.valid(state.get("charges",[])):
@@ -442,6 +445,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.research.level = state.get("research", 4)
 	world.combat.restore(state.get("combat",{}))
 	world.rules.restore(state.get("rules",{}))
+	world.get_node("HUD").journal.restore(state.get("journal",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true
 	var player = world.get_node("Player")

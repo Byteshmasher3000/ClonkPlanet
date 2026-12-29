@@ -25,7 +25,7 @@ func run():
 	player.inside = null
 	dialog.open_build()
 	var id = builder.BuildingType.BAND
-	assert(dialog.list.get_child(builder.PLANS.keys().find(id)).disabled)
+	assert(dialog.list.get_children().filter(func(row): return row.get_meta("plan") == id).front().disabled)
 	dialog.select_plan(id)
 	assert(dialog.visible)
 	dialog.research_button.pressed.emit()

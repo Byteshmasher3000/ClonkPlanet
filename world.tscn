@@ -11,10 +11,8 @@
 [ext_resource type="Script" uid="uid://crpvoqn3bc03x" path="res://environment/water_generator.gd" id="9_ioo17"]
 [ext_resource type="Script" uid="uid://d2kc718m5qjx" path="res://power/power_manager.gd" id="10_wse8f"]
 [ext_resource type="Script" uid="uid://ct550g3ktgrma" path="res://power/cable_manager.gd" id="11_ic0uy"]
-
-[ext_resource type="Script" path="res://environment/nature.gd" id="nature"]
-
-[ext_resource type="Script" path="res://gameplay/coop.gd" id="coop"]
+[ext_resource type="Script" uid="uid://nqj5b7mbjl24" path="res://gameplay/coop.gd" id="coop"]
+[ext_resource type="Script" uid="uid://dh1vlng2ajnhk" path="res://environment/nature.gd" id="nature"]
 
 [node name="World" type="Node2D" unique_id=921689762]
 script = ExtResource("1_aqk2v")
@@ -48,7 +46,7 @@ script = ExtResource("7_pkg7o")
 [node name="Water" type="Node2D" parent="." unique_id=55419114]
 script = ExtResource("8_gbfbk")
 
-[node name="Nature" type="Node2D" parent="."]
+[node name="Nature" type="Node2D" parent="." unique_id=322187210]
 script = ExtResource("nature")
 
 [node name="WaterGenerator" type="Node2D" parent="." unique_id=1985352016]
@@ -60,5 +58,5 @@ script = ExtResource("10_wse8f")
 [node name="CableManager" type="Node2D" parent="." unique_id=1633622218]
 script = ExtResource("11_ic0uy")
 
-[node name="Coop" type="CanvasLayer" parent="."]
+[node name="Coop" type="CanvasLayer" parent="." unique_id=58145870]
 script = ExtResource("coop")

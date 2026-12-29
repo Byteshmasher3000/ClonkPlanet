@@ -129,6 +129,9 @@ func _ready():
 	town_hint.add_theme_color_override("font_color",hud.MINT)
 	town_hint.add_theme_font_size_override("font_size",14)
 	town_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	town_hint.custom_minimum_size.x = 394
+	town_hint.size.x = 394
+	status.size.x = 394
 	town_hint.hide()
 	column.add_child(town_hint)
 	grid.columns = 2
@@ -182,6 +185,12 @@ func create_pack():
 	bag_title.add_theme_color_override("font_color", hud.GOLD)
 	bag_title.add_theme_font_size_override("font_size", 18)
 	column.add_child(bag_title)
+	var tip := Label.new()
+	tip.text = "Klick zum Ausrüsten  ·  Ziehen zum Sortieren oder Stapeln"
+	tip.add_theme_font_size_override("font_size",13)
+	tip.add_theme_color_override("font_color",hud.MUTED)
+	column.add_child(tip)
+	slots.visibility_changed.connect(func(): tip.visible = slots.visible)
 	slots.columns = 5
 	column.add_child(slots)
 	for i in player.INVENTORY_SIZE:
@@ -190,6 +199,8 @@ func create_pack():
 		cell.add_theme_font_size_override("font_size", 13)
 		cell.toggle_mode = true
 		cell.draw.connect(draw_stack.bind(cell, i))
+		cell.set_drag_forwarding(drag_stack.bind(i),can_drop_stack.bind(i),drop_stack.bind(i))
+		cell.clip_text = true
 		cells.append(cell)
 	column.add_child(tools_row)
 	button(tools_row, "Werkzeug", choose_slot.bind(-1))
@@ -454,10 +465,51 @@ func refresh_crafting():
 		row.add_theme_color_override("font_disabled_color", hud.MUTED)
 
 
+func drag_stack(_at: Vector2, index: int):
+	var item = player.inventory[index]
+	if not item:
+		return null
+	var ghost := Label.new()
+	ghost.text = "%s × %d" % [ITEMS[item.item_type],item.stack_count]
+	ghost.add_theme_stylebox_override("normal",hud.surface(true))
+	ghost.add_theme_color_override("font_color",hud.GOLD)
+	cells[index].set_drag_preview(ghost)
+	return {source=index,item=item}
+
+func can_drop_stack(_at: Vector2, data, index: int) -> bool:
+	return bag.visible and slots.visible and data is Dictionary and data.get("source") in range(cells.size()) and data.source != index and is_instance_valid(data.get("item")) and player.inventory[data.source] == data.item
+
+func drop_stack(at: Vector2, data, index: int):
+	if not can_drop_stack(at,data,index):
+		return
+	var source: int = data.source
+	var incoming = data.item
+	var other = player.inventory[index]
+	var hand: int = player.hand
+	if other and incoming.item_type == other.item_type and incoming.item_type != player.BATTERY and incoming.item_type not in player.BUCKETS and other.stack_count < player.STACK_LIMIT:
+		var amount := mini(incoming.stack_count,player.STACK_LIMIT-other.stack_count)
+		incoming.stack_count -= amount
+		other.stack_count += amount
+		if incoming.stack_count == 0:
+			player.inventory[source] = null
+			incoming.queue_free()
+			if hand == source:
+				hand = index
+	else:
+		player.inventory[index] = incoming
+		player.inventory[source] = other
+		if hand == source:
+			hand = index
+		elif hand == index:
+			hand = source
+	player.select_hand(hand)
+	refresh_pack()
+
 func draw_stack(cell: Button, index: int):
 	var stack = player.inventory[index]
 	if not stack:
 		return
+	cell.draw_string(ThemeDB.fallback_font,Vector2(6,14),str(stack.stack_count),HORIZONTAL_ALIGNMENT_LEFT,-1,12,hud.GOLD)
 	cell.draw_set_transform(Vector2(cell.size.x * 0.5, 18), 0, Vector2(2, 2))
 	Item.draw_icon(cell, stack.item_type)
 	cell.draw_set_transform(Vector2.ZERO)
@@ -511,11 +563,21 @@ func refresh_pack():
 	if crafting.visible:
 		refresh_crafting()
 		return
-	bag_title.text = "Inventar   %d/20   ·   47 je Stapel   ·   %d Münzen" % [cells.size() - player.inventory.count(null),world.market.coins]
+	bag_title.text = "Inventar   %d/20   ·   %d Münzen" % [cells.size() - player.inventory.count(null),world.market.coins]
 	for i in cells.size():
 		var stack = player.inventory[i]
 		var cell := cells[i]
-		cell.text = "\n%s %d" % [ITEMS[stack.item_type], stack.stack_count] if stack else "-"
+		var signature := Vector3i(stack.item_type if stack else -1,stack.stack_count if stack else 0,int(player.hand == i))
+		if cell.get_meta("stack",Vector3i(-2,0,0)) == signature:
+			continue
+		cell.set_meta("stack",signature)
+		cell.text = "\n"+ITEMS[stack.item_type] if stack else ""
+		var text_size := 13
+		while text_size>9 and cell.get_theme_font("font").get_string_size(cell.text.strip_edges(),HORIZONTAL_ALIGNMENT_LEFT,-1,text_size).x>66:
+			text_size -= 1
+		cell.add_theme_font_size_override("font_size",text_size)
+		cell.tooltip_text = "%s × %d · Ziehen zum Umsortieren" % [ITEMS[stack.item_type],stack.stack_count] if stack else "Freier Platz"
+		cell.queue_redraw()
 		cell.set_pressed_no_signal(player.hand == i)
 		cell.add_theme_color_override("font_color", hud.INK if stack else hud.MUTED)
 
@@ -567,7 +629,7 @@ func enter():
 	var scrollable: bool = kind in ["museums","markets","factories"] or (kind == "settlements" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	town_hint.visible = kind == "settlements" and target.model == 0
-	var max_height := 260 if kind in ["markets","museums","settlements"] else 364
+	var max_height := 206 if town_hint.visible else 252
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
 	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else 256),125,max_height)) if scrollable else Vector2.ZERO
 	recipe_scroll.scroll_vertical = 0

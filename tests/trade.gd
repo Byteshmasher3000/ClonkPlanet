@@ -73,6 +73,7 @@ func run():
 	market.sync(world)
 	assert(market.offers == prices and market.orders[0] == job)
 	assert(market.completed == 1 and market.coins == balance+job.reward)
+	assert($"../HUD".journal.spent == wood.buy and $"../HUD".journal.earned == wood.sell+job.reward)
 	post = get_tree().get_first_node_in_group("markets")
 	player.position = post.position
 	rooms.enter()

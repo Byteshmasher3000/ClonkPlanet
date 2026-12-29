@@ -68,6 +68,7 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 			return "Lieferung unvollständig"
 		completed |= 1<<key
 		coins += job.reward
+		world.get_node("HUD").journal.earned += job.reward
 		return "Geliefert · +%d Münzen" % job.reward
 	if not offers.has(key):
 		return "Ware nicht verfügbar"
@@ -76,6 +77,7 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 		if not stock.consume({key:1}):
 			return "Kein Bestand"
 		coins += price.sell
+		world.get_node("HUD").journal.earned += price.sell
 		return "%s verkauft · +%d" % [NAMES[key],price.sell]
 	if action != "buy" or coins < price.buy:
 		return "Zu wenig Münzen"
@@ -86,4 +88,5 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 		item.queue_free()
 		return "Inventar voll"
 	coins -= price.buy
+	world.get_node("HUD").journal.spent += price.buy
 	return "%s gekauft · −%d" % [NAMES[key],price.buy]
