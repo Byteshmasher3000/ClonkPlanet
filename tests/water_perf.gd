@@ -71,6 +71,7 @@ func _ready():
 	water.add_water(side.x,side.y-1)
 	assert(water.active_pixels.has(side))
 	print("PASS water_perf")
+	nature.atmosphere.free()
 	nature.caves.free()
 	nature.sky.free()
 	nature.tint.free()

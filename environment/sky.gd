@@ -66,15 +66,17 @@ func _draw():
 			var y := size.y * (0.09 + fposmod(id*0.137, 0.32))
 			var zoom := scale_factor * (0.46 + layer*0.36 + 0.19*sin(id*7.1))
 			draw_cloud(start + Vector2(x - 120*scale_factor, y), zoom, id, shade, light)
+	draw_horizon(screen,bottom,sun,storm)
 	for layer in 2:
 		var points := PackedVector2Array()
 		for x in range(-10,int(size.x)+12,8):
 			var t := x+start.x*(0.12+0.16*layer)
-			var y := size.y*(0.56+layer*0.13)+sin(t*0.024)*22+sin(t*0.053)*8
+			var y := size.y*(0.52+layer*0.12)+sin(t*0.024)*18+sin(t*0.053)*7
 			points.append(start+Vector2(x,y))
 		points.append(screen.end+Vector2(12,1))
 		points.append(Vector2(start.x-10,screen.end.y+1))
 		draw_colored_polygon(points,bottom.lerp(Color("#265667"),0.35+0.24*layer))
+	draw_treeline(screen,bottom)
 	var left := maxi(0,floori(start.x))
 	var right := mini(nature.surface.size(),ceili(screen.end.x))
 	if nature.flash > 0.08:
@@ -106,6 +108,61 @@ func _draw():
 			draw_rect(Rect2(x,y,3,screen.end.y-y+1),Color("#352c39"))
 	if screen.end.y > 800:
 		draw_cavern(screen)
+
+# Stable world-space silhouettes, scrolling at a fraction of camera speed.
+func draw_horizon(screen: Rect2, haze: Color, sun: float, storm: float):
+	var base := screen.position
+	var height := screen.size.y
+	var shadow := haze.lerp(Color("#43557e"),0.38+storm*0.13)
+	var face := shadow.lerp(haze,0.42)
+	var frost := Color("#d9eff6").lerp(haze,0.42+storm*0.35)
+	var shift := base.x * 0.065
+	for j in range(floori(shift/122)-2, ceili((screen.size.x+shift)/122)+2):
+		var code := hash(Vector2i(j,nature.terrain.map_seed))
+		var foot := base+Vector2(j*122-shift,height*0.75)
+		var peak := foot+Vector2(code%43-21,-height*(0.27+(code%14)*0.01))
+		var left := foot+Vector2.LEFT*126
+		var right := foot+Vector2.RIGHT*143
+		var ridge := peak.lerp(right,0.54)+Vector2(-46,0)
+		draw_colored_polygon([left,peak,right],shadow)
+		draw_colored_polygon([left,peak,ridge,foot],face)
+		if nature.season() == 3 or (code%3 == 0 and nature.terrain.profile not in [Worlds.DESERT,Worlds.WEST]):
+			var cap := 0.34 if nature.season() == 3 else 0.17
+			draw_colored_polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
+
+func draw_treeline(screen: Rect2, haze: Color):
+	if nature.terrain.profile in [Worlds.DESERT,Worlds.WEST,Worlds.OCEAN]:
+		return
+	var shade := haze.lerp(Color("#163e49"),0.72)
+	if nature.season() == 2:
+		shade = shade.lerp(Color("#945732"),0.48)
+	var shift := screen.position.x*0.46
+	for j in range(floori(shift/13)-1,ceili((screen.size.x+shift)/13)+1):
+		var code := hash(Vector2i(j,nature.terrain.map_seed))
+		var x := j*13 - shift
+		var y := screen.size.y*0.59+sin(j*0.23)*12+cos(j*0.37)*7
+		var foot := screen.position + Vector2(x,y)
+		var h := 14+code%29
+		draw_rect(Rect2(foot-Vector2(7,0),Vector2(14,maxf(0,screen.size.y-y))),shade)
+		var crown := foot+Vector2((code>>6)%7-3,0)
+		var ink := shade.lerp(haze,0.04*((code>>4)%3))
+		if code%4 == 0 and nature.season() != 3:
+			draw_circle(crown+Vector2(0,-h*0.4),h*0.42,ink)
+			draw_circle(crown+Vector2(6,-h*0.32),h*0.34,ink)
+			draw_circle(crown+Vector2(-5,-h*0.24),h*0.36,ink)
+		else:
+			var width := 7.0+(code>>8)%6
+			var outline := PackedVector2Array([crown+Vector2(0,-h)])
+			for side in [1,-1]:
+				for k in range(3):
+					var row: int = k if side == 1 else 2-k
+					var edge := crown+Vector2(side*width*(0.6+row*0.2),-h*(2-row)*0.27+1)
+					if side == -1 and row < 2:
+						outline.append(edge+Vector2(4,0))
+					outline.append(edge)
+					if side == 1 and row < 2:
+						outline.append(edge-Vector2(4,0))
+			draw_colored_polygon(outline,ink)
 
 # Distant limestone ridges move more slowly than the playable terrain.
 func draw_cavern(screen: Rect2):

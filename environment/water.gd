@@ -322,6 +322,11 @@ func splash(point: Vector2, speed: float):
 	drops.scale_amount_min = 1.0
 	drops.scale_amount_max = 2.0
 	drops.color = Color("#a3f6ff")
+	var foam := Gradient.new()
+	foam.offsets = PackedFloat32Array([0,0.45,1])
+	foam.colors = PackedColorArray([Color.WHITE, Color("#b5e9ff"), Color(0.4,0.72,1,0)])
+	drops.color_ramp = foam
+	drops.local_coords = false
 	drops.z_index = 3
 	add_child(drops)
 	drops.global_position = point

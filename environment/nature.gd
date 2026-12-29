@@ -52,6 +52,7 @@ var shadow_time := -1.0
 const ROCK_MASK := 2
 var sources := {}
 var caves := preload("res://environment/cave_art.gd").new()
+var atmosphere = preload("res://environment/atmosphere.gd").new()
 var sky := preload("res://environment/sky.gd").new()
 @onready var generator = $"../WaterGenerator"
 @onready var caption = $"../HUD".climate
@@ -86,6 +87,7 @@ func _ready():
 	lamps[0].shadow_color = Color(0.06,0.07,0.12,0.84)
 	add_child(sky)
 	add_child(caves)
+	add_child(atmosphere)
 	sky.z_as_relative = false
 	sky.z_index = -10
 	terrain.solidity_changed.connect(on_terrain)
@@ -235,6 +237,7 @@ func on_terrain(p: Vector2i, solid: bool):
 		elif material == Ground.EIS:
 			ice[p] = true
 	else:
+		atmosphere.torches.erase(p)
 		events.snow.erase(p)
 		ice.erase(p)
 		for x in range(p.x-1,p.x+2):
@@ -336,8 +339,10 @@ func update_lamps(depth: float):
 		if lamp.enabled:
 			lamp.position = nearby[i-1][0]
 			lamp.color = nearby[i-1][1]
-			lamp.texture_scale = 0.58
+			lamp.texture_scale = 0.78 if lamp.color == atmosphere.TORCH else 0.58
 			lamp.energy = 0.66 + 0.09*sin(clock*2.4+lamp.position.x)
+			if lamp.color == atmosphere.TORCH:
+				lamp.energy += 0.08*sin(clock*13+lamp.position.x)
 
 func update_light():
 	daylight = smoothstep(-0.2,0.28,sin((hour-6)*TAU/24))
@@ -735,7 +740,7 @@ func draw_splashes(view: Rect2):
 			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
-	return {"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
+	return {"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
 		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
@@ -743,7 +748,7 @@ func snapshot() -> Dictionary:
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
 		return false
-	if not events.valid(data.get("events",{})):
+	if not atmosphere.valid(data.get("torches",{})) or not events.valid(data.get("events",{})):
 		return false
 	var coast = data.get("sea", Rect2i())
 	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
@@ -807,6 +812,7 @@ func restore(data: Dictionary):
 	remaining = data.get("remaining",150.0)
 	clock = data.get("clock",0.0)
 	events.restore(data.get("events",{}))
+	atmosphere.torches = data.get("torches",{}).duplicate()
 	cloud_drift = data.get("drift",clock)
 	next_bolt = data.get("bolt",4.0)
 	flash = data.get("flash",0.0)

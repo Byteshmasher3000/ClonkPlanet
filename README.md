@@ -155,6 +155,20 @@ Keine Portweiterleitung ins Internet einrichten.
    Nur der Host speichert die gemeinsame Welt. Die zweite Spielfigur ist temporär.
    Vor dem Laden eines anderen Spielstands die Freigabe beenden.
 
+## Licht und Atmosphäre
+
+Mit **T** stellst du auf festem, trockenem Boden für ein Holz eine Fackel
+an deinen Füßen auf. Das Holz kommt aus Inventar oder Lager. Erneutes **T**
+in der Nähe entfernt die Fackel ohne Rückerstattung. Bis zu 96 Fackeln
+bleiben im Spielstand erhalten. Wasser bis zur Flamme unterdrückt das Licht.
+Im LAN setzt der Host Fackeln. Im Lager bleibt **T** für Ziegel belegt.
+
+Unter Tage folgt der Lichtkegel der Blickrichtung und beim Abbau dem Werkzeug.
+Die Lampen der Stollenverkleidungen leuchten automatisch. Schmelzöfen und
+Schmieden erzeugen im Betrieb Funken, Rauch und warmes Licht.
+Wind, Regen, Schneetreiben und Donner laufen über **Effekte** im Audiomenü.
+In Gebäuden werden sie leiser, unter Tage blenden sie aus.
+
 ## Jahreszeiten und Naturereignisse
 
 Die Welt startet im Frühling. Nach jeweils acht Spielminuten wechseln sich

@@ -329,6 +329,9 @@ func _input(event):
 				select_hand(-1)
 
 			match Bindings.logical(event):
+				KEY_T:
+					if not world.get_node("BuildManager").build_mode and not world.get_node("Coop").joining:
+						world.get_node("Nature").atmosphere.toggle_torch(self)
 				KEY_COMMA:
 					world.switch_worker()
 				KEY_1:
@@ -1047,6 +1050,28 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 	hit_position = dig_target
 	hit_color = tint.lightened(0.55)
 	play_impact(gold, grassy, soil)
+	var dust := CPUParticles2D.new()
+	var sparks := selected_slot == 1
+	dust.one_shot = true
+	dust.lifetime = 0.32 if sparks else 0.65
+	dust.explosiveness = 0.95
+	dust.amount = 8 if sparks else 5
+	dust.direction = (-aim + Vector2.UP).normalized()
+	dust.spread = 63
+	dust.gravity = Vector2(0,240 if sparks else -24)
+	dust.initial_velocity_min = 55 if sparks else 8
+	dust.initial_velocity_max = 115 if sparks else 24
+	dust.scale_amount_min = 1 if sparks else 3
+	dust.scale_amount_max = 2 if sparks else 6
+	dust.color = Color("#ffce52") if sparks else Color(tint,0.32)
+	var trail := Gradient.new()
+	trail.colors = PackedColorArray([Color.WHITE, Color(1,0.85,0.62,0)])
+	dust.color_ramp = trail
+	dust.z_index = 19
+	world.add_child(dust)
+	dust.global_position = dig_target
+	dust.finished.connect(dust.queue_free)
+	dust.restart()
 
 	var chips := CPUParticles2D.new()
 	chips.one_shot = true
