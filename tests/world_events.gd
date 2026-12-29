@@ -70,11 +70,20 @@ func run():
 	e.tick()
 	assert(not n.loose.is_empty())
 	assert(t.get_terrain_material(saved.cracks.keys()[0].x,roof.y) == g.SAND)
-	e.begin_event(1,Vector2i(1200,300))
+	e.begin_event(1,Vector2i(260,300))
 	n.clock += 6
 	var before = water.water_pixels.size()
 	e.tick()
-	assert(water.water_pixels.size() > before)
+	assert(water.water_pixels.size() == before+1)
+	for i in 200:
+		e.tick()
+	assert(water.rain.size() == water.MAX_RAIN and water.water_pixels.size() == before+water.MAX_RAIN)
+	var state = SaveManager.Snapshot.capture(get_parent())
+	assert(SaveManager.Snapshot.validate(get_parent(),state))
+	assert(state.nature.rain == water.rain)
+	water.rain.clear()
+	assert(SaveManager.Snapshot.restore(world,state))
+	assert(water.rain == state.nature.rain)
 	var center := Vector2i(900,1600)
 	while not n.caves.is_ruin(center):
 		center.x += 1

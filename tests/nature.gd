@@ -68,7 +68,11 @@ func run():
 	water.active_pixels.erase(lake)
 	n.hour = 0.0
 	n.update_light()
-	assert(n.lamps[0].enabled)
+	for weather in 3:
+		n.weather = weather
+		n.update_light()
+		assert(not n.lamps[0].enabled)
+	n.weather = 0
 	for i in 12:
 		n.request_light(Vector2(i*50,1300),Color.CYAN)
 	n.update_light()

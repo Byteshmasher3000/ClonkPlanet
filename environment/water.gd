@@ -8,6 +8,8 @@ const MAX_WATER_PIXELS = 520000
 const MAX_MOVES_PER_STEP = 2048
 const STEP_BUDGET_USEC = 3000
 const TEST_RADIUS = 12
+const MAX_RAIN := 96
+var rain := {}
 
 # Oberer Rand fuer die Tiefenabfragen des Shaders am Chunk-Uebergang.
 const DEPTH_ROWS := 16
@@ -89,8 +91,8 @@ func activate_water(pos: Vector2i):
 func activate_incoming(pos: Vector2i):
 	for offset in INCOMING_OFFSETS:
 		var source: Vector2i = pos + offset
-		# Horizontal flow needs pressure. Adding water above wakes it later.
-		if offset.y != 0 or water_pixels.has(source + Vector2i.UP):
+		# Auch die neue obere Kante eines Wasserrückens kann abfließen.
+		if offset.y != 0 or water_pixels.has(source + Vector2i.UP) or water_pixels.has(source + Vector2i.DOWN):
 			activate_water(source)
 
 
@@ -127,6 +129,37 @@ func add_water(x: int, y: int, awake := true) -> bool:
 	return true
 
 
+func rainfall(x: int, height: int) -> bool:
+	if rain.size() >= MAX_RAIN or water_pixels.size() >= MAX_WATER_PIXELS-1024:
+		return false
+	var y: int = nature.surface[x]
+	if y < height or y > 740 or has_water(x,y-1):
+		return false
+	if not add_water(x,y-height):
+		return false
+	rain[Vector2i(x,y-height)] = true
+	return true
+
+
+# Nur Niederschlagswasser an der offenen Oberfläche verdunsten lassen.
+func evaporate():
+	var budget := 2
+	for p in rain.keys():
+		if p.y >= nature.surface[p.x] or active_pixels.has(p):
+			continue
+		var top: Vector2i = p
+		while water_pixels.has(top+Vector2i.UP):
+			top += Vector2i.UP
+		if top != p and not rain.has(top):
+			continue
+		if not can_flow_to(top+Vector2i.UP) or nature.temperature(p.x) <= 0:
+			continue
+		remove_water(top.x,top.y)
+		budget -= 1
+		if budget == 0:
+			break
+
+
 # Wasser entfernen
 func remove_water(x: int, y: int):
 	var pos := Vector2i(x, y)
@@ -135,6 +168,7 @@ func remove_water(x: int, y: int):
 		return
 
 	water_pixels.erase(pos)
+	rain.erase(pos)
 	active_pixels.erase(pos)
 	draw_water_pixel(pos, false)
 
@@ -144,6 +178,8 @@ func remove_water(x: int, y: int):
 
 # Wasser verschieben. Das Ziel muss vorher mit can_flow_to geprueft werden.
 func move_water(from: Vector2i, to: Vector2i):
+	if not rain.is_empty() and rain.erase(from):
+		rain[to] = true
 	water_pixels.erase(from)
 	active_pixels.erase(from)
 
@@ -199,6 +235,24 @@ func pressure_source(surface: Vector2i) -> Vector2i:
 					return source
 	return surface
 
+# Über einen flachen Wasserrücken bis zur nächsten tieferen freien Stelle.
+# Nur bergab verschieben, damit ein ruhiger Spiegel nicht hin und her pendelt.
+func surface_outlet(pos: Vector2i, direction: int) -> Vector2i:
+	for side in [direction,-direction]:
+		var cursor := pos
+		for distance in 48:
+			cursor.x += side
+			if not can_flow_to(cursor):
+				break
+			var below := cursor+Vector2i.DOWN
+			if water_pixels.has(below):
+				continue
+			if can_flow_to(below):
+				return below
+			break
+	return pos
+
+
 # Belegte Ziele direkt überspringen, ohne Funktionsaufruf pro Nachbar.
 func get_flow_target(pos: Vector2i) -> Vector2i:
 	var direction := flow_direction
@@ -220,6 +274,8 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 
 	# Ohne Druck von oben pendelt eine freie Oberfläche sonst endlos hin und her.
 	if not water_pixels.has(pos + Vector2i.UP):
+		if water_pixels.has(pos+Vector2i.DOWN):
+			return surface_outlet(pos,direction)
 		return pos
 	target = pos + Vector2i(direction, 0)
 	if not water_pixels.has(target) and _passable(target):
@@ -493,6 +549,7 @@ func restore_water_positions(positions: Array[Vector2i], wake_all := true) -> bo
 		if not water_pixels.has(pos):
 			draw_water_pixel(pos, true)
 
+	rain.clear()
 	water_pixels = target
 	active_pixels.clear()
 	if wake_all:

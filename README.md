@@ -256,8 +256,8 @@ Sonnenkrone, Sternkompass oder Mondkelch.
 
 ## Höhlen und unterirdische Seen
 
-Nachts und in tiefen Höhlen geht das Licht des aktiven Arbeiters automatisch
-an. Fels wirft im Schein der Grubenlampe weiche Schatten. Beim Graben
+Die Grubenlampe schaltet sich in tiefen Höhlen automatisch ein. An der Oberfläche
+bleibt sie auch nachts und bei Unwetter aus. Fels wirft im Schein der Grubenlampe weiche Schatten. Beim Graben
 wandert das Licht durch neue Öffnungen. Kristalle, Pilze und Lava beleuchten
 den Fels in ihrer Umgebung. Bei klarem Wetter kannst du nachts über den
 Wiesen Glühwürmchen entdecken.
@@ -385,8 +385,10 @@ Bei genügend Platz zeigt die obere Leiste Uhrzeit, Jahreszeit, Biom, Wetter und
 Im Pausenmenü steht die Zeit still. Nach 150 Sekunden beginnt die erste
 Regenphase. Regen dauert 22 bis 38 Sekunden und geht mit 20 % Wahrscheinlichkeit
 in ein 12 bis 21 Sekunden langes Gewitter über. Danach bleibt es jeweils
-140 bis 240 Sekunden trocken. Regen hinterlässt Wasser in der Nähe
-der Spielfigur, Gewitter erhellen kurz die Landschaft. Bei Regen bewegen sich
+140 bis 240 Sekunden trocken. Regen und Starkregen erzeugen zusammen höchstens
+96 gleichzeitig markierte Regenwasserpixel. Bei trockenem, sonnigem Wetter verdunstet
+ruhendes Regenwasser an der Oberfläche über dem Gefrierpunkt.
+Gewitter erhellen kurz die Landschaft. Bei Regen bewegen sich
 Stämme und Kronen im Wind, bei Gewitter schwingen sie stärker. Böen treiben die Blätter mit. Tropfen erzeugen
 Spritzer und kleine Wellen auf offenen Wasserflächen.
 In den Schneebergen fällt auch auf gemischten Karten Schnee. Bei Gewitter

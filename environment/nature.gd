@@ -324,10 +324,10 @@ func update_lamps(depth: float):
 	var head := lamps[0]
 	head.position = origin
 	head.color = Color("#ffdfae")
-	head.energy = maxf(depth*0.79,(1-daylight)*0.46)
+	head.energy = depth*0.79
 	head.enabled = head.energy > 0.01
 	head.texture_scale = 1.15
-	head.shadow_enabled = depth > 0.01
+	head.shadow_enabled = head.enabled
 	if head.shadow_enabled:
 		update_shadow(origin)
 	var nearby := sources.values()
@@ -350,7 +350,8 @@ func update_light():
 	var twilight := 4*daylight*(1-daylight)
 	light = light.lerp(Color("#ffc195"),twilight*0.42)
 	light = light.lerp(Color("#737f99"),0.22 * wind)
-	var depth := smoothstep(610,830,player.position.y)
+	var ground: int = terrain.surface_height(clampi(int(player.position.x),0,terrain.WIDTH-1))
+	var depth := smoothstep(610,830,player.position.y) * smoothstep(24,100,player.position.y-ground)
 	tint.color = light.lerp(Color.WHITE,flash*4).lerp(Color("#606588"),depth)
 	update_lamps(depth)
 
@@ -390,7 +391,9 @@ func _physics_process(delta):
 		if snowing(x):
 			events.snowfall(x)
 		else:
-			water.add_water(x,surface[x]-2)
+			water.rainfall(x,2)
+	elif not weather and step % 8 == 0 and daylight > 0.6 and not water.rain.is_empty():
+		water.evaporate()
 	check_lava(player)
 	check_lava(get_node_or_null("../Partner"))
 	if is_instance_valid(get_parent().reserve_worker):
@@ -740,7 +743,7 @@ func draw_splashes(view: Rect2):
 			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
-	return {"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
+	return {"rain":water.rain.duplicate(),"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
 		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
@@ -748,6 +751,12 @@ func snapshot() -> Dictionary:
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
 		return false
+	var drops = data.get("rain",{})
+	if not drops is Dictionary or drops.size() > water.MAX_RAIN:
+		return false
+	for p in drops:
+		if not p is Vector2i or not wet.has(p) or drops[p] != true:
+			return false
 	if not atmosphere.valid(data.get("torches",{})) or not events.valid(data.get("events",{})):
 		return false
 	var coast = data.get("sea", Rect2i())
@@ -832,6 +841,7 @@ func restore(data: Dictionary):
 		caves.plants = data.plants.duplicate()
 	else:
 		caves.seed_legacy_plants()
+	water.rain = data.get("rain",{}).duplicate()
 	fluids = data.get("fluids",{}).duplicate()
 	populate()
 	update_light()

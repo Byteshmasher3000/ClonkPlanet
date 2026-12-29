@@ -160,12 +160,12 @@ func tick():
 			if nature.weather != 2:
 				nature.weather = 2
 				nature.remaining = until-nature.clock
-			for i in 14:
+			for i in (14 if hazard == 2 else 1):
 				var x := clampi(epicenter.x+randi_range(-100,100),1,terrain.WIDTH-2)
 				if hazard == 2:
 					snowfall(x)
 				elif nature.water.water_pixels.size() < nature.water.MAX_WATER_PIXELS-1024:
-					nature.water.add_water(x,nature.surface[x]-randi_range(4,32))
+					nature.water.rainfall(x,randi_range(4,32))
 	for key in survey.keys().slice(0,4):
 		inspect_roof(survey[key])
 		survey.erase(key)

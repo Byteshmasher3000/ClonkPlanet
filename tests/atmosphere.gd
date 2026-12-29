@@ -61,6 +61,9 @@ func run():
 		assert(sound.data.size() == 2*a.audio.RATE*(4+kind))
 		assert(sound.data.count(0) < sound.data.size()/2)
 		assert((sound.loop_end > 0) == (kind != a.audio.THUNDER))
+		if kind == a.audio.RAIN and "--preview" in OS.get_cmdline_user_args():
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+			sound.save_to_wav("res://build/rain.wav")
 	n.weather = 1
 	n.clock = 0.0
 	player.position = Vector2(1400,300)

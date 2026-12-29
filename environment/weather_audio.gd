@@ -17,6 +17,8 @@ func make_sound(kind: int) -> AudioStreamWAV:
 	var mid := 0.0
 	var deep := 0.0
 	var drop := 0.0
+	var patter := 0.0
+	var soft := 0.0
 	for i in count:
 		var noise := rng.randf_range(-1,1)
 		low += (noise-low)*0.065
@@ -28,10 +30,14 @@ func make_sound(kind: int) -> AudioStreamWAV:
 			WIND:
 				sample = (low-deep)*1.9*(0.66+0.24*sin(TAU*t)+0.1*sin(TAU*3*t))
 			RAIN:
-				if rng.randf() < 0.004:
-					drop = rng.randf_range(0.35,1.3)
-				drop *= 0.985
-				sample = (mid-low)*0.65 + (noise-mid)*(0.12+drop)
+				# Sanftes Blätterrauschen und gedämpfte Tropfen statt scharfer Spitzen.
+				if rng.randf() < 0.0016:
+					drop = rng.randf_range(0.12,0.5)
+				drop *= 0.995
+				patter += (drop-patter)*0.025
+				soft += (mid-soft)*0.31
+				var swell := 0.92+0.055*sin(TAU*t)+0.025*sin(3*TAU*t)
+				sample = ((soft-deep)*0.82+(mid-soft)*(0.16+patter))*swell
 			SNOW:
 				sample = (mid-low)*0.56 + low*0.52
 			THUNDER:
@@ -75,7 +81,7 @@ func mix_weather(nature, delta: float):
 	if is_instance_valid(nature.player.inside):
 		outside *= 0.35
 	var snow: bool = nature.snowing(x)
-	var precipitation := 0.0 if not nature.weather else (0.32 if nature.weather == 2 else 0.19)
+	var precipitation := 0.0 if not nature.weather else (0.26 if nature.weather == 2 else 0.17)
 	var levels := [0.035 + nature.wind*0.09, 0.0 if snow else precipitation, precipitation if snow else 0.0]
 	for i in 3:
 		var level := lerpf(channels[i].volume_linear, levels[i]*outside, 1-exp(-1.6*delta))

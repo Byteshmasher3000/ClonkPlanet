@@ -18,6 +18,31 @@ func _ready():
 	nature.fluids.erase(Vector2i(11,13))
 	assert(water.get_flow_target(drop) == Vector2i(11,13))
 	nature.fluids.clear()
+	# Ein dreieckiger Haufen soll ohne Wasserverlust zu einer flachen Schicht werden.
+	for x in range(10,51):
+		terrain.materials[80*terrain.WIDTH+x] = terrain.MaterialType.STEIN
+	for h in 5:
+		for x in range(26+h,35-h):
+			water.add_water(x,79-h)
+	for step in 100:
+		water.simulate_water()
+	assert(water.water_pixels.size() == 25)
+	for p in water.water_pixels:
+		assert(p.y == 79,str(water.water_pixels.keys()))
+	assert(water.active_pixels.is_empty())
+	for p in water.water_pixels.keys():
+		water.remove_water(p.x,p.y)
+	# Sonnenwärme entfernt ausschließlich den Regenanteil.
+	nature.surface.resize(terrain.WIDTH)
+	nature.surface.fill(80)
+	assert(water.rainfall(30,3))
+	assert(water.add_water(31,79,false))
+	for i in 8:
+		water.simulate_water()
+	assert(water.rain.has(Vector2i(30,79)))
+	water.evaporate()
+	assert(water.rain.is_empty() and water.water_pixels.size()==1 and water.has_water(31,79))
+	water.remove_water(31,79)
 	var start := Time.get_ticks_usec()
 	for x in range(100,1100):
 		for y in range(100,200):
