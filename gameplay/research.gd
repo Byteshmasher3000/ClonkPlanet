@@ -2,10 +2,10 @@ extends RefCounted
 
 const NAMES = ["Grundlagen", "Handwerk", "Mechanik", "Industrie", "Hochtechnologie"]
 const BENEFITS = [
-	"Holzwerkzeuge, Feuer im Schmelzofen, einfache Gebäude",
+	"Windrad, Kabel, Werkstatt, Schmelzofen und Sägewerk",
 	"Schmiede, Metallwerkzeuge (+25 % Tempo), Landwirtschaft",
-	"Zahnräder, Aufzüge, Förderbänder, Windrad",
-	"Dampfmaschine, Fabrikautomatik, Stromnetz und Pumpen",
+	"Zahnräder, Aufzüge, Förderbänder",
+	"Dampfmaschine, Fabrikautomatik, Strommasten und Pumpen",
 	"Bohrmaschine, Produktionsroboter, moderne Kraftwerke"
 ]
 const COSTS = [{}, {2:4, 0:4}, {9:4, 6:2}, {9:6, 6:5, 4:3}, {10:4, 12:2}]

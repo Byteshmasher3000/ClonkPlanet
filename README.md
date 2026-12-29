@@ -131,10 +131,10 @@ ohne Forschungsdaten beginnen auf Stufe 4.
 
 | Stufe | Kosten | Freischaltungen |
 | --- | --- | --- |
-| 1 Grundlagen | Start | Holzwerkzeuge, Fackeln, Werkstatt, Schmelzofen, Sägewerk, Wohnhaus, Lager, Mauern und Fallen |
+| 1 Grundlagen | Start | Windrad, Kabel, Holzwerkzeuge, Fackeln, Werkstatt, Schmelzofen, Sägewerk, Wohnhaus, Lager, Mauern und Fallen |
 | 2 Handwerk | 4 Holz, 4 Stein | Metallwerkzeuge mit 25 % höherem Arbeitstempo, Schmiede, Landwirtschaft und Handel |
-| 3 Mechanik | 4 Eisenerz, 2 Kohle | Zahnräder (Bauteile), Aufzug mit Handkurbel, Winde, Förderbänder, Windrad |
-| 4 Industrie | 6 Eisenerz, 5 Kohle, 3 Ziegel | Kohlekraftwerk mit Dampfmaschine, Wasserkraft, Kabel, Fabrikautomatik, Pumpen |
+| 3 Mechanik | 4 Eisenerz, 2 Kohle | Zahnräder (Bauteile), Aufzug mit Handkurbel, Winde, Förderbänder |
+| 4 Industrie | 6 Eisenerz, 5 Kohle, 3 Ziegel | Kohlekraftwerk mit Dampfmaschine, Wasserkraft, Strommasten, Fabrikautomatik, Pumpen |
 | 5 Hochtechnologie | 4 Eisenbarren, 2 Bauteile | Bohrmaschine auf Platz 2, Roboterarme in Fabriken mit Strom, 50 % mehr Leistung aus Kohle und Wasser |
 
 Bleib für den Handbetrieb in der Werkstatt oder Fabrik. Ohne Strom dauert
@@ -621,6 +621,23 @@ brauchen keinen Strom. Für den Transport sorgt die elektrische Pumpe.
    in der Hand überträgt **E** jeweils 16 Pixel Wasser oder Lava.
    Vor dem Abriss muss der Tank leer sein.
 
+## Erste Produktion
+
+1. Öffne mit **B** die Kategorie **Energie**. Ein Windrad kostet **5 Holz und 3 Stein**.
+   Wähle das Kabelwerkzeug und klicke nacheinander auf die Anschlüsse am Windrad und an der Werkstatt.
+   Gehe für jeden Klick dicht an den jeweiligen Anschluss heran. Die direkte Verbindung reicht bis 300 Pixel.
+2. Betritt die Werkstatt mit **W**. **U** macht aus 1 Holz 2 Bretter, **I** aus 2 Erde 2 Ziegel und
+   **O** aus 2 Gold einen Goldbarren. **F6** baut aus 4 Brettern und 2 Stein eine Lore.
+3. Baue den Schmelzofen aus 4 Stein und 5 Ziegeln. **U** schmilzt 2 Eisenerz und 1 Kohle
+   zu einem Eisenbarren. Hole ihn mit **J** ab. Das Sägewerk liefert 4 Bretter pro Holz.
+4. Erforsche Handwerk. Baue die Schmiede mit 4 Ziegeln, 3 Brettern und 2 Eisenbarren.
+   Ab Mechanik stellt sie auch die Bauteile für die weitere Forschung her.
+
+Das Windrad liefert je nach Wind 0 bis 100 E. Die Werkstatt benötigt während der Arbeit
+20 E für Bretter, 30 E für Ziegel, 50 E für Goldbarren und 60 E für eine Lore.
+Schmelzofen, Sägewerk und Schmiede brauchen je nach Rezept 25 bis 45 E.
+Bei Windstille kannst du in diesen Betrieben von Hand weiterarbeiten.
+
 ## Werkstattausgabe
 
 Bretter, Ziegel und Goldbarren kommen nach der Herstellung automatisch
@@ -641,7 +658,7 @@ Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe
 per Kabel mit einem Stromerzeuger. Werkstätten und Fabriken nutzen zuerst
 Zutaten aus deinem Inventar, dann aus den nächstgelegenen Lagern.
 Mit **F** legst du im Kraftwerk Kohle aus dem Inventar nach.
-Starte im Betrieb mit **U** oder **I**. Bei Stromausfall pausiert der Auftrag.
+Starte im Betrieb mit **U** oder **I**. Ohne Strom läuft der Auftrag nur weiter, solange du im Betrieb bleibst.
 In der Schmiede stellt **U** ein Werkzeug (Hammer) her und **I** ein Bauteil
 (Zahnrad). Beide kommen direkt ins Inventar. Bei Platzmangel oder für
 ältere Aufträge holst du Werkzeuge mit **J** und Bauteile mit **N** ab.

@@ -99,9 +99,7 @@ func get_connection_position(node: Node2D) -> Vector2:
 
 
 # Anschluss unter der Maus finden
-func find_connection() -> Node2D:
-
-	var mouse_pos = get_global_mouse_position()
+func find_connection(mouse_pos: Vector2) -> Node2D:
 
 	var nearest: Node2D = null
 	var nearest_distance = CONNECTION_RADIUS
@@ -159,12 +157,8 @@ func _input(event):
 
 
 # Kabel verlegen
-func connect_cable():
-	if get_parent().research.level < 4:
-		show_status("Stromnetz · Forschung [Ende] · Stufe 4")
-		return
-
-	var target = find_connection()
+func connect_cable(mouse_pos: Vector2 = get_global_mouse_position()):
+	var target = find_connection(mouse_pos)
 
 	if target == null:
 

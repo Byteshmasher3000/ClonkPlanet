@@ -44,7 +44,7 @@ const PLANS = {
 	BuildingType.LADESTATION: ["Lorenbelader", {3:3, 10:2, Item.ItemType.SILBERBARREN:1}],
 	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
 	BuildingType.BOOT: ["Boot", {3: 4}],
-	BuildingType.WINDRAD: ["Windrad", {0: 3, 3: 4, 10: 1}],
+	BuildingType.WINDRAD: ["Windrad", {2: 5, 0: 3}],
 	BuildingType.OFEN: ["Schmelzofen", {0: 4, 4: 5}],
 	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
 	BuildingType.SCHMIEDE: ["Schmiede", {4: 4, 3: 3, 10: 2}],
@@ -67,11 +67,11 @@ func required_level(id: int) -> int:
 		BuildingType.SPRINKLER: return 3
 		BuildingType.BOHRER, BuildingType.UBOOT: return 5
 		BuildingType.BALLON: return 3
-		BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
+		BuildingType.WINDRAD, BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
 			return 1
 		BuildingType.SCHMIEDE, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE, BuildingType.BOOT, BuildingType.HANDEL, BuildingType.MUSEUM, BuildingType.WACHTURM:
 			return 2
-		BuildingType.WINDRAD, BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND, BuildingType.SCHIENE, BuildingType.MOTORLORE, BuildingType.SORTIERER, BuildingType.LADESTATION:
+		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND, BuildingType.SCHIENE, BuildingType.MOTORLORE, BuildingType.SORTIERER, BuildingType.LADESTATION:
 			return 3
 	return 4
 

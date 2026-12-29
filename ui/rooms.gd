@@ -626,10 +626,10 @@ func enter():
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.columns = 1 if kind in ["museums","markets"] else 2
-	var scrollable: bool = kind in ["museums","markets","factories"] or (kind == "settlements" and target.model == 0)
+	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	town_hint.visible = kind == "settlements" and target.model == 0
-	var max_height := 206 if town_hint.visible else 252
+	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else 252)
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
 	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else 256),125,max_height)) if scrollable else Vector2.ZERO
 	recipe_scroll.scroll_vertical = 0
@@ -676,7 +676,7 @@ func enter():
 			option(KEY_F4,"Kette",target.cycle_chain)
 		"workshops":
 			for i in 3:
-				option([KEY_U, KEY_I, KEY_O][i], ["Bretter · 1 Holz", "Ziegel · 2 Erde", "Barren · 2 Gold"][i], target.start_production.bind(i))
+				option([KEY_U, KEY_I, KEY_O][i], ["2 Bretter · 1 Holz", "2 Ziegel · 2 Erde", "1 Goldbarren · 2 Gold"][i], target.start_production.bind(i))
 				option([KEY_J, KEY_N, KEY_M][i], ITEMS[i+3], target.withdraw_product.bind(i+3))
 			option(KEY_F6, "Lore bauen", target.start_cart_production)
 		"fluid_stations":
@@ -1027,21 +1027,24 @@ func refresh(b):
 				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad (Stufe 3)"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
-				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0 or (b.model == b.SMITHY and i == 1 and builder.world.research.level < 3)
+				var required: int = b.recipe_level(b.model,i)
+				var locked: bool = world.research.level < required
+				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0 or locked
+				if locked:
+					keys[MAKE_KEYS[i]].text = "%s · %s\nForschung Stufe %d" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],required]
 				var key = TAKE_KEYS[i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
 		"workshops":
-			status.text = b.status_text + "\nLore benötigt 4 Bretter und 2 Stein"
+			status.text = b.status_text + " · Ohne Strom im Gebäude bleiben.\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:
-				status.text = "Fortschritt %d %%   ·   %s" % [100 * b.get_progress(), "In Arbeit" if b.production_powered else "Handbetrieb"]
+				status.text = "%s · %d %% · %d E · %s" % [["Bretter","Ziegel","Goldbarren","Lore"][b.production_type],100 * b.get_progress(),b.get_power_demand(),"Strombetrieb" if b.production_powered else "Handbetrieb · bleiben"]
 			for key in [KEY_U, KEY_I, KEY_O, KEY_F6]:
 				keys[key].disabled = b.production_active
 			for i in 3:
 				var stock = [b.stored_planks, b.stored_bricks, b.stored_bars][i]
 				var key = [KEY_J, KEY_N, KEY_M][i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[i+3], stock]
-				keys[key].visible = stock > 0
 				keys[key].disabled = player.slot_for(i + 3) < 0 or stock == 0
 		"fluid_stations":
 			keys[KEY_U].text = Bindings.caption(KEY_U) + " · Ventil A " + ("schließen" if b.valves & 1 else "öffnen")

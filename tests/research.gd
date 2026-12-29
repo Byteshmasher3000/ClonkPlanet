@@ -5,24 +5,101 @@ const Snapshot = preload("res://persistence/world_snapshot.gd")
 func _ready():
 	call_deferred("run")
 
+const Factory = preload("res://buildings/factory.gd")
+const Workshop = preload("res://buildings/workshop.gd")
+const Goods = preload("res://gameplay/item.gd").ItemType
+
+# Von abbaubaren Rohstoffen ausgehend, ohne Handel oder Startvorräte.
+func check_progression(b, tech):
+	var available := [Goods.HOLZ,Goods.STEIN,Goods.ERDE,Goods.KOHLE,Goods.EISEN,
+		Goods.GOLD,Goods.SILBER,Goods.KUPFER,Goods.SCHWEFEL,Goods.SAND,Goods.SCHNEE]
+	var plans := {}
+	var factories := [b.BuildingType.OFEN,b.BuildingType.SAEGEWERK,b.BuildingType.SCHMIEDE]
+	for stage in range(1,tech.NAMES.size()+1):
+		for material in tech.COSTS[stage-1]:
+			assert(material in available, "Forschung %d braucht %d" % [stage,material])
+		var previous := -1
+		while previous != available.size()+plans.size():
+			previous = available.size()+plans.size()
+			for plan in b.PLANS:
+				if b.required_level(plan) <= stage and b.PLANS[plan][1].keys().all(func(id): return id in available):
+					plans[plan] = true
+			if b.BuildingType.WERKSTATT in plans:
+				for i in Workshop.OUTPUTS.size():
+					if Workshop.OUTPUTS[i] not in available and Workshop.INPUTS[i].keys().all(func(id): return id in available):
+						available.append(Workshop.OUTPUTS[i])
+			for model in factories.size():
+				if factories[model] not in plans:
+					continue
+				for i in Factory.RECIPES[model].size():
+					var recipe = Factory.RECIPES[model][i]
+					if Factory.recipe_level(model,i) <= stage and recipe.output not in available and recipe.inputs.keys().all(func(id): return id in available):
+						available.append(recipe.output)
+		for plan in b.BuildingType.values():
+			assert(plan in b.PLANS)
+			if b.required_level(plan) <= stage:
+				assert(plan in plans,b.PLANS[plan][0])
+		for device in b.DEVICES:
+			if b.device_level(device) <= stage:
+				for material in b.DEVICES[device]:
+					assert(material in available)
+	print("PASS progression ",plans.size()," plans, ",b.DEVICES.size()," devices")
+
 func run():
 	var world = get_parent()
 	var tech = world.research
 	var builder = $"../BuildManager"
+	check_progression(builder,tech)
 	var player = $"../Player"
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	var dialog = $"../HUD".dialogs
 	assert(tech.level == 1 and not tech.advance(player, 2))
 	assert(get_tree().get_nodes_in_group("coal_power_plants").is_empty())
 	var shop = get_tree().get_first_node_in_group("workshops")
-	player.inside = shop
+	var rooms = $"../HUD".rooms
+	player.position = shop.position
+	rooms.enter()
+	assert(player.inside == shop and rooms.kind == "workshops")
 	assert(depot.change_stock(7, 2))
-	shop.start_production(shop.Product.ZIEGEL)
+	for frame in 4:
+		await get_tree().process_frame
+	assert(rooms.recipe_scroll.get_global_rect().encloses(rooms.keys[KEY_I].get_global_rect()))
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+		get_viewport().get_texture().get_image().save_png("res://build/workshop.png")
+	var make := InputEventKey.new()
+	make.keycode = KEY_I
+	make.pressed = true
+	get_viewport().push_input(make)
 	shop._process(2.0)
 	assert(shop.hand_operation() and shop.production_timer == 3.0)
 	shop._process(6.0)
 	assert(not shop.production_active)
-	player.inside = null
+	assert(player.count_items(Goods.ZIEGEL) == 2)
+	rooms.leave()
+	var wind_plan = builder.BuildingType.WINDRAD
+	assert(builder.required_level(wind_plan) == 1)
+	assert(depot.change_stock(Goods.HOLZ,5) and depot.change_stock(Goods.STEIN,3))
+	builder.selected_building = wind_plan
+	builder.preview_x = 575
+	builder.can_build = true
+	builder.place_building()
+	var wind = get_tree().get_first_node_in_group("wind_turbines")
+	assert(wind and depot.get_total_stock() == 0)
+	wind._physics_process(0.1)
+	var cables = $"../CableManager"
+	player.position = wind.position
+	cables.connect_cable(cables.get_connection_position(wind))
+	assert(cables.selected_connection == wind)
+	player.position = shop.position
+	cables.connect_cable(cables.get_connection_position(shop))
+	assert(cables.cables.size() == 1 and not cables.selected_connection)
+	assert(depot.change_stock(Goods.HOLZ,1))
+	shop.start_production(shop.Product.BRETTER)
+	assert(shop.production_powered)
+	shop._process(3.0)
+	assert(player.count_items(Goods.BRETT) == 2)
 	dialog.open_build()
 	var id = builder.BuildingType.BAND
 	assert(dialog.list.get_children().filter(func(row): return row.get_meta("plan") == id).front().disabled)

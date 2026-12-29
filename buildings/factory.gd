@@ -98,9 +98,18 @@ func get_power_demand() -> float:
 	return RECIPES[model][job].demand if production_active else 0.0
 
 
+static func recipe_level(model_id: int, index: int) -> int:
+	match RECIPES[model_id][index].output:
+		Goods.EIMER: return 2
+		Goods.BAUTEIL: return 3
+		Goods.WASSERPUMPE: return 4
+	return 2 if model_id == SMITHY else 1
+
+
 func start_production(index: int):
-	if model == SMITHY and index == 1 and world.research.level < 3:
-		status_text = "Zahnräder · Forschung [Ende] · Stufe 3"
+	var required := recipe_level(model,index)
+	if world.research.level < required:
+		status_text = "Forschung [Ende] · Stufe %d" % required
 		return
 	if production_active:
 		return

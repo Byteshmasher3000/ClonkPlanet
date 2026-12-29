@@ -9,6 +9,10 @@ enum Product {
 	LORE
 }
 
+const INPUTS := [{2:1}, {7:2}, {1:2}, {3:4, 0:2}]
+const OUTPUTS := [3,4,5]
+const AMOUNTS := [2,2,1]
+
 var stored_planks := 0
 var stored_bricks := 0
 var stored_bars := 0
@@ -94,7 +98,7 @@ func start_production(type: int):
 	match type:
 
 		Product.BRETTER:
-			if not consume_recipe({2: 1}):
+			if not consume_recipe(INPUTS[type]):
 				status_text = "Holz fehlt"
 				return
 
@@ -102,7 +106,7 @@ func start_production(type: int):
 			status_text = "Bretter werden hergestellt"
 
 		Product.ZIEGEL:
-			if not consume_recipe({7: 2}):
+			if not consume_recipe(INPUTS[type]):
 				status_text = "Erde fehlt"
 				return
 
@@ -110,7 +114,7 @@ func start_production(type: int):
 			status_text = "Ziegel werden hergestellt"
 
 		Product.GOLDBARREN:
-			if not consume_recipe({1: 2}):
+			if not consume_recipe(INPUTS[type]):
 				status_text = "Gold fehlt"
 				return
 
@@ -137,8 +141,8 @@ func finish_production():
 	if production_type == Product.LORE:
 		finish_cart_production()
 	else:
-		var type := 3 + int(production_type)
-		var amount := 1 if production_type == Product.GOLDBARREN else 2
+		var type: int = OUTPUTS[production_type]
+		var amount: int = AMOUNTS[production_type]
 		var delivered := 0
 		while delivered < amount and not player.is_dead and player.slot_for(type) >= 0:
 			var item = world.spawn_item(type, player.global_position)
@@ -235,7 +239,7 @@ func start_cart_production():
 	if production_active:
 		return
 
-	if not consume_recipe({3: 4, 0: 2}):
+	if not consume_recipe(INPUTS[Product.LORE]):
 		status_text = "4 Bretter / 2 Stein fehlen"
 		return
 
