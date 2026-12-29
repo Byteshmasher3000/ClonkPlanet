@@ -19,6 +19,11 @@ func run():
 		var t = world.get_node("Terrain")
 		var player = world.get_node("Player")
 		assert(t.profile == id and not player.collides(player.position))
+		assert(get_tree().get_nodes_in_group("buildings").size() == 2)
+		for group in ["warehouses","workshops"]:
+			assert(get_tree().get_nodes_in_group(group).size() == 1)
+		for group in ["items","carts","transport","devices","wind_turbines","coal_power_plants"]:
+			assert(get_tree().get_nodes_in_group(group).is_empty())
 		if id != Worlds.KNIGHTS:
 			assert(t.materials.count(t.MaterialType.ZIEGEL) == 0)
 		if id not in [Worlds.KNIGHTS,Worlds.WEST]:

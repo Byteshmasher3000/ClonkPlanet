@@ -10,6 +10,9 @@ mit dem Renderer GL Compatibility.
 3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Eine Karte wählen
    und auf **Starten** klicken oder unten einen Spielstand laden.
 
+In jeder neuen Welt stehen am Start nur **Lager und Werkstatt**. Fahrzeuge,
+Maschinen und weitere Gebäude kannst du im Spiel selbst bauen.
+
 ## Leistungsanzeige
 
 Mit **F3** blendest du draußen die Leistungsanzeige ein und aus. Sie zeigt
@@ -294,14 +297,14 @@ Die größere Karte wird beim nächsten Speichern gesichert.
 | Mischwelt | Vier Biome, Testanlagen und eine tiefe Bucht |
 | Schneewelt | Verschneite Fichten, Schneefall und gefrierende Seen |
 | Wüstenwelt | Tiefe Sandschichten, Dünen und zwei Oasen |
-| Unterwasserwelt | Inseln, Meer, Startboot und trockener Landepunkt |
+| Unterwasserwelt | Inseln, Meer und trockener Landepunkt |
 | Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
 | Ritterwelt | Bewaldete Hügel und sechs abbaubare Ziegelburgen |
 
 **Naturwelten** sind Mischwelt, Schneewelt und Wüstenwelt. Die drei
 **Themenwelten** haben eigene Fassaden und Fahrzeuge. Burgruinen entstehen
 nur in der Ritterwelt, ausgebaute Kohleminen nur im Wilden Westen und die
-Inselkette mit Startboot nur in der Unterwasserwelt. Die Spielregeln und
+Inselkette nur in der Unterwasserwelt. Die Spielregeln und
 verfügbaren Baupläne sind in allen Welten gleich.
 
 Lass das **Seed-Feld** leer, um eine zufällige Karte zu erzeugen. Eine Zahl
@@ -398,7 +401,7 @@ im Ordner `build`.
 | Gebiet von West nach Ost | Besonderheiten |
 | --- | --- |
 | Wiesen ab x = 0 | Startgebiet, Blumen und Schmetterlinge |
-| Mischwald ab x = 1000 | Dunkler Boden, mehr Bewuchs, dichter Baumbestand hinter den Testgebäuden |
+| Mischwald ab x = 1000 | Dunkler Boden, mehr Bewuchs und dichter Baumbestand |
 | Dünen ab x = 2200 | Sandfarbene Hügel und Kakteen |
 | Schneeberge ab x = 3040 | Steile Hänge, schneebedeckte Fichten und helle Gipfel |
 | Östlicher Wald ab x = 4250 | Dichte Baumgruppen am Gebirgsrand |

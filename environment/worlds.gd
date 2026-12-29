@@ -6,7 +6,7 @@ const DETAILS = [
 	"Wiesen, Mischwald, Dünen und Schneeberge",
 	"Eisige Bergseen unter weißen Gipfeln",
 	"Hohe Dünen und seltene Oasen",
-	"Inseln, tiefe Buchten und ein Startboot",
+	"Inseln, tiefe Buchten und offenes Meer",
 	"Rote Tafelberge und Kohleminen",
 	"Bewaldete Hügel und alte Burgen"
 ]

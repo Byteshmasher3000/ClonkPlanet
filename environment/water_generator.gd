@@ -83,10 +83,6 @@ func generate_ocean():
 			water.add_water(x,y,false)
 	# Die zusammenhängende Wasserfläche ruht bis zur ersten Änderung.
 	water.active_pixels.clear()
-	var boat = world.CART_SCENE.instantiate()
-	boat.model = 2
-	boat.position = Vector2(247,Worlds.SEA_LEVEL-2)
-	world.add_child(boat)
 
 func generate_lakes():
 

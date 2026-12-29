@@ -10,8 +10,8 @@ const COAL_POWER_PLANT_SCENE = preload("res://power/coal_power_plant.tscn")
 const BATTERY_SCENE = preload("res://power/battery.tscn")
 const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 
-@export var test_buildings_on_start := true
-@export var starter_machines := true
+@export var test_buildings_on_start := false
+@export var starter_machines := false
 
 @onready var terrain = $Terrain
 var breeze_rng := RandomNumberGenerator.new()
@@ -86,14 +86,10 @@ func _ready():
 		$Player.spawn_position = Vector2(100,start_y-1)
 		$Player.position = $Player.spawn_position
 		$Player/Camera2D.reset_smoothing()
-	var goods := [0,0,1,2,2]
-	for i in goods.size():
-		var x := 130 + 30*i
-		spawn_item(goods[i],Vector2(x,mini(450,find_surface(x)-24)))
 	spawn_warehouse(320)
 	spawn_workshop(450)
-	spawn_cart(270)
 	if starter_machines:
+		spawn_cart(270)
 		spawn_wind_turbine(200)
 		spawn_coal_power_plant(600)
 		spawn_battery(160)
