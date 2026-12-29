@@ -4,6 +4,7 @@ func _ready():
 	call_deferred("run")
 
 func run():
+	get_parent().research.level = 4
 	var n = $"../Nature"
 	var terrain = $"../Terrain"
 	var water = $"../Water"

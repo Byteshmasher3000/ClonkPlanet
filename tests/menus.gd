@@ -11,6 +11,7 @@ func press(code):
 	get_viewport().push_input(event)
 
 func run():
+	get_parent().research.level = 4
 	Bindings.settings_path = "user://test_menus.cfg"
 	Bindings.mapping.clear()
 	var world = get_parent()

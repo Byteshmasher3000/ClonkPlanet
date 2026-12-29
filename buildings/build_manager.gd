@@ -27,7 +27,7 @@ const PLANS = {
 	BuildingType.STROMMAST: ["Strommast", {3: 2, 10: 1}],
 	BuildingType.STOLLEN: ["Stollenverkleidung", {3: 2, 6: 1}],
 	BuildingType.SCHIENE: ["Loren-Schiene", {3: 1, 10: 1}],
-	BuildingType.AUFZUG: ["Elektroaufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
+	BuildingType.AUFZUG: ["Aufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
 	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
 	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
 	BuildingType.SORTIERER: ["Sortierband", {3:2, 10:1, Item.ItemType.KUPFERBARREN:1}],
@@ -50,6 +50,19 @@ const PLANS = {
 	BuildingType.MAUER: ["Steinmauer", {0:3}],
 	BuildingType.FALLE: ["Stachelfalle", {2:2,0:1}]
 }
+
+func required_level(id: int) -> int:
+	match id:
+		BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
+			return 1
+		BuildingType.SCHMIEDE, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE, BuildingType.BOOT, BuildingType.HANDEL, BuildingType.MUSEUM, BuildingType.WACHTURM:
+			return 2
+		BuildingType.WINDRAD, BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND, BuildingType.SCHIENE, BuildingType.MOTORLORE, BuildingType.SORTIERER, BuildingType.LADESTATION:
+			return 3
+	return 4
+
+func device_level(id: int) -> int:
+	return 2 if id == Item.ItemType.EIMER else 4
 
 func costs() -> Dictionary:
 	return PLANS[selected_building][1]
@@ -237,7 +250,7 @@ func get_cost_text() -> String:
 
 
 func craft_device(id: int) -> bool:
-	if not DEVICES.has(id) or player.is_dead or is_instance_valid(player.inside):
+	if world.research.level < device_level(id) or not DEVICES.has(id) or player.is_dead or is_instance_valid(player.inside):
 		return false
 	var supply := Materials.new(player, player.global_position)
 	var recipe: Dictionary = DEVICES[id]
@@ -292,6 +305,9 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	can_build = false
 	stock = Materials.new(player, player.global_position)
 
+	if world.research.level < required_level(selected_building):
+		status_text = "Forschung F8 · Stufe %d" % required_level(selected_building)
+		return
 	var local_mouse = terrain.to_local(mouse_pos)
 
 	preview_x = roundi(local_mouse.x)
@@ -509,7 +525,7 @@ func check_tree_distance() -> bool:
 
 func place_building():
 
-	if not can_build:
+	if world.research.level < required_level(selected_building) or not can_build:
 		return
 
 	stock = Materials.new(player, preview_position)

@@ -7,7 +7,7 @@ const TYPES := {
 	"markets": "Handelsposten", "museums": "Museum",
 	"fluid_stations": "Rohranlage",
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
-	"coal_power_plants": "Kohlekraftwerk", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
+	"coal_power_plants": "Kohlekraftwerk · Dampfmaschine", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
 const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
@@ -446,6 +446,9 @@ func refresh_crafting():
 		var action := "Herstellen"
 		if row.disabled:
 			action = "Inventar voll" if enough else "Material fehlt"
+		if builder.world.research.level < builder.device_level(id):
+			row.disabled = true
+			action = "F8 · Stufe %d" % builder.device_level(id)
 		row.text = "%s  ·  %s\n%s" % [ITEMS[id], action, "   ".join(labels)]
 		row.add_theme_color_override("font_color", hud.MINT)
 		row.add_theme_color_override("font_disabled_color", hud.MUTED)
@@ -943,26 +946,31 @@ func refresh(b):
 				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
 				stock.disabled = b.get_stock(i) == 0 or player.slot_for(i) < 0
 		"hydro":
-			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
+			status.text = "%d / %d E · Wasser am Rad rechts erforderlich" % [b.current_power, 120 if builder.world.research.level >= 5 else 80]
 		"factories":
+			keys[KEY_F4].disabled = builder.world.research.level < 4
+			keys[KEY_M].disabled = keys[KEY_F4].disabled
 			keys[KEY_F4].text = "F4 · Kette: " + b.CHAINS[b.chain]
 			keys[KEY_M].text = Bindings.caption(KEY_M) + " · Auto: " + ("Aus" if b.auto_job < 0 else ITEMS[b.RECIPES[b.model][b.auto_job].output])
+			if builder.world.research.level < 4:
+				keys[KEY_M].text = "Auto · Stufe 4"
+				keys[KEY_F4].text = "Kette · Stufe 4"
 			status.text = b.status_text
 			if b.production_active:
 				var product = ITEMS[b.RECIPES[b.model][b.job].output]
-				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Strom fehlt"]
+				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Handbetrieb"]
 			elif b.model == b.SMITHY:
-				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad"
+				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad (Stufe 3)"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
-				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0
+				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0 or (b.model == b.SMITHY and i == 1 and builder.world.research.level < 3)
 				var key = TAKE_KEYS[i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
 		"workshops":
 			status.text = b.status_text + "\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:
-				status.text = "Fortschritt %d %%   ·   %s" % [100 * b.get_progress(), "In Arbeit" if b.production_powered else "Strom fehlt"]
+				status.text = "Fortschritt %d %%   ·   %s" % [100 * b.get_progress(), "In Arbeit" if b.production_powered else "Handbetrieb"]
 			for key in [KEY_U, KEY_I, KEY_O, KEY_F6]:
 				keys[key].disabled = b.production_active
 			for i in 3:

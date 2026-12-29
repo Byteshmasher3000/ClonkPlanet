@@ -6,6 +6,7 @@ func _ready() -> void:
 
 
 func run() -> void:
+	get_parent().research.level = 4
 	var hud = get_parent().get_node("HUD")
 	var toggle := InputEventKey.new()
 	toggle.keycode = KEY_F3

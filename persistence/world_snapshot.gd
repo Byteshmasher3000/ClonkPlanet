@@ -80,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"research": world.research.level,
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
@@ -214,6 +215,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5]:
+		return false
 	if not world.combat.valid(state.get("combat",{})):
 		return false
 	if state.has("population") and not world.population.valid(state.population):
@@ -419,6 +422,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	world.market.restore(state.get("market",{}))
+	world.research.level = state.get("research", 4)
 	world.combat.restore(state.get("combat",{}))
 	for pos in state.active:
 		water.active_pixels[pos] = true

@@ -53,8 +53,10 @@ var available := CheckBox.new()
 var list := GridContainer.new()
 var title := Label.new()
 var hint := Label.new()
+var research_button := Button.new()
 var reset := Button.new()
 var back := Button.new()
+var researching := false
 var editing := false
 var pending := 0
 var rows := {}
@@ -107,11 +109,16 @@ func _ready():
 	list.add_theme_constant_override("v_separation", 7)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
-	for b in [reset, back]:
+	for b in [research_button, reset, back]:
 		hud.style_button(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40
 		bar.add_child(b)
+	research_button.text = "Forschung · F8"
+	research_button.pressed.connect(func():
+		close()
+		open_research()
+	)
 	reset.text = "Standard wiederherstellen"
 	reset.pressed.connect(apply_key.bind(0))
 	back.pressed.connect(close)
@@ -137,6 +144,7 @@ func begin(keys: bool):
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
+	research_button.visible = not keys and not builder.world.get_node("Coop").joining
 	reset.visible = keys
 	fit_dialog()
 	back.text = "Zurück · Esc" if keys else "Abbrechen · Esc"
@@ -151,6 +159,43 @@ func row(action: Callable) -> Button:
 	b.pressed.connect(action)
 	list.add_child(b)
 	return b
+
+func open_research():
+	if get_tree().paused or hud.player.is_dead or builder.world.get_node("Coop").joining:
+		return
+	hud.fingers.clear()
+	hud.update_movement()
+	get_tree().paused = true
+	researching = true
+	draw_research()
+
+func draw_research():
+	begin(true)
+	reset.hide()
+	back.text = "Schließen · Esc"
+	var tech = builder.world.research
+	title.text = "Forschung   ·   %d / 5   ·   %s" % [tech.level, tech.NAMES[tech.level-1]]
+	hint.text = "Nächste Stufe anklicken. Material aus Inventar und Lagern wird sofort verbraucht." if tech.level < 5 else "Alle Technologien erforscht."
+	var supply = builder.Materials.new(hud.player, hud.player.global_position)
+	for i in tech.NAMES.size():
+		var b := row(research.bind(i+1))
+		b.custom_minimum_size = Vector2(328, 94)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var cost: Dictionary = tech.COSTS[i]
+		var labels := PackedStringArray()
+		for item in cost:
+			labels.append("%s %d/%d" % [hud.rooms.ITEMS[item], supply.count(item), cost[item]])
+		b.disabled = i != tech.level or not supply.enough(cost)
+		var status := "Erforscht" if i < tech.level else ("Gesperrt" if i > tech.level else ("Material fehlt" if b.disabled else "Erforschen"))
+		b.text = "%d · %s — %s\n%s" % [i+1, tech.NAMES[i], status, tech.BENEFITS[i]]
+		if i >= tech.level:
+			b.text += "\n" + " · ".join(labels)
+		b.add_theme_color_override("font_disabled_color", hud.MINT if i < tech.level else (hud.GOLD if i == tech.level else hud.MUTED))
+
+func research(target: int):
+	if researching and visible:
+		builder.world.research.advance(hud.player, target)
+		draw_research()
 
 func open_build():
 	if get_tree().paused or hud.player.is_dead:
@@ -171,6 +216,11 @@ func open_build():
 		b.add_theme_font_size_override("font_size", 13)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = plan[0]
+		var required: int = builder.required_level(id)
+		if required > builder.world.research.level:
+			b.disabled = true
+			b.text += " · Stufe %d" % required
+			b.add_theme_color_override("font_disabled_color", hud.MUTED)
 		for item in plan[1]:
 			b.text += "\n%s  %d/%d" % [hud.rooms.ITEMS[item], builder.stock.count(item), plan[1][item]]
 		if not builder.stock.enough(plan[1]):
@@ -184,7 +234,7 @@ func filter_plans(_value = null):
 	var count := 0
 	for b in list.get_children():
 		var id = b.get_meta("plan")
-		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or builder.stock.enough(builder.PLANS[id][1]))
+		b.visible = (group.is_empty() or id in group) and query in b.text.to_lower() and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.PLANS[id][1])))
 		count += int(b.visible)
 	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
 	list.get_parent().scroll_vertical = 0
@@ -201,6 +251,8 @@ func icon_for(id: int) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 func select_plan(id: int):
+	if builder.required_level(id) > builder.world.research.level:
+		return
 	close()
 	builder.selected_building = id
 	builder.build_mode = false
@@ -237,12 +289,24 @@ func apply_key(code: int):
 
 func close():
 	hide()
-	if editing:
+	if researching:
+		researching = false
+		get_tree().paused = false
+	elif editing:
 		hud.save_menu.show()
 	else:
 		get_tree().paused = false
 
 func _input(event):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8 and (not editing or researching or not visible):
+		get_viewport().set_input_as_handled()
+		if researching:
+			close()
+		else:
+			if visible:
+				close()
+			open_research()
+		return
 	if not visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_ESCAPE:

@@ -25,6 +25,26 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Forschung und Technologie
+
+Öffne **B → Forschung** oder drücke **F8**. Die Welt pausiert. Ein Klick auf
+die nächste Stufe verbraucht die angezeigten Rohstoffe aus Inventar und
+Lagerhäusern. Die Forschung gilt für die ganze Welt. Alte Spielstände
+ohne Forschungsdaten beginnen auf Stufe 4.
+
+| Stufe | Kosten | Freischaltungen |
+| --- | --- | --- |
+| 1 Grundlagen | Start | Holzwerkzeuge, Fackeln, Werkstatt, Schmelzofen, Sägewerk, Wohnhaus, Lager, Mauern und Fallen |
+| 2 Handwerk | 4 Holz, 4 Stein | Metallwerkzeuge mit 25 % höherem Arbeitstempo, Schmiede, Landwirtschaft und Handel |
+| 3 Mechanik | 4 Eisenerz, 2 Kohle | Zahnräder (Bauteile), Aufzug mit Handkurbel, Winde, Förderbänder, Windrad |
+| 4 Industrie | 6 Eisenerz, 5 Kohle, 3 Ziegel | Kohlekraftwerk mit Dampfmaschine, Wasserkraft, Kabel, Fabrikautomatik, Pumpen |
+| 5 Hochtechnologie | 4 Eisenbarren, 2 Bauteile | Bohrmaschine auf Platz 2, Roboterarme in Fabriken mit Strom, 50 % mehr Leistung aus Kohle und Wasser |
+
+Bleib für den Handbetrieb in der Werkstatt oder Fabrik. Ohne Strom dauert
+die Arbeit doppelt so lange. Ziegel entstehen in der Werkstatt aus Erde.
+Der Bohrer ersetzt automatisch die Spitzhacke und arbeitet 2,5-mal so schnell
+wie das Holzwerkzeug. Roboter erhöhen das Produktionstempo um 50 %.
+
 ## Gegner und Verteidigung
 
 Neue Welten und ältere Spielstände beginnen **friedlich**. Öffne **Esc**

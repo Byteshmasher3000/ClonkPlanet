@@ -27,6 +27,8 @@ func _physics_process(delta):
 			if water.has_water(base.x + x, base.y + y):
 				wet += 1
 	current_power = MAX_POWER * minf(1.0, wet / 24.0)
+	if get_parent().research.level >= 5:
+		current_power *= 1.5
 	power.set_production(self, current_power)
 	angle = fposmod(angle + delta * current_power / 40.0, TAU)
 	queue_redraw()

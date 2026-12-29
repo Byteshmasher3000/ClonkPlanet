@@ -72,9 +72,14 @@ func refresh_power():
 	production_powered = production_active and power_manager.has_power(self)
 
 
+func hand_operation() -> bool:
+	return production_active and not production_powered and player.inside == self
+
 func _process(delta):
 	production_powered = production_active and power_manager.has_power(self)
-	if production_powered:
+	if hand_operation():
+		delta *= 0.5
+	if production_powered or hand_operation():
 		production_timer = maxf(0.0, production_timer - delta)
 		if production_timer <= 0.0:
 			finish_production()

@@ -17,6 +17,7 @@ func preview(key: String):
 	get_viewport().get_texture().get_image().save_png("res://build/view_"+key+".png")
 
 func run():
+	get_parent().research.level = 4
 	var world = get_parent()
 	var player = $"../Player"
 	var builder = $"../BuildManager"

@@ -666,6 +666,10 @@ func swing_at(delta: float, pointer: Vector2):
 	if precise:
 		active_radius = PRECISION_RADIUS
 	var interval: float = [SHOVEL_INTERVAL, PICKAXE_INTERVAL, 0.45][selected_slot]
+	if world.research.level >= 5 and selected_slot == 1:
+		interval *= 0.4
+	elif world.research.level >= 2:
+		interval *= 0.8
 	interval *= 1.0 - 0.05 * streak
 	# Der Treffer liegt bei 70 Prozent, danach federt das Werkzeug zurueck.
 	var before := dig_timer
@@ -934,7 +938,13 @@ func _draw():
 # Werkzeug zeichnen
 
 func draw_tool(hand: Vector2):
+	var head := Color("#efb479") if world.research.level == 1 else Color("#BFC3C9")
 	var tool_end = hand + Vector2(9, -9)
+	if selected_slot == 1 and world.research.level == 5:
+		draw_line(hand, tool_end, Color("#374757"), 6)
+		draw_line(hand + Vector2(1,-1), tool_end, Color("#efb542"), 4)
+		draw_line(tool_end, tool_end + Vector2(5,-5), head, 2)
+		return
 
 	# Holzstiel
 	draw_line(
@@ -951,7 +961,7 @@ func draw_tool(hand: Vector2):
 				tool_end + Vector2(-3, -3),
 				Vector2(6, 7)
 			),
-			Color("#BFC3C9")
+			head
 		)
 
 	# Spitzhacke
@@ -959,7 +969,7 @@ func draw_tool(hand: Vector2):
 		draw_line(
 			tool_end + Vector2(-5, -5),
 			tool_end + Vector2(5, 5),
-			Color("#BFC3C9"),
+			head,
 			3.0
 		)
 
@@ -972,7 +982,7 @@ func draw_tool(hand: Vector2):
 				tool_end + Vector2(8, 2),
 				tool_end + Vector2(0, 3)
 			]),
-			Color("#BFC3C9")
+			head
 		)
 
 		draw_line(

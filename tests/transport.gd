@@ -6,6 +6,7 @@ func _ready():
 	call_deferred("run")
 
 func run():
+	get_parent().research.level = 4
 	var world = get_parent()
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	var cart = get_tree().get_first_node_in_group("carts")

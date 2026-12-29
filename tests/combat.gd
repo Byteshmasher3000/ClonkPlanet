@@ -18,6 +18,7 @@ func capture(label: String):
 	assert(get_viewport().get_texture().get_image().save_png(dir+"/combat_"+label+".png") == OK)
 
 func run():
+	get_parent().research.level = 4
 	var world = get_parent()
 	var combat = world.combat
 	var p = $"../Player"

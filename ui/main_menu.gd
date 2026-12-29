@@ -167,7 +167,7 @@ func launch(saved: bool):
 		Worlds.map_seed = Worlds.pending.get("map_seed",-1)
 		Worlds.variation = Worlds.pending.get("variation",0)
 	SaveManager.elapsed = 0
-	get_tree().change_scene_to_file("res://world.tscn")
+	get_tree().change_scene_to_file("res://campaign.tscn")
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#0c1e2b"))

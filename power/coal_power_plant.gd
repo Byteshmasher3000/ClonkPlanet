@@ -45,6 +45,8 @@ func _physics_process(delta):
 		burn_remaining += BURN_DURATION
 	burn_remaining = maxf(0.0, burn_remaining)
 	current_power = MAX_POWER if burn_remaining > 0.0 else 0.0
+	if get_parent().research.level >= 5:
+		current_power *= 1.5
 	if is_instance_valid(power_manager):
 		power_manager.set_production(self, current_power)
 	if current_power > 0.0:
@@ -100,6 +102,12 @@ func _draw():
 	draw_circle(Vector2(10,-16), 4, Color("#EAC65B") if current_power > 0.0 else Color("#303238"))
 	draw_circle(Vector2(0,-16), 4, Color("#34383E"))
 	draw_circle(Vector2(0,-16), 2, Color("#E7C56D"))
+	# Dampfkolben und Kurbel am Generator
+	var crank := Vector2(10,-16) + Vector2.RIGHT.rotated(flame_time * 5.0) * 5.0
+	draw_rect(Rect2(24,-22,11,12), Color("#353944"))
+	draw_rect(Rect2(21 + crank.x - 10,-19,10,6), Color("#d99254"))
+	draw_line(crank, Vector2(23 + crank.x - 10,-16), Color.SILVER, 2)
+	draw_circle(crank, 2, Color("#253042"))
 	# Kohlevorrat
 	for i in range(stored_coal):
 		draw_rect(Rect2(23 + (i % 3) * 5, -6 - floori(float(i)/3.0)*4, 5, 4), Color("#303238"))

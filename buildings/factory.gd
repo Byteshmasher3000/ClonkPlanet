@@ -25,6 +25,8 @@ var stock := [0, 0]
 
 
 func cycle_chain():
+	if world.research.level < 4:
+		return
 	chain = (chain + 1) % CHAINS.size()
 	auto_job = -1
 	retry = 0.0
@@ -49,6 +51,8 @@ func chain_job(supply) -> int:
 	return -1
 
 func cycle_auto():
+	if world.research.level < 4:
+		return
 	chain = 0
 	auto_job = (auto_job + 2) % (RECIPES[model].size() + 1) - 1
 	retry = 0.0
@@ -57,13 +61,13 @@ func cycle_auto():
 
 
 func _process(delta):
-	super(delta)
+	super(delta * (1.5 if world.research.level >= 5 and power_manager.has_power(self) else 1.0))
 	if (auto_job < 0 and chain == 0) or production_active:
 		return
 	retry -= delta
 	if retry > 0:
 		return
-	retry = 0.5
+	retry = 0.15 if world.research.level >= 5 else 0.5
 	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false)
 	for i in RECIPES[model].size():
 		for depot in supply.depots:
@@ -95,6 +99,9 @@ func get_power_demand() -> float:
 
 
 func start_production(index: int):
+	if model == SMITHY and index == 1 and world.research.level < 3:
+		status_text = "Zahnräder · Forschung F8 · Stufe 3"
+		return
 	if production_active:
 		return
 	var recipe = RECIPES[model][index]
@@ -174,4 +181,11 @@ func draw_facade():
 		draw_rect(Rect2(-22,-24,18,5), accent)
 		draw_rect(Rect2(-16,-19,6,6), accent)
 		draw_rect(Rect2(-20,-14,14,3), accent)
+	if world.research.level >= 5:
+		var arm := Vector2(26,-29)
+		var claw := arm + Vector2(-12, 6 + sin(production_timer * 5) * 5)
+		draw_line(arm, claw, Color("#f4bc50"), 3)
+		draw_circle(arm, 3, Color("#57d8c6"))
+		for side in [-1,1]:
+			draw_line(claw, claw + Vector2(side*3,4), Color.SILVER, 2)
 	draw_circle(Vector2(0,-16), 2, Color.LIME_GREEN if production_powered else Color.GOLD)

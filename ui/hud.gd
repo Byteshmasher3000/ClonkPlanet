@@ -44,6 +44,7 @@ var minimap = preload("res://ui/minimap.gd").new()
 var dialogs = preload("res://ui/dialogs.gd").new()
 var rooms = preload("res://ui/rooms.gd").new()
 
+var tool_level := 0
 var selected_slot := -1
 var slots: Array[Panel] = []
 
@@ -531,7 +532,7 @@ func _process(_delta):
 	if pack_button.text != caption:
 		pack_button.text = caption
 
-	if selected_slot != player.selected_slot:
+	if selected_slot != player.selected_slot or tool_level != get_parent().research.level:
 		update_hotbar()
 
 	var health := [player.health, player.MAX_HEALTH, player.is_dead, ceili(player.respawn_timer) if player.is_dead else 0]
@@ -654,7 +655,7 @@ func draw_tool(panel: Panel, index: int) -> void:
 		var center := panel.size.x / 2
 		panel.draw_rect(Rect2(center - 10, 0, 20, 3), GOLD)
 		panel.draw_circle(Vector2(center + 2, 22), 17, Color("#ffd07919"), true, -1, true)
-	var steel := Color("#bcdbe2")
+	var steel := Color("#efb479") if index < 3 and tool_level == 1 else Color("#bcdbe2")
 	var wood := Color("#d99660")
 	panel.draw_set_transform(Vector2(panel.size.x / 2 + 2, 22), 0.72)
 	if index < 5:
@@ -666,8 +667,13 @@ func draw_tool(panel: Panel, index: int) -> void:
 				Vector2(0,-18), Vector2(7,-14), Vector2(8,-5)]), steel)
 			panel.draw_circle(Vector2(0,14), 4, wood, false, 2, true)
 		1:
-			panel.draw_polyline(PackedVector2Array([Vector2(-15,-4), Vector2(-9,-9),
-				Vector2(0,-11), Vector2(9,-9), Vector2(15,-4)]), steel, 4, true)
+			if tool_level == 5:
+				panel.draw_rect(Rect2(-10,-9,20,13), GOLD)
+				panel.draw_rect(Rect2(-6,-6,9,4), SURFACE)
+				panel.draw_line(Vector2(10,-2), Vector2(20,-2), steel, 4)
+			else:
+				panel.draw_polyline(PackedVector2Array([Vector2(-15,-4), Vector2(-9,-9),
+					Vector2(0,-11), Vector2(9,-9), Vector2(15,-4)]), steel, 4, true)
 		2:
 			panel.draw_colored_polygon(PackedVector2Array([Vector2(-5,-14), Vector2(10,-16),
 				Vector2(13,-2), Vector2(-5,-7)]), steel)
@@ -686,6 +692,8 @@ func draw_tool(panel: Panel, index: int) -> void:
 
 
 func update_hotbar():
+	tool_level = get_parent().research.level
+	slots[1].get_node("Caption").text = "Bohrer" if tool_level == 5 else "Hacke"
 	selected_slot = player.selected_slot
 	for i in slots.size():
 		var active := i == selected_slot

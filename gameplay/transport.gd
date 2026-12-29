@@ -194,7 +194,7 @@ func _physics_process(delta):
 	var axis := 0
 	if is_in_group("selected_lift") and (not controls_enabled() or control_distance() > 34):
 		remove_from_group("selected_lift")
-	var enabled = nearby and not get_tree().get_first_node_in_group("selected_lift") if mode == Mode.WINCH else is_in_group("selected_lift") and power.has_power(self)
+	var enabled = nearby and not get_tree().get_first_node_in_group("selected_lift") if mode == Mode.WINCH else is_in_group("selected_lift") and (power.has_power(self) or get_parent().research.level >= 3)
 	if controls_enabled() and enabled:
 		axis = int(Bindings.held(KEY_DOWN)) - int(Bindings.held(KEY_UP))
 	advance(axis, delta, rider)
@@ -212,6 +212,8 @@ func clear_row(point: Vector2i) -> bool:
 func advance(axis: int, delta: float, rider):
 	var speed := 72.0 if mode == Mode.LIFT else 40.0
 	var limit := maxf(0, terrain.HEIGHT - terrain.to_local(global_position).y - 1)
+	if get_parent().research.level >= 3:
+		speed *= 0.5 if mode == Mode.LIFT and not power.has_power(self) else 1.25
 	var target := clampf(depth + axis * speed * delta, 0, limit)
 	for i in ceili(absf(target - depth)):
 		var next := move_toward(depth, target, 1)
@@ -331,7 +333,7 @@ func _draw():
 				label += "  "+Bindings.caption(KEY_U)+" "+("Alle" if filter_slot < 0 else Cart.ITEM_NAMES[filter_slot])
 	elif mode == Mode.LIFT:
 		draw_headframe()
-		label = "↑ ↓  Aufzug" if power.has_power(self) else "Strom fehlt · 15"
+		label = "↑ ↓  Aufzug" if power.has_power(self) else "↑ ↓  Handkurbel"
 	else:
 		draw_rect(Rect2(-16,-24,32,8), steel)
 		var width := 4

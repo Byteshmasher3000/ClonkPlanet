@@ -11,12 +11,14 @@ const BATTERY_SCENE = preload("res://power/battery.tscn")
 const WATER_PUMP_SCENE = preload("res://buildings/water_pump.tscn")
 
 @export var test_buildings_on_start := true
+@export var starter_machines := true
 
 @onready var terrain = $Terrain
 var breeze_rng := RandomNumberGenerator.new()
 var next_breeze := 0.0
 var population := preload("res://environment/population.gd").new()
 var market := preload("res://gameplay/market.gd").new()
+var research = preload("res://gameplay/research.gd").new()
 var combat = preload("res://gameplay/combat.gd").new()
 var reserve_worker
 
@@ -87,10 +89,11 @@ func _ready():
 	spawn_warehouse(320)
 	spawn_workshop(450)
 	spawn_cart(270)
-	spawn_wind_turbine(200)
-	spawn_coal_power_plant(600)
-	spawn_battery(160)
-	spawn_water_pump(800)
+	if starter_machines:
+		spawn_wind_turbine(200)
+		spawn_coal_power_plant(600)
+		spawn_battery(160)
+		spawn_water_pump(800)
 	if test_buildings_on_start and terrain.profile == Worlds.MIXED:
 		spawn_test_buildings()
 	generate_trees()

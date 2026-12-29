@@ -18,6 +18,7 @@ func capture(label: String):
 	assert(get_viewport().get_texture().get_image().save_png(dir+"/town_"+label+".png") == OK)
 
 func run():
+	get_parent().research.level = 4
 	var world = get_parent()
 	var builder = $"../BuildManager"
 	var player = $"../Player"
