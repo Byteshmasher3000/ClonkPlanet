@@ -3,8 +3,9 @@ extends Node2D
 const WIDTH = 64
 const HEIGHT = 44
 var level := 1
+const SPACE_PER_LEVEL := 30
 var CAPACITY: int:
-	get: return 30 * level
+	get: return SPACE_PER_LEVEL * level
 
 var assignment := 0
 var cargo := -1
@@ -170,6 +171,22 @@ func withdraw_item(type: int):
 
 func _draw():
 	draw_facade()
+	if level >= 2:
+		for side in [-1,1]:
+			var x: int = side*29
+			draw_line(Vector2(x,-35),Vector2(x,-2),Color("#453122"),5)
+			draw_line(Vector2(x,-34),Vector2(side*13,-20),Color("#d49c57"),3)
+			for y in [-33,-10]:
+				draw_rect(Rect2(x-3,y,7,4),Color("#647887"))
+				draw_rect(Rect2(x,y+1,2,2),Color("#c1d5ce"))
+	if level == 3:
+		draw_rect(Rect2(-13,-58,26,21),Color("#493527"))
+		draw_rect(Rect2(-10,-56,20,17),Color("#936344"))
+		for x in [-8,1]:
+			draw_rect(Rect2(x,-54,7,12),Color("#ffd77c"))
+			draw_rect(Rect2(x,-49,7,2),Color("#794329"))
+		draw_rect(Rect2(-16,-62,32,5),Color("#354b60"))
+		draw_rect(Rect2(-16,-62,32,1),Color("#accad2"))
 	preload("res://buildings/expansion.gd").badge(self)
 
 func draw_facade():

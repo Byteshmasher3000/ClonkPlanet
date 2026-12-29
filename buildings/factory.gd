@@ -60,8 +60,11 @@ func cycle_auto():
 		status_text = "Bereit"
 
 
+func powered_speed() -> float:
+	return 1.5 if world.research.level >= 5 else 1.0
+
 func _process(delta):
-	super(delta * (1.5 if world.research.level >= 5 and power_manager.has_power(self) else 1.0))
+	super(delta * (powered_speed() if world.research.level >= 5 and power_manager.has_power(self) else 1.0))
 	if (auto_job < 0 and chain == 0) or production_active:
 		return
 	retry -= delta
@@ -120,12 +123,19 @@ func start_production(index: int):
 	begin_job(index)
 
 
-func begin_job(index: int):
-	job = index
-	production_duration = RECIPES[model][job].seconds / (1.0 + 0.25 * (level - 1))
+static func speed(tier: int) -> float:
+	return 1.0 + 0.25 * (tier - 1)
+
+func job_duration(index: int, tier: int) -> float:
+	var seconds: float = RECIPES[model][index].seconds / speed(tier)
 	var home = preload("res://buildings/settlement.gd").nearest(self)
 	if home:
-		production_duration /= 1.0 + 0.25 * minf(1.0,home.workforce[home.ENGINEER])
+		seconds /= 1.0 + 0.25 * minf(1.0,home.workforce[home.ENGINEER])
+	return seconds
+
+func begin_job(index: int):
+	job = index
+	production_duration = job_duration(index,level)
 	production_timer = production_duration
 	production_active = true
 	refresh_power()
@@ -190,6 +200,8 @@ func _draw():
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
+	if level >= 2:
+		draw_machinery(t,working)
 	if world.research.level >= 5:
 		var arm := Vector2(26,-29)
 		var claw := arm + Vector2(-10,6+sin(t*5)*5)
@@ -200,6 +212,36 @@ func _draw():
 	draw_circle(Vector2(31,-26),2.5,INK)
 	draw_circle(Vector2(31,-26),1.6,Color("#67efbe") if working else (CUT if production_active else IRON))
 	preload("res://buildings/expansion.gd").badge(self)
+
+func draw_machinery(t: float, working: bool):
+	for x in [-34,28]:
+		box(x,-35,6,29,IRON)
+		box(x,-35,2,29,EDGE)
+		for y in [-33,-18,-9]:
+			box(x+2,y,2,2,INK)
+	var copper := Color("#d38c48")
+	if model == 0:
+		box(15,-55,6,29,INK)
+		box(16,-54,4,27,copper)
+		box(3,-55,17,5,copper)
+		for y in [-51,-44,-33]:
+			box(14,y,8,3,EDGE)
+	else:
+		var hub := Vector2(-20,-40) if model == SMITHY else Vector2(18,-42)
+		draw_circle(hub,8,INK)
+		draw_circle(hub,6,copper)
+		for i in 6:
+			draw_line(hub,hub+Vector2.RIGHT.rotated(t*2+i*TAU/6)*6,BEAM,2)
+		draw_circle(hub,2,EDGE)
+	if level == 3:
+		if model == 1:
+			box(-16,-59,32,12,BEAM)
+			for x in range(-13,15,5):
+				box(x,-57,3,7,Color("#91cbd0"))
+			box(-19,-62,38,4,IRON)
+			box(-19,-62,38,1,EDGE)
+		else:
+			chimney(-9 if model == SMITHY else 26,-66,t,working)
 
 func box(x: float,y: float,w: float,h: float,c: Color):
 	draw_rect(Rect2(x,y,w,h),c)

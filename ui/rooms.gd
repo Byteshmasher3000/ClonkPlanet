@@ -38,6 +38,13 @@ var trade_rows := []
 var trade_list: VBoxContainer
 const Expansion = preload("res://buildings/expansion.gd")
 var upgrade: Button
+var expansion_panel := PanelContainer.new()
+var expansion_title := Label.new()
+var effects := Label.new()
+var price := Label.new()
+var confirm_upgrade: Button
+var preview_level := 0
+var expansion_update := 0
 var town_hint := Label.new()
 var factory_auto: Button
 var status := Label.new()
@@ -114,7 +121,23 @@ func _ready():
 	column.add_child(heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
-	upgrade = button(heading,"",func(): Expansion.upgrade(player.inside))
+	upgrade = button(heading,"",open_expansion)
+	center.add_child(expansion_panel)
+	expansion_panel.hide()
+	expansion_panel.add_theme_stylebox_override("panel",frame)
+	var plan := VBoxContainer.new()
+	plan.custom_minimum_size.x = 390
+	plan.add_theme_constant_override("separation",12)
+	expansion_panel.add_child(plan)
+	for line in [expansion_title,effects,price]:
+		plan.add_child(line)
+		line.add_theme_font_size_override("font_size",19 if line == expansion_title else 15)
+	expansion_title.add_theme_color_override("font_color",hud.GOLD)
+	effects.add_theme_constant_override("line_spacing",6)
+	var actions := HBoxContainer.new()
+	plan.add_child(actions)
+	button(actions,"Zurück · Esc",close_expansion)
+	confirm_upgrade = button(actions,"Ausbauen · Enter",apply_expansion)
 	upgrade.add_theme_font_size_override("font_size",14)
 	upgrade.hide()
 	factory_auto = button(heading,"",func(): player.inside.cycle_auto())
@@ -899,7 +922,79 @@ func option(key: int, text: String, action: Callable):
 	keys[key] = button(grid, Bindings.caption(key) + " · " + text, action)
 
 
+func open_expansion():
+	var b = player.inside
+	if not is_instance_valid(b) or not upgrade.visible:
+		return
+	preview_level = b.level
+	card.hide()
+	expansion_panel.show()
+	refresh_expansion(b)
+
+func close_expansion():
+	expansion_panel.hide()
+	card.show()
+
+func apply_expansion():
+	var b = player.inside
+	if not expansion_panel.visible or not is_instance_valid(b) or b.is_queued_for_deletion() or b.level != preview_level:
+		return
+	Expansion.upgrade(b)
+	if b.level > preview_level:
+		close_expansion()
+		refresh(b)
+		hud.notification.text = "%s · Stufe %d erreicht" % [title.text,b.level]
+		hud.notification_time = 3.0
+
+func refresh_expansion(b):
+	expansion_update = Time.get_ticks_msec() + 200
+	var tier: int = b.level
+	if tier != preview_level:
+		close_expansion()
+		return
+	var next := mini(tier+1,3)
+	var maximum := tier == 3
+	expansion_title.text = "%s   ·   Stufe %d" % [title.text,tier] + ("   ·   Maximum" if maximum else " → %d" % next)
+	var lines := PackedStringArray()
+	if kind == "warehouses":
+		lines.append("Lagerplätze    %d" % b.CAPACITY + ("" if maximum else " → %d" % (next*b.SPACE_PER_LEVEL)))
+		lines.append("Belegt    %d     ·     Frei    %d" % [b.get_total_stock(),b.CAPACITY-b.get_total_stock()])
+	else:
+		var tech = world.research
+		lines.append("Grundtempo    %d %%" % (100*b.speed(tier)) + ("" if maximum else " → %d %%" % (100*b.speed(next))))
+		lines.append("Mit Strom pro Auftrag   ·   Leistungsbedarf bleibt gleich")
+		var boost: float = b.powered_speed()
+		for i in b.RECIPES[b.model].size():
+			var recipe = b.RECIPES[b.model][i]
+			var required: int = b.recipe_level(b.model,i)
+			var text: String = ITEMS[recipe.output] + "    "
+			if required > tech.level:
+				text += "ab Forschung %d · %s" % [required,tech.NAMES[required-1]]
+			else:
+				text += "%.2f" % (b.job_duration(i,tier)/boost)
+				if not maximum:
+					text += " → %.2f" % (b.job_duration(i,next)/boost)
+				text = text.replace(".",",") + " s   ·   %d E" % recipe.demand
+			lines.append(text)
+		lines.append("Forschung %d   ·   %s" % [tech.level, "Automatik ab Stufe 4" if tech.level < 4 else ("Automatik aktivierbar" if tech.level == 4 else "Automatik und +50 % mit Strom")])
+		if b.production_active and not maximum:
+			lines.append("Das neue Tempo gilt ab dem nächsten Auftrag.")
+	effects.text = "\n".join(lines)
+	confirm_upgrade.visible = not maximum
+	price.visible = not maximum
+	if maximum:
+		return
+	var supply = preload("res://gameplay/materials.gd").new(player,b.global_position)
+	var cost: Dictionary = Expansion.COST[tier-1]
+	var amounts := PackedStringArray()
+	for id in cost:
+		amounts.append("%s %d/%d" % [ITEMS[id],supply.count(id),cost[id]])
+	confirm_upgrade.disabled = not supply.enough(cost)
+	price.text = "Freier Ausbau" if supply.unlimited else "Vorrat / Kosten     " + "   ·   ".join(amounts)
+	price.add_theme_color_override("font_color",Color("#ffac86") if confirm_upgrade.disabled else hud.MINT)
+
 func leave():
+	close_expansion()
 	if hose >= 0:
 		stop_hose()
 	active = false
@@ -916,6 +1011,13 @@ func _input(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key = Bindings.logical(event)
+	if expansion_panel.visible:
+		if key in [KEY_ESCAPE,KEY_F2]:
+			close_expansion()
+		elif key in [KEY_ENTER,KEY_KP_ENTER] and confirm_upgrade.visible and not confirm_upgrade.disabled:
+			apply_expansion()
+		get_viewport().set_input_as_handled()
+		return
 	if key == KEY_F and not bag.visible and nearby_vehicle():
 		open_cargo()
 	elif bag.visible and details.visible and is_instance_valid(vehicle):
@@ -985,10 +1087,13 @@ func _process(_delta):
 
 
 func refresh(b):
+	if expansion_panel.visible:
+		if Time.get_ticks_msec() >= expansion_update:
+			refresh_expansion(b)
+		return
 	if upgrade.visible:
-		upgrade.text = "F2 · Stufe %d%s" % [b.level, " ↑" if b.level < 3 else ""]
-		upgrade.tooltip_text = Expansion.LABELS[b.level-1]
-		upgrade.disabled = b.level >= 3 or not preload("res://gameplay/materials.gd").new(player,b.global_position).enough(Expansion.COST[b.level-1])
+		upgrade.text = "F2 · Stufe %d · %s" % [b.level,"Details" if b.level == 3 else "Ausbau"]
+		upgrade.tooltip_text = "Kapazität und Kosten" if kind == "warehouses" else "Tempo, Strom und Forschung"
 	room_pack.text = pack_caption()
 	var held = player.carried_item
 	if is_instance_valid(held):
@@ -1024,7 +1129,7 @@ func refresh(b):
 				total += depot.get_total_stock()
 				capacity += depot.CAPACITY
 			keys[KEY_F4].text = "F4 · " + b.worker.JOBS[b.assignment]
-			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\nAusbau: %s" % [count,b.CAPACITY,total,capacity,b.worker.action,upgrade.tooltip_text]
+			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\n%s" % [count,b.CAPACITY,total,capacity,b.worker.action,"Maximalstufe" if b.level == 3 else "Ausbau auf %d Plätze" % ((b.level+1)*b.SPACE_PER_LEVEL)]
 			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
 			empty_labels[0].visible = empty
 			empty_labels[1].visible = total == 0 and not supply.unlimited
@@ -1058,6 +1163,7 @@ func refresh(b):
 				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Handbetrieb"]
 			elif b.model == b.SMITHY:
 				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad (Stufe 3)"
+			status.text = "Tempo %d %% · " % (100*b.speed(b.level)) + status.text
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
 				var required: int = b.recipe_level(b.model,i)

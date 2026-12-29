@@ -13,19 +13,50 @@ func run():
 	depot.position = Vector2(1020,100)
 	for x in range(960,1150):
 		terrain.set_terrain_material(x,100,terrain.MaterialType.STEIN)
+	var rooms = world.get_node("HUD").rooms
+	var player = world.get_node("Player")
+	var origin = player.position
+	player.position = depot.position
+	rooms.enter()
+	rooms.upgrade.pressed.emit()
+	assert(rooms.expansion_panel.visible and rooms.confirm_upgrade.disabled)
+	assert(rooms.effects.text.contains("30 → 60"))
+	rooms.close_expansion()
 	depot.stored_planks = 2
 	depot.stored_stone = 2
-	Expansion.upgrade(depot)
+	rooms.upgrade.pressed.emit()
+	assert(depot.level == 1 and depot.get_total_stock() == 4)
+	rooms.confirm_upgrade.pressed.emit()
+	assert(not rooms.expansion_panel.visible)
 	assert(depot.CAPACITY == 60 and depot.get_total_stock() == 0)
 	depot.stored_planks = 4
 	depot.ingots = 2
 	Expansion.upgrade(depot)
 	assert(depot.level == 3 and depot.get_total_stock() == 0)
+	rooms.upgrade.pressed.emit()
+	assert(not rooms.confirm_upgrade.visible and rooms.effects.text.contains("90"))
+	rooms.leave()
+	player.position = origin
 	var plants := []
 	for model in 3:
 		var plant = preload("res://buildings/factory.tscn").instantiate()
 		plant.model = model
 		world.add_child(plant)
+		plant.position = Vector2(1500+model*100,100)
+		player.position = plant.position
+		rooms.enter()
+		rooms.upgrade.pressed.emit()
+		assert(rooms.effects.text.contains("100 % → 125 %"))
+		assert(is_equal_approx(plant.job_duration(0,2),plant.job_duration(0,1)/1.25))
+		if model == 0 and DisplayServer.get_name() != "headless":
+			get_tree().paused = true
+			await RenderingServer.frame_post_draw
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+			assert(get_viewport().get_texture().get_image().save_png("res://build/expansion.png") == OK)
+			get_tree().paused = false
+		rooms.leave()
+		player.position = origin
+		plant.position = Vector2.ZERO
 		plant.chain = 2
 		plants.append(plant)
 	depot.stored_iron = 4

@@ -1,7 +1,6 @@
 extends RefCounted
 
 const COST := [{3: 2, 0: 2}, {3: 4, 10: 2}]
-const LABELS := ["2 Bretter + 2 Stein", "4 Bretter + 2 Eisenbarren", "Maximalstufe"]
 
 static func upgrade(building):
 	if building.level >= 3:
