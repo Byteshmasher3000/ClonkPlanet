@@ -100,7 +100,7 @@ func get_power_demand() -> float:
 
 func start_production(index: int):
 	if model == SMITHY and index == 1 and world.research.level < 3:
-		status_text = "Zahnräder · Forschung F8 · Stufe 3"
+		status_text = "Zahnräder · Forschung [Ende] · Stufe 3"
 		return
 	if production_active:
 		return

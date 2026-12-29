@@ -306,7 +306,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	stock = Materials.new(player, player.global_position)
 
 	if world.research.level < required_level(selected_building):
-		status_text = "Forschung F8 · Stufe %d" % required_level(selected_building)
+		status_text = "Forschung [Ende] · Stufe %d" % required_level(selected_building)
 		return
 	var local_mouse = terrain.to_local(mouse_pos)
 

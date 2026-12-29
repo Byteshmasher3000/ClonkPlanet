@@ -161,7 +161,7 @@ func _input(event):
 # Kabel verlegen
 func connect_cable():
 	if get_parent().research.level < 4:
-		show_status("Stromnetz · Forschung F8 · Stufe 4")
+		show_status("Stromnetz · Forschung [Ende] · Stufe 4")
 		return
 
 	var target = find_connection()

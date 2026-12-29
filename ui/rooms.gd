@@ -448,7 +448,7 @@ func refresh_crafting():
 			action = "Inventar voll" if enough else "Material fehlt"
 		if builder.world.research.level < builder.device_level(id):
 			row.disabled = true
-			action = "F8 · Stufe %d" % builder.device_level(id)
+			action = "[Ende] · Stufe %d" % builder.device_level(id)
 		row.text = "%s  ·  %s\n%s" % [ITEMS[id], action, "   ".join(labels)]
 		row.add_theme_color_override("font_color", hud.MINT)
 		row.add_theme_color_override("font_disabled_color", hud.MUTED)

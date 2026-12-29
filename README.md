@@ -27,7 +27,7 @@ und lass vorher die Lore los.
 
 ## Forschung und Technologie
 
-Öffne **B → Forschung** oder drücke **F8**. Die Welt pausiert. Ein Klick auf
+Öffne **B → Forschung** oder drücke **Ende**. Die Welt pausiert. Ein Klick auf
 die nächste Stufe verbraucht die angezeigten Rohstoffe aus Inventar und
 Lagerhäusern. Die Forschung gilt für die ganze Welt. Alte Spielstände
 ohne Forschungsdaten beginnen auf Stufe 4.

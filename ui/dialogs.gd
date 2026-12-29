@@ -114,7 +114,7 @@ func _ready():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40
 		bar.add_child(b)
-	research_button.text = "Forschung · F8"
+	research_button.text = "Forschung · [Ende]"
 	research_button.pressed.connect(func():
 		close()
 		open_research()
@@ -298,7 +298,7 @@ func close():
 		get_tree().paused = false
 
 func _input(event):
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F8 and (not editing or researching or not visible):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_END and not search.has_focus() and (not editing or researching or not visible):
 		get_viewport().set_input_as_handled()
 		if researching:
 			close()

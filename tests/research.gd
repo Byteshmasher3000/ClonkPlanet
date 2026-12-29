@@ -41,7 +41,7 @@ func run():
 		var total = depot.get_total_stock()
 		assert(not tech.advance(player, target+1) and depot.get_total_stock() == total)
 		var key := InputEventKey.new()
-		key.keycode = KEY_F8
+		key.keycode = KEY_END
 		key.pressed = true
 		get_viewport().push_input(key)
 		assert(dialog.researching and get_tree().paused)
