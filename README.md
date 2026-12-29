@@ -429,8 +429,43 @@ und **C** (Gold) ab. Mit **M** wechselst du in jedem Betrieb durch alle
 Rezepte und zurück zum Handbetrieb. Die Automatik verwendet ausschließlich
 Lagerbestände und lagert auch fertige Waren ein. Bei Platz- oder Materialmangel
 wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
-Für eine automatische Pumpenproduktion brauchst du zwei Sägewerke für
-Bretter und Pumpen, einen Schmelzofen für Eisenbarren und eine Schmiede für Bauteile.
+
+### Lager, Arbeitsaufträge und Ausbau
+
+- Im Lager zeigt **Hier / Gesamt** je Ware den örtlichen Bestand und die Summe
+  aller Lager. Entnehmen kannst du nur vor Ort. Für die Produktion zählen alle Lager.
+- **F4** im Lager wechselt zwischen Pause, Holzfällen, Bergbau und Transport.
+  Jedes Lager stellt einen Helfer. Er folgt begehbarem Boden bis etwa 260 Pixel
+  nach links oder rechts. Er überquert keine Schächte und baut keine Wege.
+  Holzfäller fällen ausgewachsene Bäume und holen loses Holz. Bergleute suchen
+  seitliche Fels- und Erzflächen und hinterlassen pro 100 Materialpixel eine Ware.
+  Transporthelfer holen lose, lorentaugliche Ware stückweise ins Lager.
+  Volle Lager pausieren die Arbeit. Beim Laden startet der Helfer am Lager.
+- **F2** im Lager oder in einer Fabrik bezahlt den Ausbau aus Inventar und Lagern.
+  Stufe 2 kostet 2 Bretter und 2 Stein, Stufe 3 kostet 4 Bretter und 2 Eisenbarren.
+  Lager bieten 30, 60 oder 90 Plätze. Fabriken arbeiten ab dem nächsten Auftrag
+  mit 100 %, 125 % oder 150 % der Grundgeschwindigkeit.
+- **U** am normalen Förderband wählt eine Lagerausgabe, **Umschalt + U**
+  blättert zurück. Das freie Band holt jeweils ein Stück aus dem nächsten
+  passenden Lager im Umkreis von 96 Pixeln. „Aus“ behält den normalen
+  Bandbetrieb bei. **J** kehrt die Richtung um.
+
+### Produktionsketten
+
+Stelle mit **F4** in je einem Schmelzofen, Sägewerk und einer Schmiede
+dieselbe Kette ein. Alle drei brauchen Strom. **M** wechselt zurück zur
+Einzelautomatik. Lege Holz, Eisenerz und Kohle in die Lager und halte Platz
+für Zwischenprodukte frei.
+
+- **Werkzeug** verbindet Eisenbarren und Bretter in der Schmiede.
+- **Pumpe** verarbeitet zwei Eisenbarren zum Bauteil. Das Sägewerk wechselt
+  selbst zwischen Brettern und der Montage aus zwei Brettern und einem Bauteil.
+  Für die erste Pumpe reichen 4 Eisenerz, 2 Kohle und 1 Holz.
+
+Ab drei fertigen Produkten im Lager pausieren neue Kettenaufträge, bis der
+Bestand wieder sinkt. Laufende Aufträge werden fertiggestellt. Bei der
+Einzelautomatik mit M brauchst du für parallele Brett- und Pumpenfertigung
+zwei Sägewerke.
 
 | Betrieb | Zutaten | Ergebnis | Leistung |
 | --- | --- | --- | --- |

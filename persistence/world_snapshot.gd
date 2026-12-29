@@ -35,8 +35,8 @@ const FIELDS = {
 	"transport": "mode depth direction filter_slot",
 	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
-	"factory": "model production_active job production_timer production_duration status_text stock auto_job",
+	"warehouse": "level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"factory": "level chain model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
 	"water_pump": "fluid inlet_link outlet_link enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
@@ -124,6 +124,28 @@ static func capture(world, live := false) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind in ["warehouse","factory"]:
+		if not values.has("level"):
+			values.level = 1
+		if values.level not in [1,2,3]:
+			return false
+	if kind == "factory":
+		if not values.has("chain"):
+			values.chain = 0
+		if values.chain not in [0,1,2]:
+			return false
+	if kind == "warehouse":
+		if not values.has("assignment"):
+			values.assignment = 0
+			values.cargo = -1
+			values.mine_counts = {}
+		if values.assignment not in [0,1,2,3] or not values.get("mine_counts") is Dictionary:
+			return false
+		if values.get("cargo") != -1 and values.get("cargo") not in preload("res://gameplay/cart.gd").CARGO_TYPES:
+			return false
+		for id in values.mine_counts:
+			if id not in [0,1,6,9,20,21,22] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
+				return false
 	if kind == "transport" and not values.has("filter_slot"):
 		values.filter_slot = -1
 	if kind == "factory" and not values.has("auto_job"):

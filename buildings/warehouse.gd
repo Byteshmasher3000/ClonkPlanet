@@ -2,7 +2,18 @@ extends Node2D
 
 const WIDTH = 64
 const HEIGHT = 44
-const CAPACITY = 30
+var level := 1
+var CAPACITY: int:
+	get: return 30 * level
+
+var assignment := 0
+var cargo := -1
+var mine_counts := {}
+@onready var worker = preload("res://gameplay/depot_worker.gd").new()
+
+func next_task():
+	assignment = (assignment + 1) % worker.JOBS.size()
+	worker.reset_target()
 
 const ITEM_STONE = 0
 const ITEM_GOLD = 1
@@ -52,6 +63,7 @@ func _ready():
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_to_group("buildings")
 	add_to_group("warehouses")
+	add_child(worker)
 	queue_redraw()
 
 func get_total_stock() -> int:
@@ -156,6 +168,10 @@ func withdraw_item(type: int):
 	queue_redraw()
 
 func _draw():
+	draw_facade()
+	preload("res://buildings/expansion.gd").badge(self)
+
+func draw_facade():
 	if terrain.profile in Worlds.THEMES:
 		preload("res://environment/theme_skins.gd").facade(self,terrain.profile,false)
 		return

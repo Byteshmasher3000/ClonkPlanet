@@ -14,6 +14,9 @@ const RECIPES = [
 	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
 	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0}]
 ]
+var level := 1
+var chain := 0
+const CHAINS := ["Aus", "Werkzeug", "Pumpe"]
 var model := 0
 var job := 0
 var auto_job := -1
@@ -21,7 +24,32 @@ var retry := 0.0
 var stock := [0, 0]
 
 
+func cycle_chain():
+	chain = (chain + 1) % CHAINS.size()
+	auto_job = -1
+	retry = 0.0
+	if not production_active:
+		status_text = "Bereit"
+
+# Keep a small buffer of intermediate goods. One sawmill can alternate
+# between boards and pump assembly without changing a running job.
+func chain_job(supply) -> int:
+	if supply.count(11 if chain == 1 else 14) >= 3:
+		return -1
+	match model:
+		0: return 0 if supply.count(10) < 2 else -1
+		1:
+			if chain == 2 and supply.enough(RECIPES[1][1].inputs):
+				return 1
+			return 0 if supply.count(3) < 2 else -1
+		2:
+			if chain == 2 and supply.count(12) >= 1:
+				return -1
+			return chain - 1
+	return -1
+
 func cycle_auto():
+	chain = 0
 	auto_job = (auto_job + 2) % (RECIPES[model].size() + 1) - 1
 	retry = 0.0
 	if not production_active:
@@ -30,7 +58,7 @@ func cycle_auto():
 
 func _process(delta):
 	super(delta)
-	if auto_job < 0 or production_active:
+	if (auto_job < 0 and chain == 0) or production_active:
 		return
 	retry -= delta
 	if retry > 0:
@@ -45,8 +73,11 @@ func _process(delta):
 		if stock[i] > 0:
 			status_text = "Kein Lagerplatz"
 			return
-	if supply.consume(RECIPES[model][auto_job].inputs):
-		begin_job(auto_job)
+	var next := chain_job(supply) if chain > 0 else auto_job
+	if next < 0:
+		status_text = "Vorrat erreicht"
+	elif supply.consume(RECIPES[model][next].inputs):
+		begin_job(next)
 	else:
 		status_text = "Zutaten im Lager fehlen"
 
@@ -75,7 +106,7 @@ func start_production(index: int):
 
 func begin_job(index: int):
 	job = index
-	production_duration = RECIPES[model][job].seconds
+	production_duration = RECIPES[model][job].seconds / (1.0 + 0.25 * (level - 1))
 	production_timer = production_duration
 	production_active = true
 	refresh_power()
@@ -87,7 +118,7 @@ func finish_production():
 	stock[job] += recipe.amount
 	production_active = false
 	status_text = product + " fertig"
-	if model == SMITHY and auto_job < 0:
+	if model == SMITHY and auto_job < 0 and chain == 0:
 		if not player.is_dead and take(job, player.inside == self):
 			status_text = product + " im Inventar"
 		else:
@@ -108,6 +139,10 @@ func take(index: int, equip := true) -> bool:
 
 
 func _draw():
+	draw_facade()
+	preload("res://buildings/expansion.gd").badge(self)
+
+func draw_facade():
 	var accent = [Color("#da754b"), Color("#dfab65"), Color("#80a4b9")][model]
 	draw_rect(Rect2(-39,-5,78,5), Color("#737983"))
 	draw_rect(Rect2(-33,-39,66,34), Color("#604436"))

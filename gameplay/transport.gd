@@ -67,11 +67,9 @@ func _input(event):
 			return
 		if Bindings.logical(event) == KEY_J:
 			direction *= -1
-		elif mode != Mode.BELT:
+		else:
 			var step := -1 if event.shift_pressed else 1
 			filter_slot = posmod(filter_slot+1+step,Cart.CARGO_TYPES.size()+1)-1
-		else:
-			return
 		get_viewport().set_input_as_handled()
 
 func nearest_belt() -> bool:
@@ -117,6 +115,20 @@ func feed_cart():
 		cart.cargo[filter_slot] += 1
 		transfer_delay = 0.5
 
+func feed_belt():
+	transfer_delay = 0.75
+	var id: int = Cart.CARGO_TYPES[filter_slot]
+	var depot = local_depot(id, true)
+	if not depot:
+		return
+	var outlet := global_position + Vector2(-14 * direction, -9)
+	var cell := Vector2i(terrain.to_local(outlet))
+	if terrain.is_solid(cell.x, cell.y):
+		return
+	if depot.change_stock(id, -1):
+		var item = get_parent().spawn_item(id, outlet, Vector2(60 * direction, 0))
+		item.pickup_timer = 0.6
+
 func route_stack(item, slot: int):
 	var amount := 0
 	if mode == Mode.SORTER:
@@ -140,12 +152,14 @@ func _physics_process(delta):
 	queue_redraw()
 	if is_in_group("conveyors"):
 		transfer_delay = maxf(0,transfer_delay-delta)
+		var occupied := false
 		phase = fposmod(phase + direction * delta * 60, 12)
 		for item in get_tree().get_nodes_in_group("items"):
 			if is_instance_valid(item.carrier) or item.is_queued_for_deletion():
 				continue
 			var offset := to_local(item.global_position)
 			if absf(offset.x) <= 24 and offset.y >= -11 and offset.y <= 1 and item.velocity.y >= 0:
+				occupied = true
 				item.move_axis(-9 - offset.y, false)
 				item.velocity.y = 0
 				item.grounded = true
@@ -156,6 +170,8 @@ func _physics_process(delta):
 						item.velocity.x = 0
 						if transfer_delay <= 0:
 							route_stack(item,slot)
+		if mode == Mode.BELT and not occupied and filter_slot >= 0 and transfer_delay <= 0:
+			feed_belt()
 		if mode == Mode.LOADER and filter_slot >= 0 and transfer_delay <= 0:
 			feed_cart()
 		return
@@ -294,6 +310,8 @@ func _draw():
 			label = ""
 		else:
 			label = Bindings.caption(KEY_J)+"  Band "+ ("→" if direction > 0 else "←")
+		if mode == Mode.BELT and not label.is_empty():
+			label += "  " + Bindings.caption(KEY_U) + " Ausgabe: " + ("Aus" if filter_slot < 0 else Cart.ITEM_NAMES[filter_slot])
 		if mode != Mode.BELT:
 			var accent := Color("#63e2bb") if mode == Mode.SORTER else brass
 			for side in [-1,1]:

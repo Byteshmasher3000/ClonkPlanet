@@ -34,6 +34,8 @@ var trade_message := ""
 var trade_tick := 0.0
 var trade_rows := []
 var trade_list: VBoxContainer
+const Expansion = preload("res://buildings/expansion.gd")
+var upgrade: Button
 var factory_auto: Button
 var status := Label.new()
 var grid := GridContainer.new()
@@ -108,6 +110,9 @@ func _ready():
 	column.add_child(heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
+	upgrade = button(heading,"",func(): Expansion.upgrade(player.inside))
+	upgrade.add_theme_font_size_override("font_size",14)
+	upgrade.hide()
 	factory_auto = button(heading,"",func(): player.inside.cycle_auto())
 	factory_auto.add_theme_font_size_override("font_size",14)
 	factory_auto.hide()
@@ -530,7 +535,7 @@ func enter():
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.columns = 1 if kind in ["museums","markets"] else 2
-	var scrollable: bool = kind in ["museums","markets"] or (kind == "factories" and target.model == 0)
+	var scrollable: bool = kind in ["museums","markets","factories"]
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var max_height := 260 if kind in ["markets","museums"] else 364
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
@@ -539,6 +544,9 @@ func enter():
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
 	keys.clear()
+	upgrade.visible = kind in ["warehouses","factories"]
+	if upgrade.visible:
+		keys[KEY_F2] = upgrade
 	for child in grid.get_children():
 		grid.remove_child(child)
 		child.queue_free()
@@ -559,6 +567,7 @@ func enter():
 			update_exhibits(target)
 		"warehouses":
 			create_exchange(target)
+			option(KEY_F4,"Aufgabe",target.next_task)
 		"factories":
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
@@ -570,6 +579,7 @@ func enter():
 				row.draw.connect(draw_stock_icon.bind(row, recipe.output))
 				option(TAKE_KEYS[i], ITEMS[recipe.output], target.take.bind(i))
 			keys[KEY_M] = factory_auto
+			option(KEY_F4,"Kette",target.cycle_chain)
 		"workshops":
 			for i in 3:
 				option([KEY_U, KEY_I, KEY_O][i], ["Bretter · 1 Holz", "Ziegel · 2 Erde", "Barren · 2 Gold"][i], target.start_production.bind(i))
@@ -718,11 +728,11 @@ func create_exchange(depot):
 		column.custom_minimum_size.x = 202
 		exchange.add_child(column)
 		var heading := Label.new()
-		heading.text = "Inventar  →" if side == 0 else "←  Lager"
+		heading.text = "Inventar  →" if side == 0 else "← Hier / Gesamt"
 		heading.add_theme_color_override("font_color", hud.GOLD)
 		column.add_child(heading)
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size.y = 200
+		scroll.custom_minimum_size.y = clampf(bounds.size.y - 340, 90, 200)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		column.add_child(scroll)
 		var rows := VBoxContainer.new()
@@ -850,6 +860,10 @@ func _process(_delta):
 
 
 func refresh(b):
+	if upgrade.visible:
+		upgrade.text = "F2 · Stufe %d%s" % [b.level, " ↑" if b.level < 3 else ""]
+		upgrade.tooltip_text = Expansion.LABELS[b.level-1]
+		upgrade.disabled = b.level >= 3 or not preload("res://gameplay/materials.gd").new(player,b.global_position).enough(Expansion.COST[b.level-1])
 	room_pack.text = pack_caption()
 	var held = player.carried_item
 	if is_instance_valid(held):
@@ -874,10 +888,17 @@ func refresh(b):
 			status.text += "\n"+b.caves.clue(b.position)
 		"warehouses":
 			var count = b.get_total_stock()
-			status.text = "%d / %d Plätze belegt · Klick verschiebt ein Stück" % [count, b.CAPACITY]
+			var supply = preload("res://gameplay/materials.gd").new(player,b.global_position,false)
+			var total := 0
+			var capacity := 0
+			for depot in supply.depots:
+				total += depot.get_total_stock()
+				capacity += depot.CAPACITY
+			keys[KEY_F4].text = "F4 · " + b.worker.JOBS[b.assignment]
+			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\nAusbau: %s" % [count,b.CAPACITY,total,capacity,b.worker.action,upgrade.tooltip_text]
 			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
 			empty_labels[0].visible = empty
-			empty_labels[1].visible = count == 0
+			empty_labels[1].visible = total == 0
 			keys[KEY_F].disabled = empty or count >= b.CAPACITY
 			for i in ITEMS.size():
 				var amount = player.count_items(i)
@@ -886,13 +907,14 @@ func refresh(b):
 				row.text = "    %s  × %d" % [ITEMS[i], amount]
 				row.disabled = count >= b.CAPACITY
 				var stock = keys[STOCK_KEYS[i]]
-				stock.visible = b.get_stock(i) > 0
-				stock.text = "    %s  × %d" % [ITEMS[i], b.get_stock(i)]
+				stock.visible = supply.count(i) > 0
+				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), supply.count(i)]
 				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
-				stock.disabled = player.slot_for(i) < 0
+				stock.disabled = b.get_stock(i) == 0 or player.slot_for(i) < 0
 		"hydro":
 			status.text = "%d / 80 E · Wasser am Rad rechts erforderlich" % b.current_power
 		"factories":
+			keys[KEY_F4].text = "F4 · Kette: " + b.CHAINS[b.chain]
 			keys[KEY_M].text = Bindings.caption(KEY_M) + " · Auto: " + ("Aus" if b.auto_job < 0 else ITEMS[b.RECIPES[b.model][b.auto_job].output])
 			status.text = b.status_text
 			if b.production_active:
@@ -902,7 +924,7 @@ func refresh(b):
 				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad"
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
-				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0
+				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0
 				var key = TAKE_KEYS[i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0

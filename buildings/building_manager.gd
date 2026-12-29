@@ -447,6 +447,8 @@ func destroy_building(building: Node2D, manual := false):
 
 	# Lagerbestand retten
 	if building.is_in_group("warehouses"):
+		if building.cargo >= 0:
+			spawn_salvage(building.cargo, origin)
 
 		for type in building.ITEM_NAMES.size():
 
