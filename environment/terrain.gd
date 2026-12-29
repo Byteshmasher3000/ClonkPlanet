@@ -408,8 +408,21 @@ func is_inside(x: int, y: int) -> bool:
 	return x >= 0 and x < WIDTH and y >= 0 and y < HEIGHT
 
 func _process(_delta):
-	if not dirty_chunks.is_empty():
-		update_chunks()
+	if dirty_chunks.size() <= 8:
+		if not dirty_chunks.is_empty():
+			update_chunks()
+		return
+	# Prioritize the camera and spread distant texture uploads across frames.
+	# Collision and digging always use the current materials immediately.
+	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(CHUNK_SIZE)
+	var background := 0
+	for key in dirty_chunks.keys():
+		if not view.has_point(Vector2(key) * CHUNK_SIZE):
+			if background >= 8:
+				continue
+			background += 1
+		chunk_textures[key].update(chunk_images[key])
+		dirty_chunks.erase(key)
 
 # Nur zum Werkzeug passende Pixel im Schrittbereich entfernen.
 func cut_tunnel(area: Rect2i, allowed: Array) -> Dictionary:

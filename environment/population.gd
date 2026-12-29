@@ -124,8 +124,14 @@ func _process(delta):
 	if nature.clock >= next_visit:
 		next_visit = nature.clock+8
 		encounter()
+	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(96)
 	for npc in get_children():
-		npc.advance(minf(elapsed,0.15))
+		npc.pending_time += minf(elapsed,0.15)
+		# Keep conversations and timed guests responsive even off screen.
+		if npc.role != Walker.GUEST and npc.pending_time < 0.25 and not view.has_point(npc.global_position) and npc.position.distance_squared_to(player.position) > 160*160:
+			continue
+		npc.advance(npc.pending_time)
+		npc.pending_time = 0.0
 	elapsed = 0
 	queue_redraw()
 

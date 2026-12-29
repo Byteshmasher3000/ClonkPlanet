@@ -16,6 +16,7 @@ var departure := 0.0
 var helped := false
 var stride := 0.0
 var walking := false
+var pending_time := 0.0
 @onready var town = get_parent()
 @onready var world = town.world
 

@@ -49,6 +49,27 @@ func _ready():
 		water.activate_water(Vector2i(200+i,150))
 	water.simulate_water()
 	assert(water.active_pixels.is_empty())
+	# At a chunk boundary, drawing sees only the requested bucket.
+	var left := Vector2i(63, 10)
+	var right := Vector2i(64, 10)
+	for p in [left, right]:
+		nature.fluids[p] = nature.LAVA
+		nature.register_fluid(p)
+	var buckets := nature.visible_fluids(Rect2(0,0,64,64))
+	assert(buckets.size() == 1 and buckets[0].has(left) and not buckets[0].has(right))
+	nature.moving.clear()
+	nature.wake_fluids(left)
+	assert(nature.moving.has(right))
+	nature.erase_fluid(left)
+	nature.erase_fluid(right)
+	assert(nature.fluid_cells.is_empty() and nature.moving.is_empty())
+	# A free surface cannot flow horizontally without pressure.
+	var side := Vector2i(50,50)
+	water.add_water(side.x,side.y,false)
+	water.activate_incoming(side + Vector2i.RIGHT)
+	assert(not water.active_pixels.has(side))
+	water.add_water(side.x,side.y-1)
+	assert(water.active_pixels.has(side))
 	print("PASS water_perf")
 	nature.caves.free()
 	nature.sky.free()

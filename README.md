@@ -10,6 +10,13 @@ mit dem Renderer GL Compatibility.
 3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Eine Karte wählen
    und auf **Starten** klicken oder unten einen Spielstand laden.
 
+## Leistungsanzeige
+
+Mit **F3** blendest du draußen die Leistungsanzeige ein und aus. Sie zeigt
+zweimal pro Sekunde FPS, Frame- und Physikzeit sowie die Anzahl aktiver und
+vorhandener Wasser-, Lava- und Ölpixel. „Blöcke“ zählt die mit Lava oder Öl
+belegten 64 × 64 Pixel großen Bereiche. In Gebäuden behält F3 seine Funktion.
+
 ## Zwei Arbeiter im Einzelspiel
 
 Mit **Komma (,)** aktivierst du beim ersten Wechsel einen zweiten Arbeiter am

@@ -216,7 +216,7 @@ func use_bucket(target: Vector2i) -> bool:
 		return false
 	for p in cells:
 		if filling and lava:
-			nature.fluids.erase(p)
+			nature.erase_fluid(p)
 			nature.wake_fluids(p)
 			water.activate_incoming(p)
 		elif filling:

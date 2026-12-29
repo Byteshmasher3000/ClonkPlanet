@@ -88,7 +88,10 @@ func activate_water(pos: Vector2i):
 # Nur die Nachbarn aktivieren, die in diese Position fliessen koennen.
 func activate_incoming(pos: Vector2i):
 	for offset in INCOMING_OFFSETS:
-		activate_water(pos + offset)
+		var source: Vector2i = pos + offset
+		# Horizontal flow needs pressure. Adding water above wakes it later.
+		if offset.y != 0 or water_pixels.has(source + Vector2i.UP):
+			activate_water(source)
 
 
 # Reaktion auf Graben, Bauen und andere Terrain-Aenderungen.
@@ -439,7 +442,13 @@ func restore_water_positions(positions: Array[Vector2i], wake_all := true) -> bo
 			draw_water_pixel(pos, true)
 
 	water_pixels = target
-	active_pixels = target.duplicate() if wake_all else {}
+	active_pixels.clear()
+	if wake_all:
+		# Legacy saves have no activity list. Enclosed cells sleep until
+		# a neighbour leaves or terrain changes.
+		for pos in positions:
+			if get_flow_target(pos) != pos:
+				active_pixels[pos] = true
 	simulation_timer = 0.0
 	flow_direction = 1
 	update_chunks()

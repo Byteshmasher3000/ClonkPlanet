@@ -73,7 +73,20 @@ var occupied: Array[Rect2] = []
 var layout_frame := -1
 
 
+var last_health := []
+var last_air := []
+var last_power := []
+var diagnostics := Label.new()
+var sample_delay := 0.0
+
 func _ready():
+	diagnostics.visible = false
+	diagnostics.position = Vector2(12,150)
+	diagnostics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diagnostics.z_index = 20
+	diagnostics.add_theme_font_size_override("font_size",14)
+	diagnostics.add_theme_stylebox_override("normal",surface())
+	add_child(diagnostics)
 	add_to_group("game_hud")
 	create_health_display()
 	create_hotbar()
@@ -383,6 +396,11 @@ func open_menu() -> void:
 func _input(event: InputEvent) -> void:
 	if rooms.active:
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		diagnostics.visible = not diagnostics.visible
+		sample_delay = 0.0
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if not touch:
 			touch = true
@@ -472,18 +490,39 @@ func show_autosave(success: bool) -> void:
 	notification_time = 4.0
 
 
+func sample_performance(delta: float):
+	sample_delay -= delta
+	if sample_delay > 0:
+		return
+	sample_delay = 0.5
+	var water = $"../Water"
+	var nature = $"../Nature"
+	diagnostics.text = "%d FPS   |   Frame %.1f ms   |   Physik %.1f ms\nWasser aktiv %d / %d\nLava + Öl aktiv %d / %d   |   Blöcke %d" % [
+		Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS)*1000,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000,
+		water.active_pixels.size(), water.water_pixels.size(), nature.moving.size(),
+		nature.fluids.size(), nature.fluid_cells.size()]
+
 func _process(_delta):
+	if diagnostics.visible:
+		sample_performance(_delta)
 	notification_time = maxf(0.0, notification_time - _delta)
-	notification.visible = notification_time > 0.0
+	if notification.visible != (notification_time > 0.0):
+		notification.visible = notification_time > 0.0
 	update_oxygen_display()
 	update_power_display()
 
-	pack_button.text = rooms.pack_caption()
+	var caption: String = rooms.pack_caption()
+	if pack_button.text != caption:
+		pack_button.text = caption
 
 	if selected_slot != player.selected_slot:
 		update_hotbar()
 
-	# Lebensenergie aktualisieren
+	var health := [player.health, player.MAX_HEALTH, player.is_dead, ceili(player.respawn_timer) if player.is_dead else 0]
+	if last_health == health:
+		return
+	last_health = health
 	health_bar.max_value = player.MAX_HEALTH
 	health_bar.value = player.health
 
@@ -719,6 +758,10 @@ func create_label(
 
 
 func update_oxygen_display():
+	var air := [player.is_dead, player.head_underwater, player.oxygen]
+	if last_air == air:
+		return
+	last_air = air
 
 	var panel = get_node_or_null("OxygenPanel")
 
@@ -789,6 +832,14 @@ func update_power_display():
 	if power == null:
 		return
 
+	var values := [roundi(power.total_production), roundi(power.total_consumption),
+		roundi(power.available_power), power.total_delivered < power.total_consumption,
+		roundi(power.total_consumption - power.total_delivered), power.total_storage_capacity,
+		power.total_stored_energy, roundi(power.total_charging_power), roundi(power.total_discharging_power),
+		power.total_charging_power > 0.01, power.total_discharging_power > 0.01]
+	if last_power == values:
+		return
+	last_power = values
 	var panel = get_node_or_null("PowerPanel")
 
 	if panel == null:

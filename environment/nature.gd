@@ -17,6 +17,7 @@ var moving := {}
 var frost_edges := {}
 var thermal_edges := {}
 var fluid_chunks := {}
+var fluid_cells := {}
 const FLOW := [Vector2i.DOWN, Vector2i(1,1), Vector2i(-1,1), Vector2i.RIGHT, Vector2i.LEFT]
 const CONTACT := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 var loose := {}
@@ -105,6 +106,7 @@ func populate():
 	moving.clear()
 	thermal_edges.clear()
 	fluid_chunks.clear()
+	fluid_cells.clear()
 	for cell in fluids:
 		register_fluid(cell)
 	if not water.wet_changed.is_connected(water_changed):
@@ -146,7 +148,22 @@ func populate():
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 
+# Separate buckets for drawing, without the wake-up margin.
+func erase_fluid(p: Vector2i):
+	fluids.erase(p)
+	moving.erase(p)
+	thermal_edges.erase(p)
+	var key := Vector2i(p.x >> 6, p.y >> 6)
+	if fluid_cells.has(key):
+		fluid_cells[key].erase(p)
+		if fluid_cells[key].is_empty():
+			fluid_cells.erase(key)
+
 func register_fluid(p: Vector2i):
+	var key := Vector2i(p.x >> 6, p.y >> 6)
+	if not fluid_cells.has(key):
+		fluid_cells[key] = {}
+	fluid_cells[key][p] = true
 	moving[p] = true
 	# Include a margin so changes across a chunk boundary also wake this cell.
 	for dx in [-1, 1]:
@@ -206,7 +223,7 @@ func on_terrain(p: Vector2i, solid: bool):
 	if not solid:
 		caves.plants.erase(p)
 	if solid:
-		fluids.erase(p)
+		erase_fluid(p)
 		var material: int = terrain.get_terrain_material(p.x,p.y)
 		if material == Ground.SAND:
 			loose[p] = true
@@ -351,7 +368,8 @@ func _physics_process(delta):
 		phase_changes()
 		for tree in get_tree().get_nodes_in_group("trees"):
 			tree.check_fire(self,water)
-	simulate()
+	if not moving.is_empty():
+		simulate()
 	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		if snowing(x):
@@ -478,7 +496,7 @@ func simulate():
 		elif water.water_pixels.has(p+Vector2i.UP):
 			var above: Vector2i = p+Vector2i.UP
 			water.remove_water(above.x,above.y)
-			fluids.erase(p)
+			erase_fluid(p)
 			fluids[above] = kind
 			register_fluid(above)
 			water.add_water(p.x,p.y)
@@ -490,19 +508,23 @@ func simulate():
 				continue
 			if d.y == 0 and not fluids.has(p+Vector2i.UP) and not water.can_flow_to(q+Vector2i.DOWN):
 				continue
-			fluids.erase(p)
+			erase_fluid(p)
 			fluids[q] = kind
 			register_fluid(q)
 			wake_fluids(p)
 			water.activate_incoming(p)
 			break
 
-func visible_fluids(view: Rect2) -> Dictionary:
+func visible_fluids(view: Rect2) -> Array:
+	var buckets := []
+	if fluid_cells.is_empty():
+		return buckets
 	for x in range(floori(view.position.x/64),ceili(view.end.x/64)):
 		for y in range(floori(view.position.y/64),ceili(view.end.y/64)):
-			if fluid_chunks.has(Vector2i(x,y)):
-				return fluids
-	return {}
+			var key := Vector2i(x,y)
+			if fluid_cells.has(key):
+				buckets.append(fluid_cells[key])
+	return buckets
 
 func _draw():
 	if surface.is_empty():
@@ -513,8 +535,13 @@ func _draw():
 		draw_splashes(view)
 	if view.position.y < 780:
 		draw_meadow(view)
-	for p in visible_fluids(view):
-		if view.has_point(p):
+	for bucket in visible_fluids(view):
+		draw_fluid_bucket(bucket,view)
+	draw_surface_details(view)
+
+func draw_fluid_bucket(bucket: Dictionary, view: Rect2):
+	for p in bucket:
+		if view.has_point(p) and fluids.has(p):
 			var hot: bool = fluids[p] == LAVA
 			var edge := not fluids.has(p+Vector2i.UP)
 			if edge and hot:
@@ -523,6 +550,8 @@ func _draw():
 			if not hot:
 				color = Color("#9485bf") if edge else Color("#302741")
 			draw_rect(Rect2(p,Vector2.ONE),color)
+
+func draw_surface_details(view: Rect2):
 	if view.position.y >= 800:
 		return
 	if terrain.profile == Worlds.WEST:

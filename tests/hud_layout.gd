@@ -7,6 +7,15 @@ func _ready() -> void:
 
 func run() -> void:
 	var hud = get_parent().get_node("HUD")
+	var toggle := InputEventKey.new()
+	toggle.keycode = KEY_F3
+	toggle.pressed = true
+	assert(not hud.diagnostics.visible)
+	hud._input(toggle)
+	hud.sample_performance(0.1)
+	assert(hud.diagnostics.visible and hud.diagnostics.text.contains("FPS"))
+	hud._input(toggle)
+	assert(not hud.diagnostics.visible)
 	for touch in [false, true]:
 		hud.touch = touch
 		var last_scale := 0.0

@@ -484,7 +484,7 @@ func take_unit(source: Vector2i):
 	elif fluid == 0:
 		water.remove_water(source.x,source.y)
 	else:
-		nature.fluids.erase(source)
+		nature.erase_fluid(source)
 		nature.wake_fluids(source)
 		water.activate_incoming(source)
 
