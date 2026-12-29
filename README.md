@@ -25,6 +25,42 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Eine eigene Siedlung gründen
+
+Öffne **B → Siedlung**. Baue zuerst ein Wohnhaus, dann einen Bauernhof,
+ein Getreidefeld, eine Getreidemühle und eine Bäckerei. Jedes Haus ist
+ein eigener Ort mit vier Betten. Die Betriebe arbeiten für das nächste
+Wohnhaus in weniger als 640 Pixeln Entfernung. Nahrung bleibt im Ort,
+Baustoffe liegen weiterhin im Lagerhaus.
+
+Betritt das Wohnhaus mit **W**. Alle Aktionen sind auch anklickbar.
+
+| Taste | Aktion |
+| --- | --- |
+| U | Eine Person für 6 Münzen anwerben |
+| 1 bis 4 | Beruf der jeweiligen Person wechseln |
+| I | Zwei Brote für 6 Münzen zukaufen |
+| J | Eine andere eigene Siedlung oder ein Dorf als Handelspartner wählen |
+| O | Zwei Brote gegen drei Getreide eines anderen Hofs oder fünf Münzen eines Dorfs tauschen |
+
+Nach einem Handel wartet der Hof 30 Sekunden. Jeder Ort kann jeweils 48 Getreide,
+Mehl und Brote bevorraten. Achte auf Vorräte vor dem Winter. Wer hungert,
+arbeitet erst nach der nächsten Mahlzeit wieder. Von 22 bis 6 Uhr schlafen
+die Bewohner. Hunger und Müdigkeit drücken die Zufriedenheit und damit das Arbeitstempo.
+
+Die ersten vier Angeworbenen übernehmen nacheinander folgende Berufe.
+
+- Landwirte ernten mit Hof und Feld sechs Getreide pro Durchlauf. Im Winter ruht die Aussaat.
+- Müller verarbeiten zwei Getreide zu zwei Mehl.
+- Bäcker backen aus einem Mehl zwei Brote.
+- Mechaniker erhöhen das Tempo neuer Fabrikaufträge in der Nähe um bis zu 25 %.
+
+Das Wohnhaus zeigt die nächste Entwicklungsstufe und welche Voraussetzungen fehlen.
+Aus dem Lager wird mit der ersten Person ein Weiler. Für ein Dorf brauchst du
+zwei Personen, einen Hof und ein Feld. Mit vier Bewohnern, darunter einem Mechaniker,
+einer Mühle, einer Bäckerei und einer Fabrik wird daraus ein Industriestandort.
+Beim Abriss eines Wohnhauses gehen seine Vorräte und die Belegschaft verloren.
+
 ## Siedlungen und Begegnungen
 
 Auf trockenem Boden können bis zu vier kleine Dörfer entstehen. Die Häuser sind Kulisse. Mit **W** sprichst du Bewohner und wandernde Händler an, mit **Esc** gehst du weiter. Bei den Händlern gelten dieselben Tagespreise und Aufträge wie am Handelsposten. Nachts und bei Sturm ziehen sich die Bewohner zu ihren Häusern zurück. Hasen und Füchse fliehen, wenn du näher kommst.

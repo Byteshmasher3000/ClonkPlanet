@@ -3,6 +3,7 @@ extends CanvasLayer
 const Item = preload("res://gameplay/item.gd")
 const Display = preload("res://ui/building_display.gd")
 const TYPES := {
+	"settlements": "Siedlung",
 	"markets": "Handelsposten", "museums": "Museum",
 	"fluid_stations": "Rohranlage",
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
@@ -36,6 +37,7 @@ var trade_rows := []
 var trade_list: VBoxContainer
 const Expansion = preload("res://buildings/expansion.gd")
 var upgrade: Button
+var town_hint := Label.new()
 var factory_auto: Button
 var status := Label.new()
 var grid := GridContainer.new()
@@ -123,6 +125,11 @@ func _ready():
 	status.add_theme_font_size_override("font_size", 15)
 	status.add_theme_color_override("font_color", hud.MUTED)
 	column.add_child(status)
+	town_hint.add_theme_color_override("font_color",hud.MINT)
+	town_hint.add_theme_font_size_override("font_size",14)
+	town_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	town_hint.hide()
+	column.add_child(town_hint)
 	grid.columns = 2
 	column.add_child(exchange)
 	column.add_child(recipe_scroll)
@@ -535,11 +542,12 @@ func enter():
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.columns = 1 if kind in ["museums","markets"] else 2
-	var scrollable: bool = kind in ["museums","markets","factories"]
+	var scrollable: bool = kind in ["museums","markets","factories"] or (kind == "settlements" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	var max_height := 260 if kind in ["markets","museums"] else 364
+	town_hint.visible = kind == "settlements" and target.model == 0
+	var max_height := 260 if kind in ["markets","museums","settlements"] else 364
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
-	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-256,125,max_height)) if scrollable else Vector2.ZERO
+	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else 256),125,max_height)) if scrollable else Vector2.ZERO
 	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
@@ -551,6 +559,8 @@ func enter():
 		grid.remove_child(child)
 		child.queue_free()
 	match kind:
+		"settlements":
+			target.configure(self)
 		"locals":
 			if target.role == target.GUEST:
 				recipe_scroll.custom_minimum_size = Vector2(394,48)
@@ -848,7 +858,7 @@ func _process(_delta):
 		if target and target.is_in_group("locals"):
 			door.text = Bindings.caption(KEY_W)+" · "+target.caption()
 		elif target:
-			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind == "factories" else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
+			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind in ["factories","settlements"] else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
 		return
 	var b = player.inside
 	if not is_instance_valid(b) or b.is_queued_for_deletion() or player.is_dead:
@@ -872,6 +882,8 @@ func refresh(b):
 		keys[KEY_E].disabled = player.slot_for(player.BATTERY if kind == "batteries" else player.PUMP) < 0
 		keys[KEY_E].text = "Inventar voll" if keys[KEY_E].disabled else Bindings.caption(KEY_E) + " · Einpacken"
 	match kind:
+		"settlements":
+			b.panel(self)
 		"locals":
 			status.text = b.dialogue()
 			if b.role == b.GUEST:

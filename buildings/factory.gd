@@ -107,6 +107,9 @@ func start_production(index: int):
 func begin_job(index: int):
 	job = index
 	production_duration = RECIPES[model][job].seconds / (1.0 + 0.25 * (level - 1))
+	var home = preload("res://buildings/settlement.gd").nearest(self)
+	if home:
+		production_duration /= 1.0 + 0.25 * minf(1.0,home.workforce[home.ENGINEER])
 	production_timer = production_duration
 	production_active = true
 	refresh_power()

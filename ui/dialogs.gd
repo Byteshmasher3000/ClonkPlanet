@@ -1,6 +1,11 @@
 extends CanvasLayer
 
 const ICONS = {
+	26:["   yy   ","  yyyy  "," yyyyyy ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
+	27:["  yyyy  "," yyyyyy ","yybwwbyy","bbbbbbbb","bwwyywwb","bbyyyybb","bbyyyybb","bbyyyybb"],
+	28:["   y    ","y yyy  y","yy y  yy"," y y  y "," y y yy "," y y  y ","bbbbbbbb","yyyyyyyy"],
+	29:["yw    wy"," wy  yw ","  yyyy  ","   ww   ","  yyyy  "," wy  yw ","ywbwwbwy"," bbbbbbb"],
+	30:["     bb ","  yyybb "," yyyyyy ","yyyyyyyy","bbwwwwbb","bwwyywwb","bwwyywwb","bbbbbbbb"],
 	25:["  yyyy  "," bbbbb b","wywywywy","wywywywy","b  yy  b","b  yy  b","yyyyyyyy","bbbbbbbb"],
 	24:["   yy   ","  yyyy  ","yyyyyyyy","bbbbbbbb"," w ww w "," w ww w "," w ww w ","yyyyyyyy"],
 	22:["  yyyy  "," yy  yy ","  yyyy  ","   yy   ","w  yy  w","wwwwwwww","wbbwbbww"," b    b "],
@@ -34,6 +39,7 @@ const CATEGORIES = {
 	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
+	"Siedlung": [Plan.WOHNHAUS,Plan.HOF,Plan.FELD,Plan.MUEHLE,Plan.BACKSTUBE],
 	"Transport": [Plan.STOLLEN, Plan.SCHIENE, Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.SORTIERER, Plan.LADESTATION, Plan.MOTORLORE, Plan.BOOT]
 }
 var filters := HBoxContainer.new()

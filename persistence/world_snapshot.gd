@@ -2,6 +2,7 @@ extends RefCounted
 
 # Nur diese Szenen und Eigenschaften dürfen aus Spielständen entstehen.
 const SCENES = {
+	"settlement": preload("res://buildings/settlement.tscn"),
 	"market": preload("res://buildings/market.tscn"),
 	"museum": preload("res://buildings/museum.tscn"),
 	"fluid_station": preload("res://buildings/fluid_station.tscn"),
@@ -20,6 +21,7 @@ const SCENES = {
 	"battery": preload("res://power/battery.tscn"),
 }
 const FIELDS = {
+	"settlement": "model staff grain flour bread progress cooldown",
 	"market": "",
 	"museum": "featured",
 	"fluid_station": "kind amount valves branch_a branch_b",
@@ -201,6 +203,8 @@ static func valid_fields(node, kind, values) -> bool:
 	for key in fields(kind):
 		if not values.has(key) or typeof(values[key]) != typeof(node.get(key)):
 			return false
+	if kind == "settlement":
+		return preload("res://buildings/settlement.gd").valid(values)
 	return true
 
 
@@ -438,6 +442,8 @@ static func restore(world, state: Dictionary) -> bool:
 	var nodes := []
 	for record in state.objects:
 		var node = SCENES[record.kind].instantiate()
+		if record.kind == "settlement":
+			node.model = record.values.model
 		if record.kind == "transport":
 			node.mode = record.values.mode
 		world.add_child(node)

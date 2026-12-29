@@ -421,6 +421,8 @@ func sync_objects(state: Dictionary):
 		var obj = replicas.get(record.id)
 		if not obj:
 			obj = Snapshot.SCENES[record.kind].instantiate()
+			if record.kind == "settlement":
+				obj.model = record.values.model
 			if record.kind == "transport":
 				obj.mode = record.values.mode
 			world.add_child(obj)
