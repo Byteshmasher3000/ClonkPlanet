@@ -105,12 +105,12 @@ func run():
 			rig.advance(-1, 0.1, player)
 			terrain.set_terrain_material(start.x + 10, start.y + 3, terrain.MaterialType.LUFT)
 			rig.advance(1, 0.5, player)
-			assert(player.position.y == base.y + 36)
+			assert(player.position.y == base.y + 45) # Mechanik erhöht das Tempo um 25 %.
 			rig.advance(-1, 0.5, player)
 			assert(player.position == base)
 		elif mode == 1:
 			rig.advance(1, 0.5, cart)
-			assert(cart.position.y == base.y + 20)
+			assert(cart.position.y == base.y + 25)
 		else:
 			rig._physics_process(0.1)
 			assert(item.velocity.x > 0)

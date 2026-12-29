@@ -37,7 +37,7 @@ const FIELDS = {
 	"item": "charge item_type stack_count velocity grounded pickup_timer",
 	"pole": "",
 	"transport": "mode depth direction filter_slot",
-	"cart": "model automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
+	"cart": "model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
 	"warehouse": "level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "level chain model production_active job production_timer production_duration status_text stock auto_job",
@@ -166,6 +166,13 @@ static func valid_fields(node, kind, values) -> bool:
 	if kind == "cart" and not values.has("model"):
 		values.model = 0
 		values.automatic = false
+	if kind == "cart":
+		if not values.has("fuel"):
+			values.fuel = 60.0
+		if not values.has("heading"):
+			values.heading = 1
+		if values.heading not in [-1,1] or not values.fuel is float or not (values.fuel >= 0 and values.fuel <= 60):
+			return false
 	# Spielstaende vor der Einfuehrung physischer Erde.
 	if kind == "item" and not values.has("stack_count"):
 		values.stack_count = 1
@@ -299,7 +306,7 @@ static func validate(world, state: Dictionary) -> bool:
 			if record.values.mode == 0 and not record.get("demand") is float:
 				return false
 		if record.kind == "cart":
-			if record.values.model not in range(3):
+			if record.values.model not in range(preload("res://gameplay/cart.gd").Model.size()):
 				return false
 			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16]:
 				while record.values.cargo.size() < types:

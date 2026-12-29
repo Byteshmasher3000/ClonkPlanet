@@ -387,7 +387,7 @@ func _physics_process(delta):
 
 	for vehicle in get_tree().get_nodes_in_group("carts"):
 		if not partner and vehicle.riding():
-			update_water_state(delta)
+			update_water_state(delta, vehicle.model == vehicle.Model.SUB)
 			queue_redraw()
 			return
 
@@ -1239,14 +1239,14 @@ func water_at_height(height: int) -> bool:
 	return wet >= 3
 
 
-func update_water_state(delta: float):
+func update_water_state(delta: float, sealed_cabin := false):
 	var was_swimming := swimming
 	swimming = water_at_height(-10) or water_at_height(-18)
 	if swimming != was_swimming and absf(velocity.y) > 25.0:
 		world.get_node("Water").splash(global_position + Vector2(0, -10), absf(velocity.y))
 	head_underwater = water_at_height(-21)
-	if head_underwater:
-		oxygen = maxf(0.0, oxygen - delta)
+	if head_underwater and not sealed_cabin:
+		oxygen = maxf(0.0, oxygen - delta * (0.25 if world.combat.gear[4] else 1.0))
 		if oxygen <= 0.0:
 			drowning_timer += delta
 			if drowning_timer >= 1.0:

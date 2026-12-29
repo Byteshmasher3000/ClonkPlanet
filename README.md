@@ -25,6 +25,32 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Fahrzeuge und Maschinen
+
+Unter **B → Fahrzeuge** findest du die Baupläne. **L** steigt am nächsten
+Fahrzeug ein oder aus. **A/D** steuern, **F** öffnet die Fracht und **M**
+schaltet die automatische Übergabe ein oder aus.
+
+| Stufe | Fahrzeug | Bedienung |
+| --- | --- | --- |
+| 3 | Heißluftballon | ↑/↓ für die Höhe, A/D für langsame Seitenfahrt |
+| 4 | Bagger | ↑/↓ verstellt den Arm, Leertaste gräbt auf der gewählten Seite |
+| 4 | Radlader | Leertaste nimmt lose Fracht vor der Schaufel auf, bis zu 24 Einheiten |
+| 4 | Dampflok | Auf einem geraden Gleis mit mindestens 92 Pixeln Schiene links vom Lokmittelpunkt bauen. Zwei feste Waggons mit gemeinsamem Stauraum für 45 Einheiten |
+| 4 | Luftschiff | ↑/↓ und A/D für schnellen Flug |
+| 5 | Tunnelbohrer | Leertaste halten und seitlich fahren, um einen 39 Pixel hohen Gang zu fräsen |
+| 5 | U-Boot | Im Wasser bauen. ↑/↓ regelt die Tiefe. Die Kabine versorgt den Fahrer mit Luft |
+
+Bagger und Bohrer liefern Rohstoffe wie beim Abbau von Hand. Alle sieben
+Fahrzeuge und die Motorlore starten mit vollem Tank. **Einfg** verbraucht eine
+Kohle aus der Fracht oder dem Inventar für bis zu 30 weitere Betriebssekunden.
+Ein voller Tank reicht für 60 Sekunden Fahrt oder 30 Sekunden Werkzeugbetrieb.
+Flug und Tauchbetrieb verbrauchen auch beim Schweben Energie. Ohne Treibstoff
+sinken Fluggeräte und das U-Boot steigt auf.
+
+Unter **G** kosten die automatisch getragenen Tauchgeräte zwei Eisenbarren
+und ein Bauteil. Sie vervierfachen die Atemzeit außerhalb des U-Boots.
+
 ## Forschung und Technologie
 
 Öffne **B → Forschung** oder drücke **Ende**. Die Welt pausiert. Ein Klick auf

@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -17,6 +17,13 @@ const DEVICES = {
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
 const PLANS = {
+	BuildingType.BAGGER: ["Bagger", {10:4, 12:2, 6:1}],
+	BuildingType.RADLADER: ["Radlader", {10:3, 12:1, 6:1}],
+	BuildingType.BOHRER: ["Tunnelbohrer", {10:6, 12:3, 6:1}],
+	BuildingType.DAMPFLOK: ["Dampflok + 2 Wagen", {10:6, 3:6, 6:1}],
+	BuildingType.LUFTSCHIFF: ["Luftschiff", {3:5, 12:3, 6:1}],
+	BuildingType.BALLON: ["Heißluftballon", {3:3, 2:4, 6:1}],
+	BuildingType.UBOOT: ["U-Boot", {10:5, 12:2, 6:1}],
 	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
 	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
 	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
@@ -53,6 +60,8 @@ const PLANS = {
 
 func required_level(id: int) -> int:
 	match id:
+		BuildingType.BOHRER, BuildingType.UBOOT: return 5
+		BuildingType.BALLON: return 3
 		BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
 			return 1
 		BuildingType.SCHMIEDE, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE, BuildingType.BOOT, BuildingType.HANDEL, BuildingType.MUSEUM, BuildingType.WACHTURM:
@@ -197,7 +206,12 @@ func get_building_name() -> String:
 func is_conveyor() -> bool:
 	return selected_building in [BuildingType.BAND, BuildingType.SORTIERER, BuildingType.LADESTATION]
 
+func is_machine() -> bool:
+	return selected_building >= BuildingType.BAGGER
+
 func equipment_height() -> int:
+	if is_machine():
+		return 78 if selected_building in [BuildingType.BALLON, BuildingType.LUFTSCHIFF] else 36
 	if is_conveyor():
 		return 5 if selected_building == BuildingType.BAND else 30
 	if selected_building == BuildingType.STOLLEN:
@@ -213,6 +227,8 @@ func equipment_height() -> int:
 	return 24
 
 func get_half_width() -> int:
+	if is_machine():
+		return 18
 	if selected_building >= BuildingType.WACHTURM:
 		return preload("res://buildings/defense.gd").WIDTHS[selected_building-BuildingType.WACHTURM]
 	if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
@@ -323,20 +339,31 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 		status_text = "Zu nah am Weltrand"
 		return
 
-	if selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM:
+	if is_machine() or (selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM):
 		preview_position = mouse_pos.round()
 		var section := selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]
 		if section:
 			preview_position = snap_section(preview_position)
 		elif is_conveyor():
 			preview_position = snap_belt(preview_position)
+		if selected_building == BuildingType.DAMPFLOK:
+			var rails := get_tree().get_nodes_in_group("rails")
+			for rail in rails:
+				var gap: Vector2 = (rail.global_position-preview_position).abs()
+				if gap.x <= 24 and gap.y <= 14:
+					preview_position.y = rail.global_position.y - 5
+					break
+			if not preload("res://gameplay/cart.gd").train_supported(preview_position,rails):
+				status_text = "Durchgehendes Gleis für zwei Wagen links nötig"
+				return
 		var base := Vector2i(terrain.to_local(preview_position))
 		status_text = "Zu weit entfernt"
 		if player.global_position.distance_to(preview_position) > BUILD_REACH:
 			return
 		status_text = "Platz freihalten"
 		var height := equipment_height()
-		for x in range(base.x - half_width, base.x + half_width):
+		var rear := 92 if selected_building == BuildingType.DAMPFLOK else 0
+		for x in range(base.x - half_width - rear, base.x + half_width):
 			for y in range(base.y - height, base.y):
 				if not terrain.is_inside(x, y) or terrain.is_solid(x, y):
 					return
@@ -352,7 +379,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 				if rig.mode == section_mode() and absf(offset.x) < 48 and absf(offset.y) < 26:
 					return
 				continue
-			if rig.is_in_group("mine_sections") and selected_building in [BuildingType.MOTORLORE, BuildingType.BOOT]:
+			if rig.is_in_group("mine_sections") and (is_machine() or selected_building in [BuildingType.MOTORLORE, BuildingType.BOOT]):
 				continue
 			var clearance := 36 if rig.is_in_group("fluid_stations") or (selected_building >= BuildingType.WASSERTANK and not section) else 16
 			if rig.global_position.distance_to(preview_position) < clearance:
@@ -563,6 +590,9 @@ func place_building():
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND:
 			building = preload("res://gameplay/transport.tscn").instantiate()
 			building.mode = selected_building - BuildingType.AUFZUG
+		BuildingType.BAGGER, BuildingType.RADLADER, BuildingType.BOHRER, BuildingType.DAMPFLOK, BuildingType.LUFTSCHIFF, BuildingType.BALLON, BuildingType.UBOOT:
+			building = preload("res://gameplay/cart.tscn").instantiate()
+			building.model = 3 + selected_building - BuildingType.BAGGER
 		BuildingType.MOTORLORE, BuildingType.BOOT:
 			building = preload("res://gameplay/cart.tscn").instantiate()
 			building.model = 1 if selected_building == BuildingType.MOTORLORE else 2
@@ -613,13 +643,15 @@ func _draw():
 		preview_color = Color(0.3, 1.0, 0.3, 0.4)
 		outline_color = Color("#55FF55")
 
-	if selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM:
+	if is_machine() or (selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM):
 		var height := equipment_height()
 		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
 		if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
 			draw_set_transform(pos)
 			Rig.draw_section(self, selected_building == BuildingType.SCHIENE)
 			draw_set_transform(Vector2.ZERO)
+		if selected_building == BuildingType.DAMPFLOK:
+			bounds = bounds.grow_individual(92,0,0,0)
 		draw_rect(bounds, preview_color)
 		draw_rect(bounds, outline_color, false)
 	elif selected_building >= BuildingType.WACHTURM:

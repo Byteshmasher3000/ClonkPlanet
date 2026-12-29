@@ -6,11 +6,11 @@ const MAX_HP := [48,65,28,320,190]
 const SPEED := [31,23,48,17,39]
 const DAMAGE := [13,17,9,28,21]
 const PRIZE := [4,6,3,55,34]
-const GEAR := ["Schwert","Bogen","Schild","Rüstung"]
-const COST := [{10:1,2:1},{2:3},{3:2,0:1},{10:3,3:1}]
+const GEAR := ["Schwert","Bogen","Schild","Rüstung","Tauchausrüstung"]
+const COST := [{10:1,2:1},{2:3},{3:2,0:1},{10:3,3:1},{10:2,12:1}]
 const MAX_FOES := 14
 var peaceful := true
-var gear := [false,false,false,false]
+var gear := [false,false,false,false,false]
 var foes := []
 var shots := []
 var delay := 25.0
@@ -338,7 +338,7 @@ func valid(data) -> bool:
 		return false
 	if data.is_empty():
 		return true
-	if not data.get("peaceful") is bool or not data.get("gear") is Array or data.gear.size() != 4 or not data.gear.all(func(b): return b is bool):
+	if not data.get("peaceful") is bool or not data.get("gear") is Array or data.gear.size() not in [4,5] or not data.gear.all(func(b): return b is bool):
 		return false
 	if not data.get("foes") is Array or data.foes.size() > MAX_FOES or (data.peaceful and not data.foes.is_empty()):
 		return false
@@ -363,6 +363,8 @@ func restore(data: Dictionary):
 	set_peaceful(true)
 	peaceful = data.get("peaceful",true)
 	gear = data.get("gear",[false,false,false,false]).duplicate()
+	if gear.size() == 4:
+		gear.append(false)
 	foes = data.get("foes",[]).duplicate(true)
 	delay = data.get("delay",25.0)
 	wave = data.get("wave",0)

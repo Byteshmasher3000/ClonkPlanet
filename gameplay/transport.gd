@@ -88,7 +88,7 @@ func docked(cart) -> bool:
 
 func receiving_cart():
 	for cart in get_tree().get_nodes_in_group("carts"):
-		if docked(cart) and not cart.cargo_open and cart.get_total_cargo() < Cart.CAPACITY:
+		if docked(cart) and not cart.cargo_open and cart.get_total_cargo() < cart.CAPACITY:
 			return cart
 	return null
 
@@ -140,7 +140,7 @@ func route_stack(item, slot: int):
 	else:
 		var cart = receiving_cart()
 		if cart:
-			amount = mini(item.stack_count,Cart.CAPACITY-cart.get_total_cargo())
+			amount = mini(item.stack_count,cart.CAPACITY-cart.get_total_cargo())
 			cart.cargo[slot] += amount
 	if amount > 0:
 		item.stack_count -= amount

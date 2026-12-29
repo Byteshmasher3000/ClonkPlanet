@@ -781,7 +781,8 @@ func create_label(
 
 
 func update_oxygen_display():
-	var air := [player.is_dead, player.head_underwater, player.oxygen]
+	var diving: bool = get_parent().combat.gear[4]
+	var air := [player.is_dead, player.head_underwater, player.oxygen, diving]
 	if last_air == air:
 		return
 	last_air = air
@@ -840,7 +841,7 @@ func update_oxygen_display():
 
 	panel.get_node("OxygenLabel").text = (
 		"Sauerstoff: "
-		+ str(ceili(player.oxygen))
+		+ str(ceili(player.oxygen * (4 if diving else 1)))
 		+ " s"
 	)
 

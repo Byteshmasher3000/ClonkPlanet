@@ -1,6 +1,7 @@
 extends Node2D
 
-const CAPACITY = 15
+var CAPACITY: int:
+	get: return 45 if model == Model.TRAIN else (24 if model == Model.LOADER else 15)
 const SPEED = 75.0
 const GRAVITY = 600.0
 const MAX_FALL_SPEED = 500.0
@@ -37,19 +38,132 @@ const ITEM_COLORS = [
 
 var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
-enum Model { HAND, MOTOR, BOAT }
+enum Model { HAND, MOTOR, BOAT, DIGGER, LOADER, BORER, TRAIN, AIRSHIP, BALLOON, SUB }
+const MODEL_NAMES := ["Lore","Motorlore","Boot","Bagger","Radlader","Tunnelbohrer","Dampflok","Luftschiff","Heißluftballon","U-Boot"]
+const SPEEDS := [75,145,105,48,82,32,132,95,39,68]
+var fuel := 60.0
+var heading := 1
+var work_timer := 0.0
+var working := false
 var model := 0
 var automatic := false
 var transfer_timer := 0.0
 
 func rail_at(point: Vector2, drop: float) -> Node2D:
-	if model == Model.BOAT:
+	if model == Model.BOAT or model >= Model.AIRSHIP:
 		return null
 	for rail in get_tree().get_nodes_in_group("rails"):
 		var offset: Vector2 = rail.global_position - point
 		if not rail.is_queued_for_deletion() and absf(offset.x) <= 24 and offset.y >= -1 and offset.y <= drop:
 			return rail
 	return null
+
+func powered() -> bool:
+	return model == Model.MOTOR or model >= Model.DIGGER
+
+func refuel():
+	if not powered() or fuel >= 60:
+		return
+	if cargo[6] > 0:
+		cargo[6] -= 1
+	elif not player.consume_items(6,1):
+		show_status("Kohle in Fracht oder Inventar fehlt")
+		return
+	fuel = minf(60, fuel + 30)
+	show_status("Kohle nachgelegt")
+
+static func train_supported(point: Vector2, rails: Array) -> bool:
+	if point.x < 92 + HALF_WIDTH:
+		return false
+	var edge := point.x
+	# Each rail is 48 pixels long. Follow touching sections to the last wagon.
+	for i in rails.size():
+		var previous := edge
+		for rail in rails:
+			var center: Vector2 = rail.global_position
+			if rail.is_queued_for_deletion() or absf(center.y-point.y-5) > 1:
+				continue
+			if center.x + 24 >= edge and center.x - 24 < edge:
+				edge = center.x - 24
+				if edge <= point.x - 92:
+					return true
+		if edge == previous:
+			break
+	return false
+
+func track_clear(point: Vector2) -> bool:
+	if not train_supported(point,get_tree().get_nodes_in_group("rails")):
+		return false
+	for offset in [46,92]:
+		if collides(point - Vector2(offset,0)):
+			return false
+	return true
+
+func drive(delta: float, direction: int, wet: float) -> bool:
+	working = false
+	work_timer = maxf(0, work_timer - delta)
+	if not powered() or not grabbed:
+		return false
+	if player.inventory_open:
+		velocity.x = 0
+		direction = 0
+	if direction and model != Model.TRAIN:
+		heading = direction
+	if fuel <= 0:
+		velocity.x = 0
+		return false
+	if model >= Model.DIGGER:
+		velocity.x = direction * SPEEDS[model]
+	if model == Model.TRAIN and direction and not track_clear(global_position + Vector2(velocity.x * delta,0)):
+		velocity.x = 0
+		if direction:
+			show_status("Gleis für Lok und beide Wagen nötig")
+	if model == Model.SUB and wet <= 0:
+		velocity.x = 0
+	var steering := model in [Model.AIRSHIP, Model.BALLOON] or (model == Model.SUB and wet > 0)
+	if model in [Model.DIGGER, Model.LOADER, Model.BORER] and not player.inventory_open and Bindings.held(KEY_SPACE):
+		working = true
+		if work_timer <= 0:
+			work_timer = 0.18
+			operate()
+	if steering or working or velocity.x != 0:
+		fuel = maxf(0, fuel - delta * (2 if working else 1))
+	return steering
+
+func operate():
+	var ground = terrain.MaterialType
+	var base := Vector2i(terrain.to_local(global_position).round())
+	if model == Model.LOADER:
+		for item in get_tree().get_nodes_in_group("items"):
+			if item.is_queued_for_deletion() or is_instance_valid(item.carrier):
+				continue
+			var slot := CARGO_TYPES.find(item.item_type)
+			if slot < 0 or item.global_position.distance_to(global_position + Vector2(heading*24,-7)) > 23:
+				continue
+			var amount := mini(item.stack_count,CAPACITY-get_total_cargo())
+			if amount <= 0:
+				break
+			cargo[slot] += amount
+			item.stack_count -= amount
+			if item.stack_count == 0:
+				item.queue_free()
+		return
+	var allowed := [ground.ERDE,ground.GRAS,ground.STEIN,ground.KOHLE,ground.EISEN,ground.GOLD,ground.SAND,ground.EIS,ground.SCHNEE,ground.KUPFER,ground.SILBER,ground.SCHWEFEL,ground.ZIEGEL]
+	var removed: Dictionary
+	if model == Model.BORER:
+		var cut := Rect2i(base + Vector2i(16 if heading > 0 else -35,-39),Vector2i(19,39))
+		removed = terrain.cut_tunnel(cut.intersection(Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT)), allowed)
+	elif model == Model.DIGGER:
+		removed = terrain.dig(base + Vector2i(heading*29,arm_height()),12,allowed)
+	else:
+		return
+	if not removed.is_empty():
+		player.credit_mining(int(removed.get(ground.ERDE,0))+int(removed.get(ground.GRAS,0)),removed,player)
+
+func arm_height() -> int:
+	if not grabbed:
+		return -8
+	return -8 + 14 * int(Bindings.held(KEY_DOWN)) - 16 * int(Bindings.held(KEY_UP))
 
 func riding() -> bool:
 	return grabbed and (model != Model.HAND or rail_at(global_position, 6) != null)
@@ -172,6 +286,7 @@ func _physics_process(delta):
 			200.0 * delta
 		)
 
+	var vertical_control := drive(delta, direction, water_fraction)
 	# Schwerkraft
 	velocity.y += GRAVITY * delta
 
@@ -194,6 +309,16 @@ func _physics_process(delta):
 				-4.0 * water_fraction * delta
 			)
 
+	if vertical_control:
+		velocity.y = 56.0 * (int(Bindings.held(KEY_DOWN)) - int(Bindings.held(KEY_UP)))
+		if player.inventory_open:
+			velocity.y = 0
+		if model == Model.SUB and water_fraction < 0.4:
+			velocity.y = maxf(0,velocity.y)
+		if global_position.y <= 80:
+			velocity.y = maxf(0,velocity.y)
+	elif model == Model.SUB and water_fraction > 0.4:
+		velocity.y = -24
 	velocity.y = clampf(
 		velocity.y,
 		-80.0,
@@ -298,6 +423,8 @@ func _input(event):
 		KEY_L:
 			toggle_grab()
 
+		KEY_INSERT:
+			refuel()
 		KEY_M:
 			automatic = not automatic
 		KEY_P:
@@ -449,7 +576,7 @@ func load_item():
 
 	if get_total_cargo() >= CAPACITY:
 
-		show_status("Lore voll")
+		show_status("Fracht voll")
 		return
 
 	var item = player.carried_item
@@ -509,6 +636,17 @@ func show_status(content: String):
 # Lore zeichnen
 func _draw():
 
+	if model >= Model.DIGGER:
+		preload("res://gameplay/machine_art.gd").paint(self)
+	else:
+		draw_cart()
+	if player_nearby and not player.inventory_open:
+		if status_timer > 0:
+			draw_info_line(status_text, -32, Color.WHITE)
+		elif powered():
+			draw_info_line("%s · %d%% · Einfg Kohle" % [MODEL_NAMES[model],ceili(fuel*100/60)], -35, Color("#ffde83"))
+
+func draw_cart():
 	# Ladung sichtbar darstellen
 	draw_cargo()
 
@@ -613,8 +751,7 @@ func _draw():
 			1.5
 		)
 
-	if player_nearby and status_timer > 0 and not player.inventory_open:
-		draw_info_line(status_text, -28, Color.WHITE)
+
 
 
 func draw_wheel(pos: Vector2):
@@ -686,9 +823,11 @@ func draw_info_line(
 	color: Color
 ):
 
+	var width := ThemeDB.fallback_font.get_string_size(content,HORIZONTAL_ALIGNMENT_LEFT,-1,8).x
+	draw_rect(Rect2(-width/2-3,y-9,width+6,12),Color("#101e2be6"))
 	draw_string(
 		ThemeDB.fallback_font,
-		Vector2(-62, y),
+		Vector2(-width/2, y),
 		content,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,

@@ -201,7 +201,7 @@ func create_pack():
 	details.hide()
 	column.add_child(crafting)
 	crafting.custom_minimum_size.x = 390
-	crafting.add_theme_constant_override("separation", 10)
+	crafting.add_theme_constant_override("separation", 5)
 	crafting.hide()
 	var hint_line := Label.new()
 	hint_line.text = "Inventar + Lager  /  Bedarf"
@@ -209,14 +209,14 @@ func create_pack():
 	crafting.add_child(hint_line)
 	for id in builder.DEVICES:
 		var row := button(crafting, "", make_device.bind(id))
-		row.custom_minimum_size.y = 58
+		row.custom_minimum_size.y = 48
 		row.add_theme_font_size_override("font_size", 15)
 		row.draw.connect(draw_device.bind(row, id))
 		device_rows[id] = row
 	var equipment := GridContainer.new()
 	equipment.columns = 2
 	crafting.add_child(equipment)
-	for i in 4:
+	for i in world.combat.GEAR.size():
 		var row := button(equipment,"",world.combat.craft.bind(i))
 		row.custom_minimum_size = Vector2(192,48)
 		row.add_theme_color_override("font_disabled_color",hud.MUTED)
@@ -376,7 +376,7 @@ func move_cargo(i: int, loading: bool):
 
 func refresh_cargo():
 	var total: int = vehicle.get_total_cargo()
-	bag_title.text = "%s   ·   %d / %d" % [["Lore","Motorlore","Boot"][vehicle.model],total,vehicle.CAPACITY]
+	bag_title.text = "%s   ·   %d / %d" % [vehicle.MODEL_NAMES[vehicle.model],total,vehicle.CAPACITY]
 	auto_button.text = "Automatik   " + ("An" if vehicle.automatic else "Aus")
 	for loading in [true,false]:
 		var rows = cargo_rows[int(loading)]
