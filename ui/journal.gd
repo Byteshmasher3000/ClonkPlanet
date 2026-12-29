@@ -327,11 +327,17 @@ func record(product: String, amount: int):
 	produced[product] = produced.get(product,0)+amount
 
 func snapshot() -> Dictionary:
-	return {pins=pins.duplicate(),produced=produced.duplicate(),earned=earned,spent=spent,step=step,start_x=start_x}
+	return {discoveries=hud.finds.discovered.keys(),pins=pins.duplicate(),produced=produced.duplicate(),earned=earned,spent=spent,step=step,start_x=start_x}
 
 func valid(data) -> bool:
 	if not data is Dictionary or data.is_empty():
 		return data is Dictionary
+	var ids = data.get("discoveries",[])
+	if not ids is Array or ids.size() > hud.finds.INFO.size():
+		return false
+	for id in ids:
+		if not id is int or not hud.finds.INFO.has(id):
+			return false
 	if not data.get("pins") is Array or data.pins.size()>32 or not data.pins.all(func(p): return p is Vector2 and Rect2(Vector2.ZERO,EXTENT).has_point(p)):
 		return false
 	if not data.get("produced") is Dictionary or data.produced.size()>64:
@@ -342,6 +348,7 @@ func valid(data) -> bool:
 	return data.get("earned") is int and data.earned>=0 and data.get("spent") is int and data.spent>=0 and data.get("step") in range(-1,6) and data.get("start_x") is float and is_finite(data.start_x)
 
 func restore(data: Dictionary):
+	hud.finds.restore(data.get("discoveries",[]))
 	pins = data.get("pins",[]).duplicate()
 	produced = data.get("produced",{}).duplicate()
 	earned = data.get("earned",0)

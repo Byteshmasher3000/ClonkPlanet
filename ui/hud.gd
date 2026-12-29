@@ -41,6 +41,7 @@ var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
 var journal = preload("res://ui/journal.gd").new()
+var finds = preload("res://ui/resource_notices.gd").new()
 var minimap = preload("res://ui/minimap.gd").new()
 var dialogs = preload("res://ui/dialogs.gd").new()
 var rooms = preload("res://ui/rooms.gd").new()
@@ -101,6 +102,7 @@ func _ready():
 	add_child(rooms)
 	add_child(dialogs)
 	add_child(journal)
+	add_child(finds)
 	create_save_menu()
 	update_hotbar()
 	update_oxygen_display()

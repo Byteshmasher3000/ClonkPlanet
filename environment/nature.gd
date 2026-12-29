@@ -411,6 +411,7 @@ func occupied(p: Vector2i) -> bool:
 	return false
 
 func settle_sand():
+	events.drop_rubble()
 	var batch: Array[Vector2i] = []
 	for p in loose:
 		batch.append(p)
@@ -419,6 +420,8 @@ func settle_sand():
 	for p in batch:
 		loose.erase(p)
 	for p in batch:
+		if events.rubble.has(p):
+			continue
 		if terrain.get_terrain_material(p.x,p.y) != Ground.SAND:
 			continue
 		var side := 1 if (step + p.x) % 2 else -1

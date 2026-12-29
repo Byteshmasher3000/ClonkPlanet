@@ -9,6 +9,11 @@ var stumps := {}
 var snow := {}
 var survey := {}
 var cracks := {}
+var next_collapse := 0.0
+var rubble := {}
+
+func roof_span() -> int:
+	return 32 if hazard == 3 else 52
 var next_event := 210.0
 var hazard := 0
 var until := 0.0
@@ -93,7 +98,7 @@ func check_later(p: Vector2i):
 	if p.y >= 800 and survey.size() < 128:
 		survey[Vector2i(p.x >> 4,p.y >> 4)] = p
 
-func unsupported(p: Vector2i, span := 28) -> bool:
+func unsupported(p: Vector2i, span: int) -> bool:
 	if p.y < 800 or p.x < span or p.x >= terrain.WIDTH-span:
 		return false
 	if terrain.get_terrain_material(p.x,p.y) not in [Ground.ERDE,Ground.STEIN]:
@@ -111,30 +116,52 @@ func unsupported(p: Vector2i, span := 28) -> bool:
 	return not terrain.is_solid(p.x,p.y+1)
 
 func inspect_roof(origin: Vector2i):
+	if nature.clock < next_collapse or not cracks.is_empty():
+		return
 	var p := origin
 	for i in 56:
 		if terrain.is_solid(p.x,p.y):
-			if not unsupported(p, 20 if hazard == 3 else 28):
+			if not unsupported(p, roof_span()):
 				return
-			for other in cracks:
-				if other.distance_squared_to(p) < 40*40:
-					return
-			if cracks.size() < 12:
-				cracks[p] = nature.clock + 7.0
-				if Vector2(p).distance_to(nature.player.position) < 450:
-					notify("Decke bricht! Stollenverkleidung setzen")
+			cracks[p] = nature.clock + 7.0
+			if Vector2(p).distance_to(nature.player.position) < 450:
+				notify("Decke bricht! Stollenverkleidung setzen")
 			return
 		p.y -= 1
 
 func collapse(p: Vector2i):
-	if not unsupported(p,20 if hazard == 3 else 28):
+	if not unsupported(p,roof_span()):
 		return
-	for dx in range(-12,13):
-		for dy in range(0,8-absi(dx)/2):
+	next_collapse = nature.clock + 90.0
+	for dx in range(-23,24):
+		for dy in range(0,15-absi(dx)/2):
 			var q := p+Vector2i(dx,-dy)
 			if terrain.get_terrain_material(q.x,q.y) in [Ground.ERDE,Ground.STEIN]:
 				terrain.set_terrain_material(q.x,q.y,Ground.SAND)
-				nature.loose[q] = true
+				rubble[q] = true
+
+# Unterste Reihe zuerst bewegen, damit die Schicht im freien Fall zusammenbleibt.
+func drop_rubble():
+	if rubble.is_empty():
+		return
+	var cells := rubble.keys()
+	cells.sort_custom(func(a,b): return a.y > b.y)
+	rubble.clear()
+	for p in cells:
+		if terrain.get_terrain_material(p.x,p.y) != Ground.SAND:
+			continue
+		var dest: Vector2i = p
+		for i in 6:
+			var below := dest + Vector2i.DOWN
+			if not nature.water.can_flow_to(below) or nature.occupied(below):
+				break
+			dest = below
+		if dest == p:
+			nature.loose[p] = true
+			continue
+		terrain.set_terrain_material(p.x,p.y,Ground.LUFT)
+		terrain.set_terrain_material(dest.x,dest.y,Ground.SAND)
+		rubble[dest] = true
 
 func begin_event(kind: int, point: Vector2i):
 	hazard = kind
@@ -170,7 +197,7 @@ func tick():
 		inspect_roof(survey[key])
 		survey.erase(key)
 	for p in cracks.keys():
-		if not unsupported(p,20 if hazard == 3 else 28):
+		if not unsupported(p,roof_span()):
 			cracks.erase(p)
 		elif nature.clock >= cracks[p]:
 			cracks.erase(p)
@@ -182,20 +209,33 @@ func tick():
 func draw_warning():
 	for p in cracks:
 		var start := Vector2(p)
-		for i in range(-3,4):
-			var offset := Vector2(i*3, fposmod(nature.clock*15+i*11,18))
-			nature.draw_rect(Rect2(start+offset,Vector2(2,2)),Color("#ffbc57"))
+		for i in range(-5,6):
+			var fall := fposmod(nature.clock*22+i*11,24)
+			var offset := Vector2(i*4,fall)
+			var stone := i % 3 == 0
+			var tint := Color("#d59359") if stone else Color("#edd4aa",1.0-fall/24)
+			nature.draw_rect(Rect2(start+offset,Vector2.ONE*(2 if stone else 1)),tint)
 		nature.draw_string(ThemeDB.fallback_font,start+Vector2(-6,11),"%ds" % ceili(cracks[p]-nature.clock),HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#ffcf72"))
 
 func snapshot() -> Dictionary:
 	return {stumps=stumps.duplicate(),snow=snow.duplicate(),cracks=cracks.duplicate(),next=next_event,
-		seed_at=next_seed,hazard=hazard,end_time=until,point=epicenter}
+		seed_at=next_seed,hazard=hazard,end_time=until,point=epicenter,
+		next_collapse=next_collapse,rubble=rubble.duplicate()}
 
 func valid(data) -> bool:
 	if not data is Dictionary:
 		return false
 	if data.is_empty():
 		return true
+	var cooldown = data.get("next_collapse",0.0)
+	if not cooldown is float or not is_finite(cooldown) or cooldown < 0:
+		return false
+	var falling = data.get("rubble",{})
+	if not falling is Dictionary or falling.size() > 9000:
+		return false
+	for p in falling:
+		if not p is Vector2i or not terrain.is_inside(p.x,p.y) or falling[p] != true:
+			return false
 	for key in ["next","seed_at","end_time"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key] < 0:
 			return false
@@ -221,6 +261,8 @@ func valid(data) -> bool:
 	return true
 
 func restore(data: Dictionary):
+	next_collapse = data.get("next_collapse",0.0)
+	rubble = data.get("rubble",{}).duplicate()
 	survey.clear()
 	stumps = data.get("stumps",{}).duplicate()
 	snow = data.get("snow",{}).duplicate()

@@ -119,6 +119,7 @@ func store_item(item, equip := false) -> bool:
 		if not stack:
 			inventory[slot] = item
 			item.pick_up(self)
+			world.get_node("HUD").finds.collected(item.item_type,item.stack_count)
 			item.visible = slot == hand and visible
 			if equip:
 				select_hand(slot)
@@ -126,6 +127,7 @@ func store_item(item, equip := false) -> bool:
 		var amount := mini(STACK_LIMIT - stack.stack_count, item.stack_count)
 		stack.stack_count += amount
 		item.stack_count -= amount
+		world.get_node("HUD").finds.collected(item.item_type,amount)
 		if equip:
 			select_hand(slot)
 	item.queue_free()
@@ -719,6 +721,7 @@ func swing_at(delta: float, pointer: Vector2):
 			material_id = id
 		if material_id == terrain.MaterialType.GOLD:
 			break
+	world.get_node("HUD").finds.mined(terrain.MaterialType.find_key(material_id).capitalize())
 	var colors := {
 		terrain.MaterialType.ERDE: Color("#ac6c40"), terrain.MaterialType.GRAS: Color("#91ad46"),
 		terrain.MaterialType.EIS: Color("#84d8fa"), terrain.MaterialType.SAND: Color("#f3cc78"), terrain.MaterialType.SCHNEE: Color("#e0f4ff"),

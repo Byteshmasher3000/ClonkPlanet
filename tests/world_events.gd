@@ -46,6 +46,11 @@ func run():
 		for dy in range(-10,36):
 			t.set_terrain_material(roof.x+dx,roof.y+dy,g.ERDE if dy <= 0 else g.LUFT)
 	e.inspect_roof(roof+Vector2i.DOWN*12)
+	assert(e.cracks.is_empty())
+	for dx in range(-60,61):
+		for dy in range(-16,36):
+			t.set_terrain_material(roof.x+dx,roof.y+dy,g.ERDE if dy <= 0 else g.LUFT)
+	e.inspect_roof(roof+Vector2i.DOWN*12)
 	assert(e.cracks.has(roof))
 	var rig = preload("res://gameplay/transport.tscn").instantiate()
 	rig.mode = rig.Mode.LINING
@@ -68,8 +73,12 @@ func run():
 	e.restore(saved)
 	n.clock += 8
 	e.tick()
-	assert(not n.loose.is_empty())
+	assert(e.rubble.size() > 350)
 	assert(t.get_terrain_material(saved.cracks.keys()[0].x,roof.y) == g.SAND)
+	n.settle_sand()
+	assert(e.rubble.has(saved.cracks.keys()[0]+Vector2i.DOWN*6))
+	e.inspect_roof(roof+Vector2i.DOWN*12)
+	assert(e.cracks.is_empty())
 	e.begin_event(1,Vector2i(260,300))
 	n.clock += 6
 	var before = water.water_pixels.size()
@@ -78,11 +87,21 @@ func run():
 	for i in 200:
 		e.tick()
 	assert(water.rain.size() == water.MAX_RAIN and water.water_pixels.size() == before+water.MAX_RAIN)
+	var finds = world.get_node("HUD").finds
+	var player = world.get_node("Player")
+	var copper = player.Goods.KUPFER
+	for i in 3:
+		assert(player.store_item(world.spawn_item(copper,player.position)))
+	assert(finds.pending == [copper] and finds.totals[copper] == 3)
 	var state = SaveManager.Snapshot.capture(get_parent())
+	finds.restore([])
 	assert(SaveManager.Snapshot.validate(get_parent(),state))
 	assert(state.nature.rain == water.rain)
 	water.rain.clear()
 	assert(SaveManager.Snapshot.restore(world,state))
+	assert(finds.discovered.has(copper) and finds.pending.is_empty())
+	assert(player.store_item(world.spawn_item(copper,player.position)))
+	assert(finds.pending.is_empty() and finds.totals[copper] == 1)
 	assert(water.rain == state.nature.rain)
 	var center := Vector2i(900,1600)
 	while not n.caves.is_ruin(center):
