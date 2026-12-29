@@ -1,49 +1,6 @@
 extends CanvasLayer
 
-const ICONS = {
-	34:["        ","    yy  "," yy  yy "," wy y  y","yyyyy  b","bbbbb  b","bwwwb   ","bbbbb   "],
-	35:["        "," yy     "," ww     ","yyyyy   ","byyyyb b","bbbbbbyy"," w  w   ","        "],
-	36:["     w  "," yy  ww "," wy  www","yyyyywww","bbbbbww "," w w w  ","bbbbb   ","        "],
-	37:["     bb "," yy  bb "," wy   b ","yyyybbbb","byyyyyyb","bbbbbbbb"," w ww w ","        "],
-	38:["        ","  yyyy  ","wwwwwwww"," wwwwww ","   bb   ","  yyyy  ","  bbbb  ","        "],
-	39:["  yyyy  "," yywwyy "," yywwyy ","  yyyy  ","   bb   ","   yy   ","   bb   ","        "],
-	40:["    bb  ","    b   ","  yyyy  ","byyyyyy ","bywwwwyy","byyyyyy ","  yyyy  ","        "],
-	41:["      y ","    ywyy","    b y ","  bb    "," wwwww  "," bybyb  "," bybyb  "," wwwww  "],
-	42:["       y","      b ","   b b  ","   bb   "," wwwwww "," bbybbb "," bbybbb "," wwwwww "],
-	43:["   bb   ","  bbbb  "," wwwwww ","   yy   "," w ww w ","w  ww  w","  w  w  "," w    w "],
-	31:["   yy   ","  yyyy  ","yyyyyyyy"," b ww b ","bbbbbbbb"," b yy b "," by  yb "," b    b "],
-	32:["ww ww ww","ww ww ww","bbbbbbbb","www www "," www www","www www "," www www","bbbbbbbb"],
-	33:["        ","        "," w  w  w"," w  w  w","ww ww ww","ww ww ww","bbbbbbbb","yyyyyyyy"],
-	26:["   yy   ","  yyyy  "," yyyyyy ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
-	27:["  yyyy  "," yyyyyy ","yybwwbyy","bbbbbbbb","bwwyywwb","bbyyyybb","bbyyyybb","bbyyyybb"],
-	28:["   y    ","y yyy  y","yy y  yy"," y y  y "," y y yy "," y y  y ","bbbbbbbb","yyyyyyyy"],
-	29:["yw    wy"," wy  yw ","  yyyy  ","   ww   ","  yyyy  "," wy  yw ","ywbwwbwy"," bbbbbbb"],
-	30:["     bb ","  yyybb "," yyyyyy ","yyyyyyyy","bbwwwwbb","bwwyywwb","bwwyywwb","bbbbbbbb"],
-	25:["  yyyy  "," bbbbb b","wywywywy","wywywywy","b  yy  b","b  yy  b","yyyyyyyy","bbbbbbbb"],
-	24:["   yy   ","  yyyy  ","yyyyyyyy","bbbbbbbb"," w ww w "," w ww w "," w ww w ","yyyyyyyy"],
-	22:["  yyyy  "," yy  yy ","  yyyy  ","   yy   ","w  yy  w","wwwwwwww","wbbwbbww"," b    b "],
-	23:["bbbbbbbb","bwwwwwwb","b  yy  b","b  yy  b","b  ww  b","b yyyy b","bwwwwwwb"," b    b "],
-	20:["bbbbbbbb","bbybbbbb","b y   bb","b yy   b","b yy   b","b      b","b      b","b      b"],
-	21:[" w    w ","bbbbbbbb"," w    w "," y    y ","bbbbbbbb"," w    w ","bbbbbbbb"," w    w "],
-	0:["   yy   ","  yyyy  "," yyyyyy ","bbbbbbbb","bwwbbwwb","bbbbbbbb","bbbyybbb","bbbyybbb"],
-	1:["      b ","  yy  b "," yyyy b ","yyyyyyyy","bwwbbwwb","bbbbbbbb","bbyyybbb","bbyyybbb"],
-	2:[" w   w  "," b   b  "," b   b  "," b   b  ","bbbbbbbb","bwbyybwb","bbbybbbb","bbyybbbb"],
-	5:[" y  b   ","  y b  y","   y yy ","   yyy  "," yy b y ","y   b  y","   b b  ","  bbbbb "],
-	6:["   bb   ","   bb   ","  bbbb  "," bbbbbb ","bbbyybbb","bbyyyybb","byyyyyyb","bbbbbbbb"],
-	7:["   yy   "," yyyyyy "," yywwyy ","yyywwyyy"," yywwyy "," yyyyyy ","bbbbbbbb","b      b"],
-	8:["     yy ","    yyy ","   y  y ","  y     ","wwwwwwww"," wwwwww ","   ww   ","  wwww  "],
-	9:["  yyyy  "," y yy y ","y yyyy y","yyywwyyy","y yyyy y"," y yy y ","wwyyyyww","  wwww  "],
-	10:["bbbbbbbb","b  yy  b","b  yy  b","b  yy  b","b      b","bwwwwwwb","b      b","b      b"],
-	11:["bbbbbbbb","bwwwwwwb","bbbbbbbb","   y    ","   y    ","   y  y ","   yyyy ","        "],
-	12:["    y   ","    yy  "," yyyyyy ","    yy  ","wwwwwwww","wbbwbbww","wwwwwwww"," b    b "],
-	13:["      b ","yyyyyyyy"," yyyyyy ","  yyyy  ","bbbbbbbb"," bw  wb "," ww  ww ","        "],
-	16:["   ww   "," bbbbbb "," bw  wb "," bbbbbb "," bwwwwb "," bwwwwb "," bwwwwb "," bbbbbb "],
-	17:["   yy   "," bbbbbb "," by  yb "," bbbbbb "," byyyyb "," byyyyb "," byyyyb "," bbbbbb "],
-	18:["   bb   "," bbbbbb "," bw  wb "," bbbbbb "," bbbbbb "," bwbbbb "," bbbbbb "," bbbbbb "],
-	19:["        "," y    y ","www  www"," w    w "," bbyybb ","   bb   ","   bb   ","        "],
-	15:[" w yy w ","bbbbbbbb","   bb   ","   bb   ","   bb   ","   bb   ","   bb   ","  bbbb  "],
-	14:["   b    ","   by   ","   byy  ","   byyy ","   b    ","yyyyyyyy"," yyyyyy ","wwwwwwww"]
-}
+const Icons = preload("res://ui/plan_icons.gd")
 @onready var hud = get_parent()
 @onready var builder = hud.get_parent().get_node("BuildManager")
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
@@ -225,7 +182,7 @@ func open_build():
 	get_tree().paused = true
 	begin(false)
 	title.text = "Baupläne   ·   "+builder.world.research.NAMES[builder.world.research.level-1]
-	hint.text = "Bestand / Bedarf    ·    Grün verfügbar    ·    Gold Material fehlt    ·    Grau Forschung nötig"
+	hint.text = "Bestand / Bedarf    ·    Grün reicht aus    ·    Gelbe Mengen fehlen"
 	builder.stock = builder.Materials.new(hud.player, hud.player.global_position)
 	var plans: Array = builder.PLANS.keys()
 	plans.sort_custom(func(a,b):
@@ -238,27 +195,56 @@ func open_build():
 		var b := row(select_plan.bind(id))
 		b.custom_minimum_size = Vector2(196 if list.columns == 2 else 224, 96)
 		b.set_meta("plan", id)
-		b.icon = icon_for(id)
-		b.add_theme_font_size_override("font_size", 13)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text = plan[0]
-		b.clip_text = true
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_color_override("font_color",hud.MINT)
-		var required: int = builder.required_level(id)
-		if required > builder.world.research.level:
-			b.disabled = true
-			b.text = "Stufe %d · " % required + b.text
-			b.add_theme_font_size_override("font_size",12)
-			b.add_theme_color_override("font_disabled_color", hud.MUTED)
+		b.icon = Icons.texture(id)
+		b.accessibility_name = plan[0]
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = builder.required_level(id) > builder.world.research.level
+		b.add_theme_color_override("icon_disabled_color",Color(0.7,0.78,0.85,0.7))
 		var recipe: Dictionary = builder.plan_cost(id)
-		if recipe.is_empty():
-			b.text += "\nWettbau · kostenlos"
+		var details := PackedStringArray([plan[0],"Stufe %d · %s" % [builder.required_level(id),builder.world.research.NAMES[builder.required_level(id)-1]]])
+		var materials := []
 		for item in recipe:
-			b.text += "\n%s  %d/%d" % [hud.rooms.ITEMS[item], builder.stock.count(item), plan[1][item]]
-		b.tooltip_text = b.text
-		if not builder.stock.enough(recipe):
-			b.add_theme_color_override("font_color", hud.GOLD)
+			var have: int = builder.stock.count(item)
+			var need: int = recipe[item]
+			var label: String = hud.rooms.ITEMS[item]
+			var count := "∞" if builder.stock.unlimited else str(have)
+			materials.append([label,count+"/"+str(need),have>=need])
+			details.append("%s %s/%d" % [label,count,need]+(" · fehlt %d" % (need-have) if have < need else ""))
+		if recipe.is_empty():
+			details.append("Wettbau · kostenlos")
+		b.tooltip_text = "\n".join(details)
+		b.accessibility_description = b.tooltip_text
+		b.draw.connect(draw_plan.bind(b,id,materials,builder.stock.enough(recipe)))
+
+func draw_plan(b: Button, id: int, materials: Array, enough: bool):
+	var font := b.get_theme_font("font")
+	var width := b.size.x-14
+	var title_size := 15
+	var caption: String = builder.PLANS[id][0]
+	while title_size > 11 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,title_size).x > width:
+		title_size -= 1
+	b.draw_string(font,Vector2(8,19),caption,HORIZONTAL_ALIGNMENT_LEFT,width,title_size,hud.MUTED if b.disabled else hud.INK)
+	var y := 49-8*(materials.size()-1)
+	for part in materials:
+		var color: Color = hud.MINT if part[2] else hud.GOLD
+		if b.disabled:
+			color = color.lerp(hud.MUTED,0.55)
+		var size := 12 if b.size.x >= 220 else 11
+		var amount_width := font.get_string_size(part[1],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		b.draw_string(font,Vector2(60,y),part[0],HORIZONTAL_ALIGNMENT_LEFT,b.size.x-72-amount_width,size,hud.MUTED)
+		b.draw_string(font,Vector2(60,y),part[1],HORIZONTAL_ALIGNMENT_RIGHT,b.size.x-70,size,color)
+		y += 16
+	var label := "Baubar" if enough else "Material fehlt"
+	if materials.is_empty():
+		label = "Wettbau · kostenlos"
+	var tint: Color = hud.MINT if enough else hud.GOLD
+	if b.disabled:
+		var tier: int = builder.required_level(id)
+		label = "Stufe %d · %s" % [tier,builder.world.research.NAMES[tier-1]]
+		tint = hud.MUTED
+	b.draw_line(Vector2(9,73),Vector2(width+5,73),Color("#38505c"))
+	b.draw_circle(Vector2(12,84),3,tint)
+	b.draw_string(font,Vector2(21,88),label,HORIZONTAL_ALIGNMENT_LEFT,width-14,12,tint)
 
 func filter_plans(_value = null):
 	if editing or not visible:
@@ -268,21 +254,10 @@ func filter_plans(_value = null):
 	var count := 0
 	for b in list.get_children():
 		var id = b.get_meta("plan")
-		b.visible = (not unlocked.button_pressed or not b.disabled) and (group.is_empty() or id in group) and (query.is_empty() or query in b.text.to_lower()) and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
+		b.visible = (not unlocked.button_pressed or not b.disabled) and (group.is_empty() or id in group) and (query.is_empty() or query in b.tooltip_text.to_lower()) and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
 		count += int(b.visible)
 	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
 	list.get_parent().scroll_vertical = 0
-
-func icon_for(id: int) -> Texture2D:
-	var img := Image.create_empty(8,8,false,Image.FORMAT_RGBA8)
-	var palette := {"y":hud.GOLD,"b":Color("#b47e57"),"w":Color("#9ddfea")}
-	for y in 8:
-		for x in 8:
-			var pixel = ICONS.get(id, ICONS[0])[y][x]
-			if palette.has(pixel):
-				img.set_pixel(x,y,palette[pixel])
-	img.resize(32,32,Image.INTERPOLATE_NEAREST)
-	return ImageTexture.create_from_image(img)
 
 func select_plan(id: int):
 	if builder.required_level(id) > builder.world.research.level:

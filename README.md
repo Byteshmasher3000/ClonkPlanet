@@ -475,8 +475,11 @@ in einer frisch generierten Welt.
 - Im Baumenü kannst du nach Gebäuden und Materialien suchen, nach Produktion,
   Energie oder Transport filtern und mit **Baubar** nur finanzierbare Pläne anzeigen.
 - **B** oder **Inventar → Bauen** öffnet die Baupläne. Die Simulation pausiert
-  bis zur Auswahl. Goldene Einträge zeigen fehlendes Material an.
-  Auch diese Pläne lassen sich zur Vorschau auswählen.
+  bis zur Auswahl. Jeder Bauplan zeigt Bestand und Bedarf pro Zutat. Grüne
+  Mengen reichen aus, gelbe zeigen einen Mangel an. Fahre mit der Maus über
+  einen Plan, um die genaue Fehlmenge zu sehen. Bei gesperrten Plänen stehen
+  Forschungsstufe und Name unten auf der Karte. Freigeschaltete Pläne lassen
+  sich auch bei Materialmangel zur Vorschau auswählen.
 - **Esc** schließt zuerst die aktuelle Ansicht oder den Baumodus.
   Im freien Spiel öffnet es die Pause, ebenso wie **F1** und **Menü**.
 - Unter **Tastenbelegung** eine Aktion anklicken und eine Taste drücken.
@@ -683,6 +686,11 @@ spielt Kristallgrotte. Die
 Musiklautstärke im **F1**-Menü gilt für alle drei Stücke.
 
 ## Produktionsketten und Strom
+
+Im Sägewerk bewegt sich der Stamm zur Kreissäge, im Schmelzofen fließt
+glühendes Metall und in der Schmiede schlägt der Hammer auf den Amboss.
+Die Kontrollleuchte ist grün bei laufender Arbeit, gelb bei einer Pause
+und grau im Leerlauf. Das gilt auch für den Handbetrieb.
 
 Mit **B** und dem Mausrad wählst du den Bauplan. Verbinde die Betriebe
 per Kabel mit einem Stromerzeuger. Werkstätten und Fabriken nutzen zuerst

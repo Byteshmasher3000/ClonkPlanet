@@ -79,6 +79,8 @@ func refresh_power():
 func hand_operation() -> bool:
 	return production_active and not production_powered and player.inside == self
 
+var last_visual_state := -1
+
 func _process(delta):
 	production_powered = production_active and power_manager.has_power(self)
 	if hand_operation():
@@ -87,7 +89,12 @@ func _process(delta):
 		production_timer = maxf(0.0, production_timer - delta)
 		if production_timer <= 0.0:
 			finish_production()
-	queue_redraw()
+	# Ruhende Betriebe nur bei Zustandswechseln neu zeichnen.
+	var running := production_powered or hand_operation()
+	var visual_state := int(production_active) + 2*int(running) + 4*int(world.research.level >= 5)
+	if running or visual_state != last_visual_state:
+		queue_redraw()
+	last_visual_state = visual_state
 
 
 func start_production(type: int):
