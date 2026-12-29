@@ -20,6 +20,12 @@ const DEEP_START := 1400
 
 enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS, SILBER, KUPFER, SCHWEFEL }
 
+# Relative Abbauzeit je Material, in der Reihenfolge von MaterialType.
+const HARDNESS := [1.0,0.85,0.8,1.3,1.6,1.15,1.0,1.8,0.7,0.55,0.9,1.55,1.4,0.95]
+
+func hardness_at(point: Vector2i) -> float:
+	return HARDNESS[get_terrain_material(point.x,point.y)]
+
 var map_seed: int = Worlds.map_seed
 var deposits := RandomNumberGenerator.new()
 var landmarks: Array[int] = []

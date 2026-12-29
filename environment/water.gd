@@ -158,6 +158,47 @@ func move_water(from: Vector2i, to: Vector2i):
 	activate_incoming(from)
 
 
+# Unter hohem Wasserstand kann der seitliche Strahl mehrere freie
+# Pixel zurücklegen. Die durchquerte Strecke muss vollständig offen sein.
+func pressure_outlet(pos: Vector2i, first: Vector2i) -> Vector2i:
+	var step := first-pos
+	var outlet := first
+	for i in range(2,7):
+		if not water_pixels.has(pos+Vector2i.UP*i):
+			break
+		var next := outlet+step
+		if not can_flow_to(next):
+			break
+		outlet = next
+	return outlet
+
+# Verbundene Schächte: über einen gefüllten Querkanal einen höher
+# gelegenen Wasserpixel umverteilen, ohne neues Wasser zu erzeugen.
+func pressure_source(surface: Vector2i) -> Vector2i:
+	var above := surface+Vector2i.UP
+	if not can_flow_to(above):
+		return surface
+	for depth in range(0,13):
+		var base := surface+Vector2i.DOWN*depth
+		if not water_pixels.has(base):
+			break
+		for side in [-1,1]:
+			for distance in range(1,49):
+				var bottom := base+Vector2i(side*distance,0)
+				if not water_pixels.has(bottom):
+					break
+				var source := Vector2i(bottom.x,surface.y-2)
+				if not water_pixels.has(source):
+					continue
+				var connected := true
+				for y in range(source.y+1,bottom.y):
+					if not has_water(source.x,y):
+						connected = false
+						break
+				if connected:
+					return source
+	return surface
+
 # Belegte Ziele direkt überspringen, ohne Funktionsaufruf pro Nachbar.
 func get_flow_target(pos: Vector2i) -> Vector2i:
 	var direction := flow_direction
@@ -182,11 +223,11 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 		return pos
 	target = pos + Vector2i(direction, 0)
 	if not water_pixels.has(target) and _passable(target):
-		return target
+		return pressure_outlet(pos,target)
 
 	target = pos + Vector2i(-direction, 0)
 	if not water_pixels.has(target) and _passable(target):
-		return target
+		return pressure_outlet(pos,target)
 
 	# Kein freier Nachbar: dieser Wasserpixel darf schlafen.
 	return pos
@@ -211,6 +252,7 @@ func simulate_water():
 
 	flow_direction *= -1
 
+	var pressure_budget := 4
 	for i in count:
 		if i > 0 and i % 8 == 0 and Time.get_ticks_usec() >= deadline:
 			break
@@ -227,6 +269,11 @@ func simulate_water():
 
 		if target != pos:
 			move_water(pos, target)
+		elif pressure_budget > 0 and not water_pixels.has(pos+Vector2i.UP) and water_pixels.has(pos+Vector2i.DOWN):
+			pressure_budget -= 1
+			var source := pressure_source(pos)
+			if source != pos:
+				move_water(source,pos+Vector2i.UP)
 
 
 # Grafik-Chunk erstellen

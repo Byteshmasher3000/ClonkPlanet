@@ -44,6 +44,7 @@ const CATEGORIES = {
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],
 	"Siedlung": [Plan.WOHNHAUS,Plan.HOF,Plan.FELD,Plan.MUEHLE,Plan.BACKSTUBE],
+	"Sprengen & Löschen": [Plan.DYNAMIT, Plan.FERNLADUNG, Plan.SPRINKLER],
 	"Fahrzeuge": [Plan.BAGGER, Plan.RADLADER, Plan.BOHRER, Plan.DAMPFLOK, Plan.LUFTSCHIFF, Plan.BALLON, Plan.UBOOT, Plan.BOOT, Plan.MOTORLORE],
 	"Transport": [Plan.STOLLEN, Plan.SCHIENE, Plan.AUFZUG, Plan.WINDE, Plan.BAND, Plan.SORTIERER, Plan.LADESTATION, Plan.MOTORLORE, Plan.BOOT]
 }

@@ -25,6 +25,30 @@ blau markiert. Beide teilen das Inventar, behalten aber ihre eigene Position,
 Gesundheit und Luft. Wechsle draußen bei geschlossenem Inventar und Baumenü
 und lass vorher die Lore los.
 
+## Sprengen, Wasserdruck und Brandschutz
+
+Öffne **B → Sprengen & Löschen**. Wähle einen Plan und platziere ihn mit
+Linksklick. Bei Ladungen kennzeichnet der Kreis den Schadensbereich von
+62 Pixeln. Auch im friedlichen Modus können Explosionen dich verletzen.
+
+| Plan | Forschung | Bedienung |
+| --- | --- | --- |
+| Dynamit | Handwerk | Die Zündschnur läuft ab dem Platzieren fünf Spielsekunden. |
+| Sprinkler | Mechanik | Auf ein Gebäude klicken. Der Sprinkler löscht dort automatisch und braucht keinen Rohranschluss. |
+| Fernladung | Industrie | Außerhalb von Gebäuden bei geschlossenem Inventar **Punkt (.)** drücken, um alle Fernladungen zu zünden. |
+
+Nahe Ladungen können eine Kettenreaktion auslösen. Materialhärte beeinflusst
+Abbauzeit und Kratergröße. Ein Durchbruch unter einem See kann Stollen fluten.
+Die Simulation berechnet seitliche Strömung und den Pegelausgleich in kurzen,
+wassergefüllten Querverbindungen lokal. Eine Wasserpumpe hilft beim Entwässern.
+
+Lava und Explosionen entzünden Gebäude. Flammen können auf Bäume und
+Nachbargebäude übergreifen. Wasser und Niederschlag helfen beim Löschen.
+Weise im Wohnhaus über die Tasten **1–4** einer Arbeitskraft den Beruf
+**Feuerwehr** zu. Wache, versorgte Feuerwehrleute löschen automatisch
+Gebäudebrände im Umkreis von 640 Pixeln. Sprinkler arbeiten auch nachts.
+Spielstände enthalten laufende Zündschnüre, Fernladungen, Brände und Sprinkler.
+
 ## Fahrzeuge und Maschinen
 
 Unter **B → Fahrzeuge** findest du die Baupläne. **L** steigt am nächsten

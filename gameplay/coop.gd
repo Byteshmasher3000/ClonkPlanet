@@ -389,6 +389,8 @@ func frame(number: int, packet: PackedByteArray):
 			water.water_pixels.erase(p)
 		water.draw_water_pixel(p,state.water[p])
 	water.update_chunks()
+	if world.hazards.valid(state.get("charges",[])):
+		world.hazards.restore(state.get("charges",[]))
 	if state.get("research") in [1,2,3,4,5]:
 		world.research.level = state.research
 	if state.has("combat") and world.combat.valid(state.combat):

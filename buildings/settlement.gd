@@ -1,9 +1,9 @@
 extends Node2D
 
 enum { HOME, FARM, FIELD, MILL, BAKERY }
-enum { FARMER, MILLER, BAKER, ENGINEER }
+enum { FARMER, MILLER, BAKER, ENGINEER, FIREFIGHTER }
 const NAMES := ["Wohnhaus","Bauernhof","Getreidefeld","Getreidemühle","Bäckerei"]
-const JOBS := ["Landwirt","Müller","Bäcker","Mechaniker"]
+const JOBS := ["Landwirt","Müller","Bäcker","Mechaniker","Feuerwehr"]
 const PEOPLE := ["Ida","Finn","Lina","Mats","Nora","Juri","Ella","Theo"]
 const STAGES := ["Lager","Weiler","Dorf","Industriestandort"]
 const RANGE := 640.0
@@ -22,10 +22,10 @@ var trade_note := ""
 var elapsed := 0.0
 var activity := "Wartet"
 var stage := 0
-var workforce := [0.0,0.0,0.0,0.0]
+var workforce := [0.0,0.0,0.0,0.0,0.0]
 var rotating := false
 var milestone := "Weiler · Erste Arbeitskraft anwerben"
-var workplaces := [[],[],[],[]]
+var workplaces := [[],[],[],[],[]]
 var residents: Node2D
 var animation_delay := 0.0
 var mill_phase := 0.0
@@ -93,7 +93,7 @@ func advance(seconds: float):
 	for site in get_tree().get_nodes_in_group("settlements"):
 		if site != self and site.model != HOME and not site.is_queued_for_deletion() and nearest(site) == self:
 			sites[site.model].append(site)
-	workplaces = [sites[FIELD],sites[MILL],sites[BAKERY],[]]
+	workplaces = [sites[FIELD],sites[MILL],sites[BAKERY],[],workplaces[FIREFIGHTER]]
 	var industrial := false
 	for factory in get_tree().get_nodes_in_group("factories"):
 		if not factory.is_queued_for_deletion() and nearest(factory) == self:
@@ -236,7 +236,7 @@ static func valid(data) -> bool:
 	if not (data.progress >= 0 and data.progress < 1 and data.cooldown >= 0 and data.cooldown <= 30):
 		return false
 	for person in data.staff:
-		if not person is Dictionary or not person.get("job") is int or person.job not in range(4):
+		if not person is Dictionary or not person.get("job") is int or person.job not in range(JOBS.size()):
 			return false
 		for key in ["food","rest","mood"]:
 			if not person.get(key) is float or not (person[key] >= 0 and person[key] <= 100):
@@ -346,7 +346,7 @@ func _draw():
 		draw_colored_polygon([Vector2(1,-73),Vector2(18,-69),Vector2(1,-64)],Color("#ffd464") if stage == 3 else Color("#5ce5be"))
 
 func draw_residents():
-	var palette := [Color("#679545"),Color("#568ca7"),Color("#dc773c"),Color("#594875")]
+	var palette := [Color("#679545"),Color("#568ca7"),Color("#dc773c"),Color("#594875"),Color("#e54832")]
 	var dark := Color("#39272c")
 	var skin := Color("#ffca93")
 	var time: float = nature.clock

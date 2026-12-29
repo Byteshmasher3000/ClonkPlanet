@@ -670,6 +670,8 @@ func swing_at(delta: float, pointer: Vector2):
 		interval *= 0.4
 	elif world.research.level >= 2:
 		interval *= 0.8
+	if selected_slot < 2:
+		interval *= terrain.hardness_at(Vector2i(terrain.to_local(dig_target).floor()))
 	interval *= 1.0 - 0.05 * streak
 	# Der Treffer liegt bei 70 Prozent, danach federt das Werkzeug zurueck.
 	var before := dig_timer

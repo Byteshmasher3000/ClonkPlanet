@@ -80,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"charges": world.hazards.charges.duplicate(true),
 		"research": world.research.level,
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
@@ -222,6 +223,8 @@ static func valid_fields(node, kind, values) -> bool:
 
 
 static func validate(world, state: Dictionary) -> bool:
+	if not world.hazards.valid(state.get("charges",[])):
+		return false
 	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5]:
 		return false
 	if not world.combat.valid(state.get("combat",{})):
@@ -326,7 +329,10 @@ static func validate(world, state: Dictionary) -> bool:
 		if record.kind in ["factory", "workshop", "water_pump"] and not record.get("demand") is float:
 			return false
 		if record.has("damage"):
-			if not record.damage is Dictionary:
+			if not record.damage is Dictionary or not record.damage.get("sprinkler",false) is bool:
+				return false
+			var heat = record.damage.get("heat",0.0)
+			if not heat is float or not (heat >= 0 and heat <= 10):
 				return false
 			for key in ["health", "max_health", "support"]:
 				if typeof(record.damage.get(key)) not in [TYPE_FLOAT, TYPE_INT]:
@@ -429,6 +435,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	world.market.restore(state.get("market",{}))
+	world.hazards.restore(state.get("charges",[]))
 	world.research.level = state.get("research", 4)
 	world.combat.restore(state.get("combat",{}))
 	for pos in state.active:

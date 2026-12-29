@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -17,6 +17,9 @@ const DEVICES = {
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
 const PLANS = {
+	BuildingType.DYNAMIT: ["Dynamit · 5 s", {22:1, 2:1}],
+	BuildingType.FERNLADUNG: ["Fernladung · Punkt", {22:1, 12:1}],
+	BuildingType.SPRINKLER: ["Sprinkler", {10:2, 12:1}],
 	BuildingType.BAGGER: ["Bagger", {10:4, 12:2, 6:1}],
 	BuildingType.RADLADER: ["Radlader", {10:3, 12:1, 6:1}],
 	BuildingType.BOHRER: ["Tunnelbohrer", {10:6, 12:3, 6:1}],
@@ -60,6 +63,8 @@ const PLANS = {
 
 func required_level(id: int) -> int:
 	match id:
+		BuildingType.DYNAMIT: return 2
+		BuildingType.SPRINKLER: return 3
 		BuildingType.BOHRER, BuildingType.UBOOT: return 5
 		BuildingType.BALLON: return 3
 		BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
@@ -207,7 +212,7 @@ func is_conveyor() -> bool:
 	return selected_building in [BuildingType.BAND, BuildingType.SORTIERER, BuildingType.LADESTATION]
 
 func is_machine() -> bool:
-	return selected_building >= BuildingType.BAGGER
+	return selected_building >= BuildingType.BAGGER and selected_building <= BuildingType.UBOOT
 
 func equipment_height() -> int:
 	if is_machine():
@@ -227,6 +232,8 @@ func equipment_height() -> int:
 	return 24
 
 func get_half_width() -> int:
+	if selected_building >= BuildingType.DYNAMIT:
+		return 6
 	if is_machine():
 		return 18
 	if selected_building >= BuildingType.WACHTURM:
@@ -328,6 +335,12 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 
 	preview_x = roundi(local_mouse.x)
 	preview_position = mouse_pos
+	if selected_building >= BuildingType.DYNAMIT:
+		status_text = world.hazards.check_site(selected_building-BuildingType.DYNAMIT,mouse_pos)
+		if status_text.is_empty():
+			can_build = stock.enough(costs())
+			status_text = "Linksklick zum Platzieren" if can_build else "Baumaterial fehlt"
+		return
 
 	var half_width = get_half_width()
 
@@ -561,6 +574,11 @@ func place_building():
 		status_text = "Baumaterial fehlt"
 		return
 
+	if selected_building >= BuildingType.DYNAMIT:
+		if world.hazards.install(selected_building-BuildingType.DYNAMIT,preview_position,stock,costs()):
+			build_mode = false
+			can_build = false
+		return
 	level_ground()
 	var building: Node2D = null
 
@@ -643,7 +661,11 @@ func _draw():
 		preview_color = Color(0.3, 1.0, 0.3, 0.4)
 		outline_color = Color("#55FF55")
 
-	if is_machine() or (selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM):
+	if selected_building >= BuildingType.DYNAMIT:
+		draw_circle(pos,6,outline_color)
+		if selected_building != BuildingType.SPRINKLER:
+			draw_arc(pos,62,0,TAU,48,outline_color,1)
+	elif is_machine() or (selected_building >= BuildingType.AUFZUG and selected_building < BuildingType.MUSEUM):
 		var height := equipment_height()
 		var bounds := Rect2(pos - Vector2(half_width, height), Vector2(half_width * 2, height))
 		if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:

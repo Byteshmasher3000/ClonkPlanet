@@ -19,6 +19,7 @@ var next_breeze := 0.0
 var population := preload("res://environment/population.gd").new()
 var market := preload("res://gameplay/market.gd").new()
 var research = preload("res://gameplay/research.gd").new()
+var hazards = preload("res://gameplay/hazards.gd").new()
 var combat = preload("res://gameplay/combat.gd").new()
 var reserve_worker
 
@@ -73,6 +74,7 @@ func _process(delta):
 
 func _ready():
 	add_child(combat)
+	add_child(hazards)
 	add_child(population)
 	if not Worlds.pending.is_empty():
 		terrain.z_index = -2
