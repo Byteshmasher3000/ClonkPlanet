@@ -677,7 +677,7 @@ func enter():
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
 	keys.clear()
-	upgrade.visible = kind in ["warehouses","factories"]
+	upgrade.visible = kind in ["warehouses","factories","wind_turbines"]
 	if upgrade.visible:
 		keys[KEY_F2] = upgrade
 	for child in grid.get_children():
@@ -956,7 +956,15 @@ func refresh_expansion(b):
 	var maximum := tier == 3
 	expansion_title.text = "%s   ·   Stufe %d" % [title.text,tier] + ("   ·   Maximum" if maximum else " → %d" % next)
 	var lines := PackedStringArray()
-	if kind == "warehouses":
+	if kind == "wind_turbines":
+		if not maximum:
+			lines.append("Ausbau zum Modell „%s“" % b.NAMES[next-1])
+		lines.append("Spitzenleistung    %d E" % b.OUTPUT[tier-1] + ("" if maximum else " → %d E" % b.OUTPUT[next-1]))
+		lines.append("Bei %d %% Wind    %d E" % [100*b.wind_strength,b.current_power] + ("" if maximum else " → %d E" % (b.wind_strength*b.OUTPUT[next-1])))
+		if not maximum:
+			var need: int = Expansion.required(b)
+			lines.append("Forschung %d · %s · %s" % [need,world.research.NAMES[need-1],"erforscht" if world.research.level >= need else "noch gesperrt"])
+	elif kind == "warehouses":
 		lines.append("Lagerplätze    %d" % b.CAPACITY + ("" if maximum else " → %d" % (next*b.SPACE_PER_LEVEL)))
 		lines.append("Belegt    %d     ·     Frei    %d" % [b.get_total_stock(),b.CAPACITY-b.get_total_stock()])
 	else:
@@ -985,11 +993,11 @@ func refresh_expansion(b):
 	if maximum:
 		return
 	var supply = preload("res://gameplay/materials.gd").new(player,b.global_position)
-	var cost: Dictionary = Expansion.COST[tier-1]
+	var cost: Dictionary = Expansion.cost(b)
 	var amounts := PackedStringArray()
 	for id in cost:
 		amounts.append("%s %d/%d" % [ITEMS[id],supply.count(id),cost[id]])
-	confirm_upgrade.disabled = not supply.enough(cost)
+	confirm_upgrade.disabled = not supply.enough(cost) or world.research.level < Expansion.required(b)
 	price.text = "Freier Ausbau" if supply.unlimited else "Vorrat / Kosten     " + "   ·   ".join(amounts)
 	price.add_theme_color_override("font_color",Color("#ffac86") if confirm_upgrade.disabled else hud.MINT)
 
@@ -1092,8 +1100,12 @@ func refresh(b):
 			refresh_expansion(b)
 		return
 	if upgrade.visible:
+		if kind == "wind_turbines":
+			title.text = b.NAMES[b.level-1]
 		upgrade.text = "F2 · Stufe %d · %s" % [b.level,"Details" if b.level == 3 else "Ausbau"]
 		upgrade.tooltip_text = "Kapazität und Kosten" if kind == "warehouses" else "Tempo, Strom und Forschung"
+		if kind == "wind_turbines":
+			upgrade.tooltip_text = "Leistung, Forschung und Kosten"
 	room_pack.text = pack_caption()
 	var held = player.carried_item
 	if is_instance_valid(held):
@@ -1210,7 +1222,9 @@ func refresh(b):
 			var state = b.power_manager.get_storage_state(b)
 			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, b.CAPACITY, state.charge_power, state.discharge_power]
 		"wind_turbines":
-			status.text = "Wind %d %%   ·   Leistung %d / %d E" % [100 * b.wind_strength, b.current_power, b.MAX_POWER]
+			status.text = "Wind %d %%   ·   Leistung %d / %d E" % [100 * b.wind_strength, b.current_power, b.OUTPUT[b.level-1]]
+			var connected: bool = world.get_node("CableManager").cables.any(func(c): return c.a == b or c.b == b)
+			status.text += "\n" + ("Kabel angeschlossen" if connected else "Mit einem Kabel an die Werkstatt anschließen.")
 	if manager.status_timer > 0:
 		status.text += "\n" + manager.status_text
 

@@ -44,7 +44,7 @@ const PLANS = {
 	BuildingType.LADESTATION: ["Lorenbelader", {3:3, 10:2, Item.ItemType.SILBERBARREN:1}],
 	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
 	BuildingType.BOOT: ["Boot", {3: 4}],
-	BuildingType.WINDRAD: ["Windrad", {2: 5, 0: 3}],
+	BuildingType.WINDRAD: ["Holzwindrad", {2: 5, 0: 3}],
 	BuildingType.OFEN: ["Schmelzofen", {0: 4, 4: 5}],
 	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
 	BuildingType.SCHMIEDE: ["Schmiede", {4: 4, 3: 3, 10: 2}],
@@ -692,8 +692,13 @@ func _draw():
 	elif selected_building == BuildingType.KOHLEKRAFTWERK:
 		draw_coal_preview(pos, preview_color, outline_color)
 	elif selected_building == BuildingType.WINDRAD:
-		draw_rect(Rect2(pos + Vector2(-4,-64), Vector2(8,64)), preview_color)
-		draw_arc(pos + Vector2(0,-64), 25, 0, TAU, 40, outline_color)
+		draw_colored_polygon(PackedVector2Array([pos+Vector2(-15,0),pos+Vector2(-9,-60),pos+Vector2(0,-76),pos+Vector2(9,-60),pos+Vector2(15,0)]),preview_color)
+		var hub: Vector2 = pos + Vector2(0,-64)
+		for i in 4:
+			var arm := Vector2.RIGHT.rotated(PI/4+i*PI/2)
+			draw_line(hub,hub+arm*39,outline_color,2)
+			draw_line(hub+arm*12,hub+arm*37,preview_color,9)
+		draw_arc(hub,40,0,TAU,48,outline_color)
 	else:
 		# Wand
 		draw_rect(
@@ -758,7 +763,7 @@ func _draw():
 	var info_pos: Vector2 = pos
 	var panel_half_width := maxf(115, ThemeDB.fallback_font.get_string_size(get_cost_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x / 2 + 8)
 	if selected_building == BuildingType.WINDRAD:
-		info_pos.y -= 28
+		info_pos.y -= 42
 	if selected_building == BuildingType.WASSERKRAFT:
 		draw_arc(pos + Vector2(49, 0), 17, 0, TAU, 32, outline_color)
 

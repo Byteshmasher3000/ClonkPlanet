@@ -45,7 +45,7 @@ const FIELDS = {
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
 	"water_pump": "fluid inlet_link outlet_link enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
 	"coal_power_plant": "stored_coal burn_remaining current_power smoke_timer flame_time",
-	"wind_turbine": "wind_strength target_wind wind_timer rotor_angle current_power",
+	"wind_turbine": "level wind_strength target_wind wind_timer rotor_angle current_power",
 	"battery": "",
 }
 const FIXED = ["Player", "TerrainBuilder", "BuildManager", "BuildingManager", "Water", "PowerManager", "CableManager"]
@@ -133,7 +133,7 @@ static func capture(world, live := false) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
-	if kind in ["warehouse","factory"]:
+	if kind in ["warehouse","factory","wind_turbine"]:
 		if not values.has("level"):
 			values.level = 1
 		if values.level not in [1,2,3]:

@@ -87,6 +87,20 @@ func run():
 	builder.place_building()
 	var wind = get_tree().get_first_node_in_group("wind_turbines")
 	assert(wind and depot.get_total_stock() == 0)
+	assert(wind.level == 1)
+	var legacy = Snapshot.capture_fields(wind,"wind_turbine")
+	legacy.erase("level")
+	assert(Snapshot.valid_fields(wind,"wind_turbine",legacy) and legacy.level == 1)
+	var nature = world.get_node("Nature")
+	var prior_wind = nature.wind
+	nature.wind = 0.0
+	wind._physics_process(5.0)
+	assert(wind.current_power >= 36 and wind.current_power <= 60)
+	var calm = wind.current_power
+	nature.wind = 2.0
+	wind._physics_process(5.0)
+	assert(wind.current_power > calm and wind.current_power <= 100)
+	nature.wind = prior_wind
 	wind._physics_process(0.1)
 	var cables = $"../CableManager"
 	player.position = wind.position
@@ -112,6 +126,12 @@ func run():
 	builder.update_preview(player.position)
 	assert(not builder.can_build and builder.status_text.contains("Stufe 3"))
 	for target in range(2, 6):
+		if target in [3,5]:
+			for item in wind.COST[wind.level-1]:
+				assert(depot.change_stock(item,wind.COST[wind.level-1][item]))
+			var stock_before = depot.get_total_stock()
+			preload("res://buildings/expansion.gd").upgrade(wind)
+			assert(depot.get_total_stock() == stock_before)
 		var cost = tech.COSTS[target-1]
 		for item in cost:
 			assert(depot.change_stock(item, cost[item]))
@@ -134,12 +154,24 @@ func run():
 		assert(tech.level == target and not tech.advance(player, target))
 		assert(depot.get_total_stock() < total)
 		dialog.close()
+		if target in [3,5]:
+			player.position = wind.position
+			rooms.enter()
+			rooms.upgrade.pressed.emit()
+			assert(not rooms.confirm_upgrade.disabled)
+			var before = wind.current_power
+			rooms.confirm_upgrade.pressed.emit()
+			assert(wind.level == (2 if target == 3 else 3) and wind.current_power > before)
+			assert(cables.cables.size() == 1)
+			rooms.leave()
+			player.position = shop.position
 	$"../HUD".update_hotbar()
 	assert($"../HUD".slots[1].get_node("Caption").text == "Bohrer")
 	var state = Snapshot.capture(world)
 	assert(state.research == 5 and Snapshot.validate(world, state))
 	tech.level = 1
 	assert(Snapshot.restore(world,state) and tech.level == 5)
+	assert(get_tree().get_first_node_in_group("wind_turbines").level == 3)
 	state.research = 6
 	assert(not Snapshot.validate(world, state))
 	state.erase("research")
