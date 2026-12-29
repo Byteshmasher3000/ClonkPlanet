@@ -167,7 +167,8 @@ func launch(saved: bool):
 	start.text = "Spielstand wird geladen …" if saved else "Welt wird erzeugt …"
 	for b in cards + [start,load_button,slots,exit_button]:
 		b.disabled = true
-	await get_tree().process_frame
+	Worlds.show_loading()
+	await Worlds.loading.advance(1, start.text)
 	await get_tree().process_frame
 	Worlds.pending = {}
 	if not saved:
@@ -183,7 +184,11 @@ func launch(saved: bool):
 		Worlds.map_seed = Worlds.pending.get("map_seed",-1)
 		Worlds.variation = Worlds.pending.get("variation",0)
 	SaveManager.elapsed = 0
-	get_tree().change_scene_to_file("res://campaign.tscn")
+	await Worlds.loading.advance(4, "Landschaft vorbereiten")
+	var campaign: Node = load("res://campaign.tscn").instantiate()
+	await campaign.get_node("Terrain").prepare(Worlds.loading)
+	await Worlds.loading.advance(65, "Spielstand wiederherstellen" if saved else "Stollen anlegen")
+	get_tree().change_scene_to_node(campaign)
 
 func _process(delta):
 	time += delta

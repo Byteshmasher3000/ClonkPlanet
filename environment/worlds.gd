@@ -22,6 +22,23 @@ var selected := MIXED
 var variation := 0
 var pending := {}
 var error := ""
+var loading
+
+func show_loading():
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	loading = preload("res://ui/loading.gd").new()
+	layer.add_child(loading)
+
+func finish_loading():
+	if not loading:
+		return
+	var screen = loading
+	loading = null
+	await screen.advance(100, "Glück auf!")
+	await screen.create_tween().tween_property(screen,"modulate:a",0.0,0.45).finished
+	screen.get_parent().queue_free()
 
 func choose(profile: int, value := -1):
 	selected = profile
@@ -40,6 +57,9 @@ func valid_profile(state: Dictionary) -> bool:
 	return id is int and id in range(NAMES.size()) and offset is int and offset >= 0 and offset < 10000 and value is int and value >= -1 and value <= MAX_SEED
 
 func return_to_menu():
+	if loading:
+		loading.get_parent().queue_free()
+		loading = null
 	game_mode = 0
 	pending = {}
 	selected = MIXED

@@ -43,24 +43,35 @@ func generate_water_world():
 		if not SaveManager.Snapshot.restore(world,state):
 			Worlds.error = "Spielstand konnte nicht geladen werden."
 			Worlds.return_to_menu()
+		else:
+			Worlds.finish_loading()
 		return
 
+	var screen = Worlds.loading
+	if screen:
+		get_tree().paused = true
 	# Trockene Stollen vor dem Wasser ausheben. Keine Flussprüfung pro Pixel.
 	terrain.track_terrain_changes = false
-	generate_caves()
+	await generate_caves(screen)
 	terrain.track_terrain_changes = true
+	if screen:
+		await screen.advance(80, "Ufer und Gewässer anlegen")
 	if terrain.profile == Worlds.OCEAN:
 		generate_ocean()
 	else:
 		generate_lakes()
 		generate_reservoirs()
 	terrain.track_terrain_changes = false
+	if screen:
+		await screen.advance(88, "Höhlenseen füllen")
 	generate_cave_lakes()
 	generate_dives()
 	terrain.track_terrain_changes = true
 	generate_pools()
 	# Generated basins are at rest. Digging and pumps wake their neighbours.
 	water.active_pixels.clear()
+	if screen:
+		await screen.advance(94, "Siedlungen und Natur beleben")
 	$"../Nature".populate()
 	$"../Nature".caves.seed_plants(terrain.materials)
 	$"../Nature".caves.vaults = preload("res://environment/treasures.gd").sites(terrain)
@@ -68,6 +79,9 @@ func generate_water_world():
 
 	terrain.update_chunks()
 	water.update_chunks()
+	if screen:
+		get_tree().paused = false
+		Worlds.finish_loading()
 
 	print(
 		"Weltgenerierung abgeschlossen. Wasserpixel: ",
@@ -280,8 +294,10 @@ func generate_reservoirs():
 
 
 # Kurvige Stollen mit Kammern und Seitenarmen. Erz und Gestein bleiben stehen.
-func generate_caves():
+func generate_caves(screen = null):
 	for i in CAVE_COUNT:
+		if screen and i % 3 == 0:
+			await screen.advance(66 + int(i*0.4), "Höhlensysteme formen")
 		var x := 240 + (i % 6) * 960 + rng.randi_range(-65, 65)
 		var y: int = CAVE_LEVELS[floori(i/6.0)] + rng.randi_range(-125,125)
 		var phase := rng.randf_range(0, TAU)

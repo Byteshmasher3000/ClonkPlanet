@@ -42,6 +42,10 @@ var ore_bounds: Array[Rect2i] = []
 var track_terrain_changes := false
 
 func _ready():
+	if materials.is_empty():
+		await prepare()
+
+func prepare(screen = null):
 	# Auch beim direkten Start der Spielszene im Editor eine neue Karte würfeln.
 	if map_seed < 0 and Worlds.pending.is_empty():
 		map_seed = randi() & Worlds.MAX_SEED
@@ -51,7 +55,7 @@ func _ready():
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	materials.resize(WIDTH * HEIGHT)
 	create_chunks()
-	generate_terrain()
+	await generate_terrain(screen)
 	update_chunks()
 	track_terrain_changes = true
 
@@ -151,7 +155,7 @@ func soil_tile(top: int) -> Image:
 			deep.set_pixel(x,y,get_material_color(MaterialType.ERDE,x,top+y))
 	return deep
 
-func generate_terrain():
+func generate_terrain(screen = null):
 	configure_map()
 	var tiles := {}
 	if not chunk_images.is_empty():
@@ -167,6 +171,8 @@ func generate_terrain():
 			chunk_images[key].blit_rect(tiles[top],Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
 			dirty_chunks[key] = true
 	for x in range(WIDTH):
+		if screen and x % 120 == 0:
+			await screen.advance(8 + int(32.0*x/WIDTH), "Berge und Täler formen")
 		var surface := surface_height(x)
 		var sand_depth := 0
 		var snow_depth := 30 if profile == Worlds.SNOW else 0
@@ -194,6 +200,8 @@ func generate_terrain():
 	# Erzstufen relativ zur örtlichen Oberfläche. Stein bleibt in allen Tiefen.
 	ore_bounds.clear()
 	for i in ORE_COUNT:
+		if screen and i % 20 == 0:
+			await screen.advance(40 + int(i*0.05), "Erzadern verteilen")
 		var ore := [MaterialType.EISEN, MaterialType.KOHLE, MaterialType.GOLD,
 			MaterialType.EISEN, MaterialType.KOHLE][i % 5] as int
 		place_deposit(ore)
@@ -204,6 +212,8 @@ func generate_terrain():
 		for i in 24:
 			place_deposit(ore)
 	for i in STONE_COUNT:
+		if screen and i % 24 == 0:
+			await screen.advance(48 + int(i*0.025), "Gestein schichten")
 		place_deposit(MaterialType.STEIN, i < 104)
 	# The new layers have their own stream so earlier veins keep their positions.
 	deposits = Worlds.generator(map_seed, profile, 6)
@@ -211,6 +221,8 @@ func generate_terrain():
 		for i in EXTRA_ORE_COUNT:
 			place_deposit(ore, false, true)
 	for i in EXTRA_STONE_COUNT:
+		if screen and i % 24 == 0:
+			await screen.advance(59 + int(i*0.03), "Tiefe Schichten formen")
 		place_deposit(MaterialType.STEIN, false, true)
 	if profile == Worlds.KNIGHTS:
 		for x in landmarks:

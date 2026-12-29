@@ -21,8 +21,17 @@ func run():
 	assert(not menu.busy)
 	menu.seed_input.text = "183762"
 	menu.start.pressed.emit()
+	assert(Worlds.loading != null)
+	if DisplayServer.get_name() != "headless":
+		while Worlds.loading.percent < 40:
+			await tree.process_frame
+		await RenderingServer.frame_post_draw
+		assert(get_viewport().get_texture().get_image().save_png("res://build/loading.png") == OK)
 	await tree.scene_changed
 	await tree.process_frame
+	while Worlds.loading:
+		await tree.process_frame
+	assert(not tree.paused)
 	var world = tree.current_scene
 	var terrain = world.get_node("Terrain")
 	assert(world.rules.mode == world.rules.CAMPAIGN)
@@ -48,8 +57,10 @@ func run():
 	menu = tree.current_scene
 	assert(menu.slots.get_selected_id() == 2)
 	menu.load_button.pressed.emit()
+	assert(Worlds.loading != null)
 	await tree.scene_changed
 	await tree.process_frame
+	assert(Worlds.loading == null)
 	terrain = tree.current_scene.get_node("Terrain")
 	assert(tree.current_scene.rules.mode == tree.current_scene.rules.CAMPAIGN)
 	assert(terrain.profile == Worlds.WEST and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks[0] == mine)
