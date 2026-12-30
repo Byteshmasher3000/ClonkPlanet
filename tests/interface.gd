@@ -63,11 +63,32 @@ func run():
 	p.inventory[0] = other
 	rooms.drop_stack(Vector2.ZERO,{source=1,item=old},0)
 	assert(p.hand==0 and p.inventory[0].stack_count==4)
+	var held = p.carried_item
+	var before: Array = p.inventory.duplicate()
+	rooms.sort_button.pressed.emit()
+	assert(p.carried_item == held and held.stack_count == 4)
+	assert(before.size() == p.inventory.size())
+	for item in before:
+		assert(p.inventory.count(item) == before.count(item))
+	for i in range(1, p.inventory.size()):
+		if p.inventory[i]:
+			assert(p.inventory[i-1] and rooms.ITEMS[p.inventory[i-1].item_type] <= rooms.ITEMS[p.inventory[i].item_type])
+	await capture("sorted")
+	assert(hud.occupied_slots == p.inventory.size() - p.inventory.count(null))
 	rooms.toggle_pack()
+	for index in [1,2,3,4,5,0]:
+		var center: Vector2 = hud.slots[index].get_global_rect().get_center()
+		mouse(center,MOUSE_BUTTON_LEFT,true)
+		mouse(center,MOUSE_BUTTON_LEFT,false)
+		assert(p.selected_slot == index and hud.selected_slot == index and p.hand == -1)
 	hud.dialogs.open_build()
 	journal._process(0.1)
 	assert(journal.step == 3)
 	await capture("plans")
+	hud.dialogs.search.text = "xyz123"
+	hud.dialogs.filter_plans()
+	assert("Filter" in hud.dialogs.hint.text)
+	hud.dialogs.search.text = ""
 	hud.dialogs.unlocked.button_pressed = true
 	for plan in hud.dialogs.list.get_children():
 		assert(plan.visible == (not plan.disabled), str(plan.text," ",plan.visible," ",plan.disabled))
@@ -76,6 +97,10 @@ func run():
 	journal._process(0.1)
 	hud.dialogs.close()
 	assert(journal.step == 4)
+	for expected in [false,true]:
+		mouse(hud.minimap.get_global_rect().get_center(),MOUSE_BUTTON_RIGHT,true)
+		mouse(hud.minimap.get_global_rect().get_center(),MOUSE_BUTTON_RIGHT,false)
+		assert(hud.minimap.show_buildings == expected and not journal.visible)
 	mouse(hud.minimap.get_global_rect().get_center(),MOUSE_BUTTON_LEFT,true)
 	await get_tree().process_frame
 	assert(journal.visible)

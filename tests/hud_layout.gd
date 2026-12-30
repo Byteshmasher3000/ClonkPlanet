@@ -263,5 +263,6 @@ func run() -> void:
 	await get_tree().process_frame
 	assert(hud.finds.mining.visible and hud.finds.get_rect().has_area())
 	assert(hud.finds.get_combined_minimum_size().x <= 480)
+	assert(absf(hud.finds.mining.get_global_rect().get_center().x - hud.safe_bounds.get_center().x) < 1.0)
 	print("PASS hud_layout")
 	get_tree().quit()

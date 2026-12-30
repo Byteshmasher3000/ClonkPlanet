@@ -59,6 +59,8 @@ var auto_button: Button
 var bag := ColorRect.new()
 var cells: Array[Button] = []
 var bag_title := Label.new()
+var sort_button: Button
+var activity := ProgressBar.new()
 var slots := GridContainer.new()
 var tools_row := HBoxContainer.new()
 var crafting := VBoxContainer.new()
@@ -158,6 +160,18 @@ func _ready():
 	status.add_theme_font_size_override("font_size", 15)
 	status.add_theme_color_override("font_color", hud.MUTED)
 	column.add_child(status)
+	activity.show_percentage = false
+	activity.max_value = 1.0
+	activity.step = 0.001
+	activity.custom_minimum_size.y = 7
+	activity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.style_track(activity)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = hud.MINT
+	fill.set_corner_radius_all(3)
+	activity.add_theme_stylebox_override("fill", fill)
+	activity.hide()
+	column.add_child(activity)
 	town_hint.add_theme_color_override("font_color",hud.MINT)
 	town_hint.add_theme_font_size_override("font_size",14)
 	town_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -216,7 +230,15 @@ func create_pack():
 	column.add_theme_constant_override("separation", 8)
 	bag_title.add_theme_color_override("font_color", hud.GOLD)
 	bag_title.add_theme_font_size_override("font_size", 18)
-	column.add_child(bag_title)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	bag_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(bag_title)
+	sort_button = button(header, "Sortieren", sort_inventory)
+	sort_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	sort_button.custom_minimum_size = Vector2(102, 36)
+	sort_button.tooltip_text = "Nach Namen ordnen · Stapel bleiben erhalten"
+	slots.visibility_changed.connect(func(): sort_button.visible = slots.visible)
 	var tip := Label.new()
 	tip.text = "Klick zum Ausrüsten  ·  Ziehen zum Sortieren oder Stapeln"
 	tip.add_theme_font_size_override("font_size",13)
@@ -537,11 +559,30 @@ func drop_stack(at: Vector2, data, index: int):
 	player.select_hand(hand)
 	refresh_pack()
 
+func sort_inventory():
+	var held = player.carried_item
+	var items: Array = player.inventory.filter(func(item): return item != null)
+	# Keep the original order of stacks with the same name.
+	for i in range(1, items.size()):
+		var item = items[i]
+		var j := i
+		while j > 0 and ITEMS[items[j-1].item_type] > ITEMS[item.item_type]:
+			items[j] = items[j-1]
+			j -= 1
+		items[j] = item
+	items.resize(player.inventory.size())
+	player.inventory.assign(items)
+	player.select_hand(items.find(held) if held else -1)
+	refresh_pack()
+
+
 func draw_stack(cell: Button, index: int):
 	var stack = player.inventory[index]
 	if not stack:
 		return
-	cell.draw_string(ThemeDB.fallback_font,Vector2(6,14),str(stack.stack_count),HORIZONTAL_ALIGNMENT_LEFT,-1,12,hud.GOLD)
+	if stack.stack_count > 1:
+		cell.draw_rect(Rect2(3,3,22,17),hud.TRACK)
+		cell.draw_string(ThemeDB.fallback_font,Vector2(4,16),str(stack.stack_count),HORIZONTAL_ALIGNMENT_CENTER,20,12,hud.GOLD)
 	cell.draw_set_transform(Vector2(cell.size.x * 0.5, 18), 0, Vector2(2, 2))
 	Item.draw_icon(cell, stack.item_type)
 	cell.draw_set_transform(Vector2.ZERO)
@@ -1118,6 +1159,9 @@ func _process(_delta):
 
 
 func refresh(b):
+	activity.visible = not expansion_panel.visible and kind in ["warehouses", "factories", "workshops"]
+	if activity.visible and kind != "warehouses":
+		activity.value = b.get_progress() if b.production_active else 0.0
 	if expansion_panel.visible:
 		if Time.get_ticks_msec() >= expansion_update:
 			refresh_expansion(b)
@@ -1157,6 +1201,7 @@ func refresh(b):
 			status.text += "\n"+b.caves.clue(b.position)
 		"warehouses":
 			var count = b.get_total_stock()
+			activity.value = float(count) / b.CAPACITY
 			var supply = preload("res://gameplay/materials.gd").new(player,b.global_position,false)
 			var total := 0
 			var capacity := 0
@@ -1176,8 +1221,9 @@ func refresh(b):
 				row.text = "    %s  × %d" % [ITEMS[i], amount]
 				row.disabled = count >= b.CAPACITY
 				var stock = keys[STOCK_KEYS[i]]
-				stock.visible = supply.count(i) > 0
-				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), supply.count(i)]
+				var available = supply.count(i)
+				stock.visible = available > 0
+				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), available]
 				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
 				if supply.unlimited:
 					stock.text = "    %s  ∞" % ITEMS[i]

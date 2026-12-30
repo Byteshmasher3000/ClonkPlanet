@@ -40,6 +40,7 @@ var health_fill_style: StyleBoxFlat
 var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
+var occupied_slots := -1
 var journal = preload("res://ui/journal.gd").new()
 var finds = preload("res://ui/resource_notices.gd").new()
 var minimap = preload("res://ui/minimap.gd").new()
@@ -97,6 +98,7 @@ func _ready():
 	pack_button.focus_mode = Control.FOCUS_NONE
 	pack_button.add_theme_font_size_override("font_size", 13)
 	pack_button.pressed.connect(rooms.toggle_pack)
+	pack_button.draw.connect(draw_capacity)
 	add_child(pack_button)
 	add_child(minimap)
 	add_child(rooms)
@@ -171,6 +173,8 @@ func layout_hud() -> void:
 func arrange_controls(area: Rect2) -> void:
 	var bounds := area.grow(-8)
 	safe_bounds = bounds
+	finds.position = bounds.position + Vector2(0, 74)
+	finds.size = Vector2(bounds.size.x, 0)
 	minimap.layout(bounds, touch)
 	layout_frame = -1
 	var left := bounds.position.x
@@ -576,6 +580,11 @@ func _process(_delta):
 	var caption: String = rooms.pack_caption()
 	if pack_button.text != caption:
 		pack_button.text = caption
+	var occupied: int = player.inventory.size() - player.inventory.count(null)
+	if occupied_slots != occupied:
+		occupied_slots = occupied
+		pack_button.tooltip_text = "Inventar · %d von %d Plätzen belegt" % [occupied, player.inventory.size()]
+		pack_button.queue_redraw()
 
 	if selected_slot != player.selected_slot or tool_level != get_parent().research.level:
 		update_hotbar()
@@ -661,6 +670,15 @@ func create_health_display():
 
 
 
+func draw_capacity():
+	if occupied_slots < 0 or player.inventory.is_empty():
+		return
+	var track := Rect2(9, pack_button.size.y - 7, pack_button.size.x - 18, 3)
+	pack_button.draw_rect(track, TRACK)
+	track.size.x *= float(occupied_slots) / player.inventory.size()
+	pack_button.draw_rect(track, GOLD if occupied_slots == player.inventory.size() else MINT)
+
+
 func create_hotbar():
 
 	var tool_names = [
@@ -675,6 +693,10 @@ func create_hotbar():
 	for i in range(tool_names.size()):
 		var panel = create_panel(Vector2.ZERO, Vector2(60, 62))
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		panel.tooltip_text = ["Erde graben", "Gestein und Erze abbauen", "Bäume fällen", "", "Mauern errichten", "Stromanschlüsse verbinden"][i]
+		panel.mouse_entered.connect(func(): panel.self_modulate = Color(1.3,1.3,1.3))
+		panel.mouse_exited.connect(func(): panel.self_modulate = Color.WHITE)
 		panel.gui_input.connect(select_tool.bind(i))
 		if i == 3:
 			panel.tooltip_text = "Reparieren: %s · Abriss: %s 1,5 s halten" % [Bindings.caption(KEY_R), Bindings.caption(KEY_X)]
@@ -696,6 +718,7 @@ func create_hotbar():
 
 # Die Werkzeuge teilen sich Griff und Materialfarben.
 func draw_tool(panel: Panel, index: int) -> void:
+	panel.draw_rect(Rect2(4,3,14,17), TRACK)
 	if index == selected_slot:
 		var center := panel.size.x / 2
 		panel.draw_rect(Rect2(center - 10, 0, 20, 3), GOLD)

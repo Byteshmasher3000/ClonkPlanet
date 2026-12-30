@@ -182,7 +182,7 @@ func open_build():
 	get_tree().paused = true
 	begin(false)
 	title.text = "Baupläne   ·   "+builder.world.research.NAMES[builder.world.research.level-1]
-	hint.text = "Bestand / Bedarf    ·    Grün reicht aus    ·    Gelbe Mengen fehlen"
+	hint.text = PLAN_HINT
 	builder.stock = builder.Materials.new(hud.player, hud.player.global_position)
 	var plans: Array = builder.PLANS.keys()
 	plans.sort_custom(func(a,b):
@@ -246,6 +246,8 @@ func draw_plan(b: Button, id: int, materials: Array, enough: bool):
 	b.draw_circle(Vector2(12,84),3,tint)
 	b.draw_string(font,Vector2(21,88),label,HORIZONTAL_ALIGNMENT_LEFT,width-14,12,tint)
 
+const PLAN_HINT := "Bestand / Bedarf   ·   Grün genügt   ·   Gelb fehlt"
+
 func filter_plans(_value = null):
 	if editing or not visible:
 		return
@@ -257,6 +259,7 @@ func filter_plans(_value = null):
 		b.visible = (not unlocked.button_pressed or not b.disabled) and (group.is_empty() or id in group) and (query.is_empty() or query in b.tooltip_text.to_lower()) and (not available.button_pressed or (not b.disabled and builder.stock.enough(builder.plan_cost(id))))
 		count += int(b.visible)
 	title.text = "Baupläne · %d" % count if count else "Keine passenden Baupläne"
+	hint.text = PLAN_HINT if count else "Suchbegriff kürzen oder Filter zurücksetzen."
 	list.get_parent().scroll_vertical = 0
 
 func select_plan(id: int):

@@ -15,6 +15,7 @@ var has_map := false
 var next_row := 0
 var sample_water := false
 var enabled := true
+var show_buildings := true
 @onready var hud = get_parent()
 @onready var world = hud.get_parent()
 @onready var terrain = world.get_node("Terrain")
@@ -25,9 +26,15 @@ func _ready():
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Weltkarte · Statistik · Tutorial"
+	tooltip_text = "Klick · Weltkarte öffnen\nRechtsklick · Gebäude ein-/ausblenden\nGrün · Lager     Gold · Produktion     Weiß · andere Gebäude"
 	gui_input.connect(func(event):
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not hud.rooms.builder.build_mode:
+		if not event is InputEventMouseButton or not event.pressed or hud.rooms.builder.build_mode:
+			return
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			accept_event()
+			show_buildings = not show_buildings
+			queue_redraw()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			hud.journal.open()
 	)
@@ -121,9 +128,18 @@ func _draw():
 		rim.append(center + offset)
 		uv.append(Vector2(0.5, 0.5) + offset / (size * MAP_SCALE))
 	draw_polygon(rim, PackedColorArray([Color.WHITE]), uv, map_texture)
-	for building in get_tree().get_nodes_in_group("buildings"):
-		draw_rect(Rect2(map_point(building.position)-Vector2(1,3), Vector2(3,3)), Color("#ffca63"))
+	if show_buildings:
+		for building in get_tree().get_nodes_in_group("buildings"):
+			var color := Color.WHITE
+			if building.is_in_group("warehouses"):
+				color = hud.MINT
+			elif building.is_in_group("workshops") or building.is_in_group("factories"):
+				color = hud.GOLD
+			var marker := Rect2(map_point(building.position).round()-Vector2(1,4), Vector2(3,3))
+			draw_rect(marker.grow(1), hud.TRACK)
+			draw_rect(marker, color)
 	for pin in hud.journal.pins:
+		draw_circle(map_point(pin),3.5,hud.TRACK)
 		draw_circle(map_point(pin),2.5,Color("#ff654f"))
 	var camera := get_viewport().get_camera_2d()
 	if camera:
@@ -132,7 +148,7 @@ func _draw():
 	for actor in [hud.player, world.get_node_or_null("Partner")]:
 		if actor:
 			var point := map_point(actor.position)
-			draw_circle(point, 3.5, Color("#102131"))
+			draw_circle(point, 4.5, hud.TRACK)
 			draw_circle(point, 2.5, Color.WHITE if actor == hud.player else Color.CYAN)
 	for ring in [0.87, 0.98]:
 		draw_arc(center, radius * ring, 0, TAU, 96, brass, 1.5, true)

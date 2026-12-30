@@ -73,9 +73,13 @@ func run():
 	make.pressed = true
 	get_viewport().push_input(make)
 	shop._process(2.0)
+	rooms.refresh(shop)
+	assert(rooms.activity.visible and absf(rooms.activity.value - shop.get_progress()) < 0.001)
 	assert(shop.hand_operation() and shop.production_timer == 3.0)
 	shop._process(6.0)
 	assert(not shop.production_active)
+	rooms.refresh(shop)
+	assert(rooms.activity.value == 0.0)
 	assert(player.count_items(Goods.ZIEGEL) == 2)
 	rooms.leave()
 	var wind_plan = builder.BuildingType.WINDRAD

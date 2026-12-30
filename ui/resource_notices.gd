@@ -27,9 +27,6 @@ var mining_time := 0.0
 
 func _ready():
 	mouse_filter = MOUSE_FILTER_IGNORE
-	set_anchors_preset(PRESET_CENTER_TOP)
-	grow_horizontal = GROW_DIRECTION_BOTH
-	offset_top = 82
 	for label in [card,pickup,mining]:
 		label.mouse_filter = MOUSE_FILTER_IGNORE
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

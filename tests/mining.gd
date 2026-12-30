@@ -179,6 +179,10 @@ func check_landscape(world, player, terrain):
 		assert(deposits.get(ore) == 54)
 	assert(deposits.get(terrain.MaterialType.STEIN) == 528)
 	assert(gold > 0 and coal > 0)
+	# Über HUD-Elementen ist der Mausrad-Zoom absichtlich gesperrt.
+	var motion := InputEventMouseMotion.new()
+	motion.position = get_viewport().get_visible_rect().get_center()
+	get_viewport().push_input(motion, true)
 	var event := InputEventMouseButton.new()
 	event.pressed = true
 	event.button_index = MOUSE_BUTTON_WHEEL_UP
