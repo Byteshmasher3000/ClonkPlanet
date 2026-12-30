@@ -42,6 +42,11 @@ func run() -> void:
 				if not control is Control or not control.visible or control == hud.notification:
 					continue
 				var rect := Rect2(control.position, control.size * control.scale)
+				# Der leere Meldungscontainer hat ohne Fenster keinen gültigen Anker.
+				if control == hud.finds and not rect.has_area():
+					for label in control.get_children():
+						assert(not label.visible)
+					continue
 				assert(area.encloses(rect), str(size, control.name, rect))
 				for other in occupied:
 					assert(not rect.intersects(other), str(size, control.name, rect, other))
@@ -252,5 +257,11 @@ func run() -> void:
 	assert(player.store_item(get_parent().spawn_item(5, player.position)))
 	assert(builder.craft_device(player.BATTERY))
 	assert(store.stored_bars == 1 and player.count_items(5) == 0)
+	# Auch die befüllte Anzeige prüfen, unabhängig vom Fenster des Testlaufs.
+	hud.finds.mined("Stein")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert(hud.finds.mining.visible and hud.finds.get_rect().has_area())
+	assert(hud.finds.get_combined_minimum_size().x <= 480)
 	print("PASS hud_layout")
 	get_tree().quit()

@@ -1,5 +1,12 @@
 extends Node
 
+func _enter_tree():
+	# Terrain wurde bereits instanziiert, erzeugt die Karte aber erst in _ready.
+	Worlds.choose(Worlds.MIXED, 1039995669)
+	$"../Terrain".map_seed = Worlds.map_seed
+	$"../Terrain".variation = Worlds.variation
+	seed(Worlds.map_seed)
+
 func _ready():
 	call_deferred("run")
 
@@ -28,13 +35,11 @@ func run():
 	depot.stored_bricks = 2
 	depot.stored_stone = 4
 	builder.selected_building = builder.BuildingType.HANDEL
-	for x in range(2200,3000,10):
-		var site := Vector2(x,world.find_surface(x))
-		player.position = site+Vector2.LEFT*48
-		builder.update_preview(site)
-		if builder.can_build:
-			break
-	assert(builder.can_build,builder.status_text)
+	var site := Vector2(2300, world.prepare_ground(2300, 60))
+	assert(site.y >= 0, str("Kein Baugrund bei ", site))
+	player.position = site + Vector2.LEFT * 48
+	builder.update_preview(site)
+	assert(builder.can_build, str("Seed ", Worlds.map_seed, " Bauplatz ", site, " ", builder.status_text))
 	builder.place_building()
 	var post = get_tree().get_first_node_in_group("markets")
 	player.position = post.position+Vector2.LEFT*31

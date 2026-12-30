@@ -1,5 +1,11 @@
 extends Node
 
+func _enter_tree():
+	Worlds.choose(Worlds.MIXED, 1039995669)
+	$"../Terrain".map_seed = Worlds.map_seed
+	$"../Terrain".variation = Worlds.variation
+	seed(Worlds.map_seed)
+
 func _ready():
 	call_deferred("run")
 
@@ -42,6 +48,10 @@ func run():
 	assert(not e.stumps.has(x))
 	assert(get_tree().get_nodes_in_group("trees").any(func(a): return a.position.x == x and a.growth < 1))
 	var roof := Vector2i(1200,1100)
+	# Feste Seitenwände für alle Prüfstellen des Bebens (±90 plus Spannweite).
+	for dx in range(-125,126):
+		for dy in range(-16,36):
+			t.set_terrain_material(roof.x+dx,roof.y+dy,g.ERDE)
 	for dx in range(-38,39):
 		for dy in range(-10,36):
 			t.set_terrain_material(roof.x+dx,roof.y+dy,g.ERDE if dy <= 0 else g.LUFT)
@@ -60,6 +70,8 @@ func run():
 	e.tick()
 	assert(e.cracks.is_empty() and t.get_terrain_material(roof.x,roof.y) == g.ERDE)
 	rig.free()
+	# Nur die vom Erdbeben ausgelösten Prüfungen sollen Risse erzeugen.
+	e.survey.clear()
 	n.step = 8
 	e.begin_event(3,roof+Vector2i.DOWN*30)
 	n.clock += 6
@@ -73,6 +85,7 @@ func run():
 	e.restore(saved)
 	n.clock += 8
 	e.tick()
+	print("Seed ", t.map_seed, " Bruchstelle ", saved.cracks.keys(), " Schutt ", e.rubble.size())
 	assert(e.rubble.size() > 350)
 	assert(t.get_terrain_material(saved.cracks.keys()[0].x,roof.y) == g.SAND)
 	n.settle_sand()
