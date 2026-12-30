@@ -92,14 +92,14 @@ func _ready():
 	exit_button.text = "Beenden"
 	exit_button.pressed.connect(get_tree().quit)
 	var latest := -1
-	for slot in SaveManager.SLOT_COUNT + 1:
+	for slot in SaveManager.SLOT_STRIDE * (SaveManager.BACKUPS + 1):
 		var path := SaveManager.slot_path(slot)
 		if FileAccess.file_exists(path):
 			var stamp := FileAccess.get_modified_time(path)
 			var local := stamp + int(Time.get_time_zone_from_system().bias) * 60
-			var name_text := "Automatisch" if slot == 0 else "Spielstand %d" % slot
+			var name_text := SaveManager.slot_title(slot)
 			slots.add_item(name_text + "  ·  " + Time.get_datetime_string_from_unix_time(local,true),slot)
-			if stamp > latest:
+			if slot <= SaveManager.SLOT_COUNT and stamp > latest:
 				latest = stamp
 				slots.select(slots.item_count-1)
 	if slots.item_count == 0:

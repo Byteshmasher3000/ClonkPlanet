@@ -11,6 +11,9 @@ const MAP_SCALE := Vector2(0.68, 0.51)
 var picture := Image.create_empty(RESOLUTION.x, RESOLUTION.y, false, Image.FORMAT_RGBA8)
 var map_texture := ImageTexture.create_from_image(picture)
 var refresh_in := 0.0
+var has_map := false
+var next_row := 0
+var sample_water := false
 var enabled := true
 @onready var hud = get_parent()
 @onready var world = hud.get_parent()
@@ -43,11 +46,17 @@ func map_point(point: Vector2) -> Vector2:
 	var uv := point / Vector2(terrain.WIDTH, terrain.HEIGHT)
 	return size * (Vector2(0.5, 0.5) + (uv - Vector2(0.5, 0.5)) * MAP_SCALE)
 
-func refresh():
+# Das Journal benötigt die ganze Karte sofort. Im Spiel werden die 30.000
+# Messpunkte verteilt und erst als fertiges Bild an die GPU übertragen.
+func refresh(rows := RESOLUTION.y):
+	if rows == RESOLUTION.y:
+		next_row = 0
+	if next_row == 0:
+		sample_water = water.water_pixels.size() > RESOLUTION.x * RESOLUTION.y
+	var end_row := mini(next_row + rows, RESOLUTION.y)
 	var data: PackedByteArray = terrain.materials
 	var stride := Vector2i(terrain.WIDTH, terrain.HEIGHT) / RESOLUTION
-	var sample_water: bool = water.water_pixels.size() > RESOLUTION.x * RESOLUTION.y
-	for y in RESOLUTION.y:
+	for y in range(next_row, end_row):
 		var row: int = y * stride.y * terrain.WIDTH
 		for x in RESOLUTION.x:
 			var material := data[row + x * stride.x]
@@ -55,12 +64,16 @@ func refresh():
 				picture.set_pixel(x, y, Color("#369ee9"))
 			else:
 				picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))
+	next_row = end_row % RESOLUTION.y
+	if next_row != 0:
+		return
 	if not sample_water:
 		for p in water.water_pixels:
 			picture.set_pixelv(p / stride, Color("#369ee9"))
 	for p in nature.fluids:
 		picture.set_pixelv(p / stride, Color("#ff6536") if nature.fluids[p] == nature.LAVA else Color("#211935"))
 	map_texture.update(picture)
+	has_map = true
 
 var target_zoom := 0.0
 
@@ -88,9 +101,10 @@ func _process(delta):
 	if not visible:
 		return
 	refresh_in -= delta
-	if refresh_in <= 0:
-		refresh()
-		refresh_in = 1.0
+	if refresh_in <= 0 or next_row > 0:
+		if next_row == 0:
+			refresh_in = 1.0
+		refresh(10 if has_map else RESOLUTION.y)
 	queue_redraw()
 
 func _draw():
@@ -122,10 +136,13 @@ func _draw():
 			draw_circle(point, 2.5, Color.WHITE if actor == hud.player else Color.CYAN)
 	for ring in [0.87, 0.98]:
 		draw_arc(center, radius * ring, 0, TAU, 96, brass, 1.5, true)
+	var ticks := PackedVector2Array()
 	for i in 48:
 		var axis := Vector2.UP.rotated(TAU * i / 48)
 		var inner := 0.88 if i % 3 == 0 else 0.92
-		draw_line(center + axis * radius * inner, center + axis * radius * 0.96, brass, 1, true)
+		ticks.append(center + axis * radius * inner)
+		ticks.append(center + axis * radius * 0.96)
+	draw_multiline(ticks, brass, 1, true)
 	for i in 4:
 		var axis := Vector2.UP.rotated(PI * i / 2)
 		var base := center + axis * radius * 0.88

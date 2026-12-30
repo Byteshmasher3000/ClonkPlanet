@@ -17,6 +17,7 @@ var validated_water: Array[Vector2i] = []
 
 
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
 	if create_save_directory():
 		print("SaveManager bereit.")
 		print("Speicherordner: ", ProjectSettings.globalize_path(SAVE_DIRECTORY))
@@ -34,28 +35,81 @@ const Snapshot = preload("res://persistence/world_snapshot.gd")
 const SLOT_COUNT = 5
 const AUTO_SLOT = 0
 const AUTO_INTERVAL = 300.0
+const BACKUPS = 3
+const SLOT_STRIDE = SLOT_COUNT + 1
 const FORMAT_VERSION = 2
 const MAX_BYTES = 67108864
 var elapsed := 0.0
 var slot_directory := SAVE_DIRECTORY
 signal autosaved(success: bool)
+signal save_finished(slot: int, success: bool)
+var writer: Thread
+var writing_slot := -1
 
 
 func _process(delta: float) -> void:
+	if writer != null and not writer.is_alive():
+		finish_save()
+	if get_tree().paused:
+		return
 	var world = get_tree().current_scene
 	if world == null or not world.has_node("Terrain") or not world.has_node("Player"):
 		return
 	elapsed += delta
-	if elapsed >= AUTO_INTERVAL:
+	if elapsed >= AUTO_INTERVAL and not is_saving and not is_loading:
 		elapsed = 0.0
-		autosaved.emit(save_game(world, AUTO_SLOT))
+		if not start_save(world, AUTO_SLOT):
+			autosaved.emit(false)
+
+
+func _exit_tree() -> void:
+	if writer != null:
+		writer.wait_to_finish()
+		writer = null
+
+
+func start_save(world, slot: int) -> bool:
+	if is_saving or is_loading or slot < 0 or slot > SLOT_COUNT:
+		return false
+	is_saving = true
+	var state := Snapshot.capture(world)
+	if not Snapshot.validate(world, state, true):
+		is_saving = false
+		return false
+	# Der Thread erhält ausschließlich den abgetrennten Zustand und den Zielpfad.
+	writer = Thread.new()
+	if writer.start(write_slot.bind(slot_path(slot), state)) != OK:
+		writer = null
+		is_saving = false
+		return false
+	writing_slot = slot
+	return true
+
+
+func finish_save() -> void:
+	var slot := writing_slot
+	var ok: bool = writer.wait_to_finish() == true
+	writer = null
+	writing_slot = -1
+	is_saving = false
+	save_finished.emit(slot, ok)
+	if slot == AUTO_SLOT:
+		autosaved.emit(ok)
 
 
 func slot_path(slot: int) -> String:
-	return slot_directory + ("auto.save" if slot == AUTO_SLOT else "slot_%d.save" % slot)
+	var base := slot % SLOT_STRIDE
+	var path := slot_directory + ("auto.save" if base == AUTO_SLOT else "slot_%d.save" % base)
+	return path if slot == base else path + ".bak%d" % (slot / SLOT_STRIDE)
 
 
-func digest(data: PackedByteArray) -> PackedByteArray:
+func slot_title(slot: int) -> String:
+	var base := slot % SLOT_STRIDE
+	var title := "Automatisch" if base == AUTO_SLOT else "Spielstand %d" % base
+	return title if slot == base else title + " · Backup %d" % (slot / SLOT_STRIDE)
+
+
+static func digest(data: PackedByteArray) -> PackedByteArray:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	context.update(data)
@@ -67,17 +121,21 @@ func save_game(world, slot: int) -> bool:
 		return false
 	is_saving = true
 	var state := Snapshot.capture(world)
-	var success := Snapshot.validate(world, state) and write_slot(slot_path(slot), state)
+	var success := Snapshot.validate(world, state, true) and write_slot(slot_path(slot), state)
 	is_saving = false
 	return success
 
 
-func write_slot(path: String, state: Dictionary) -> bool:
+static func write_slot(path: String, state: Dictionary) -> bool:
+	if not Snapshot.water_index(state, {}):
+		return false
+	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
+		return false
 	var raw := var_to_bytes(state)
 	if raw.size() > MAX_BYTES:
 		return false
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	if packed.is_empty():
+	if packed.is_empty() or packed.size() > MAX_BYTES:
 		return false
 	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
@@ -91,13 +149,38 @@ func write_slot(path: String, state: Dictionary) -> bool:
 	file.flush()
 	var ok := file.get_error() == OK and file.get_length() == packed.size() + 44
 	file.close()
-	if not ok:
-		return false
 	var dir := DirAccess.open(path.get_base_dir())
-	return dir != null and dir.rename(temp.get_file(), path.get_file()) == OK
+	if ok and dir != null and backup_previous(dir, path):
+		if dir.rename(temp.get_file(), path.get_file()) == OK:
+			return true
+	DirAccess.remove_absolute(temp)
+	return false
 
 
-func read_slot(path: String) -> Dictionary:
+static func backup_previous(dir: DirAccess, path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return true
+	var base := path.get_file()
+	var staged := base + ".bak.tmp"
+	var staged_path := path + ".bak.tmp"
+	if DirAccess.copy_absolute(path, staged_path) != OK:
+		dir.remove(staged)
+		return false
+	# Beschädigte Hauptdateien separat erhalten, ohne gute Backups zu verdrängen.
+	if read_slot(staged_path).is_empty():
+		if not read_slot(path).is_empty():
+			dir.remove(staged)
+			return false
+		return dir.rename(staged, base + ".damaged") == OK
+	for generation in range(BACKUPS, 0, -1):
+		var src := staged if generation == 1 else base + ".bak%d" % (generation-1)
+		if dir.file_exists(src) and dir.rename(src, base + ".bak%d" % generation) != OK:
+			dir.remove(staged)
+			return false
+	return true
+
+
+static func read_slot(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() <= 44 or file.get_length() > MAX_BYTES + 44:
 		return {}
@@ -118,7 +201,7 @@ func read_slot(path: String) -> Dictionary:
 
 
 func load_game(world, slot: int) -> bool:
-	if is_loading or is_saving or slot < 0 or slot > SLOT_COUNT:
+	if is_loading or is_saving or slot < 0 or slot >= SLOT_STRIDE * (BACKUPS+1):
 		return false
 	is_loading = true
 	var state := read_slot(slot_path(slot))

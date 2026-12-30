@@ -653,6 +653,8 @@ func draw_flock(home: Vector2, view: Rect2):
 
 func draw_meadow(view: Rect2):
 	var start := maxi(0,floori(view.position.x/7)*7)
+	var blades := PackedVector2Array()
+	var colors := PackedColorArray()
 	for x in range(start,mini(surface.size(),ceili(view.end.x)),7):
 		var y := surface[x]
 		if y > 780 or y < view.position.y or y > view.end.y or water.has_water(x,y-1):
@@ -665,7 +667,9 @@ func draw_meadow(view: Rect2):
 		for i in 3:
 			var root := base + Vector2(i-1,0)
 			var tip := root + Vector2(sway+i-1,-2-((code>>(i*3))%5))
-			draw_line(root,tip,Color("#679441") if i != 1 else Color("#a6c85a"),1)
+			blades.append(root)
+			blades.append(tip)
+			colors.append(Color("#679441") if i != 1 else Color("#a6c85a"))
 		if daylight < 0.5 and not weather and code%6 == 0:
 			var bug := base + Vector2(sin(clock+x)*7,-19+sin(clock*1.6+x)*6)
 			if bug.y > flight_height(x)-4:
@@ -673,6 +677,8 @@ func draw_meadow(view: Rect2):
 			var pulse := (1-daylight*2)*(0.58+0.42*sin(clock*2+x))
 			draw_circle(bug,4,Color(0.75,1,0.25,pulse*0.18))
 			draw_circle(bug,1.1,Color(1,1,0.43,pulse))
+	if not blades.is_empty():
+		draw_multiline_colors(blades, colors, 1)
 
 # Cache the top of each water column. Both wings must clear the bank.
 func flight_height(x: int) -> int:

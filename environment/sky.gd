@@ -2,6 +2,22 @@ extends Node2D
 
 @onready var nature = get_parent()
 
+# Ein weicher Kreis für alle Wolken statt 270 neuer geglätteter Polygone pro Bild.
+var cloud_disc: Texture2D
+
+func _ready():
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.96, 1.0])
+	gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1,1,1,0)])
+	var disc := GradientTexture2D.new()
+	disc.width = 96
+	disc.height = 96
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(1.0, 0.5)
+	disc.gradient = gradient
+	cloud_disc = disc
+
 func _draw():
 	if nature.surface.is_empty():
 		return
@@ -218,20 +234,26 @@ func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Colo
 			var hump := 1.0 - absf(j)/5.0
 			var r := 5 + hump * (15 + 8*sin(id*4.3 + j*1.6))
 			var offset := Vector2(j*11 + band*1.2, -r*0.65 - band*2.5)
-			draw_circle(offset, r - band*0.9, tint, true, -1, true)
+			var half_size := Vector2.ONE * (r - band*0.9)
+			draw_texture_rect(cloud_disc, Rect2(offset-half_size, half_size*2), false, tint)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func draw_precipitation(view: Rect2, time: float):
 	var density := clampf(view.get_area()/225000.0,0.65,2.0)
 	var count := roundi(density * (250 if nature.weather == 1 else 460)*minf(nature.wind,1))
 	var breeze: float = nature.wind_at(view.get_center().x)
+	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
+	var snow_by_biome := {}
 	for i in count:
 		var depth := fposmod(i*0.75488,1.0)
 		var drift: float = (time*0.06+nature.cloud_drift*0.09)*lerpf(140,310,depth)
 		var x := view.position.x + fposmod(i*97.33-drift-view.position.x,view.size.x)
 		if x < 0 or x >= nature.surface.size():
 			continue
-		var snow: bool = nature.snowing(int(x))
+		var biome: int = nature.terrain.biome(int(x))
+		if not snow_by_biome.has(biome):
+			snow_by_biome[biome] = nature.snowing(int(x))
+		var snow: bool = snow_by_biome[biome]
 		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
 		var y := view.position.y + fposmod(i*i*11.31 + time*speed-view.position.y,view.size.y)
 		if y >= nature.surface[int(x)]:

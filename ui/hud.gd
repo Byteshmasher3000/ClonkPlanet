@@ -345,6 +345,7 @@ func create_save_menu() -> void:
 	notification.add_theme_constant_override("outline_size", 4)
 	add_child(notification)
 	SaveManager.autosaved.connect(show_autosave)
+	SaveManager.save_finished.connect(on_save_finished)
 	save_button.text = "Speichern"
 	save_button.pressed.connect(request_save)
 	column.add_child(save_button)
@@ -397,6 +398,10 @@ func create_save_menu() -> void:
 	save_menu.add_child(leave)
 	home.pressed.connect(func(): leave.popup_centered())
 	leave.confirmed.connect(func():
+		if SaveManager.is_saving:
+			await SaveManager.save_finished
+		if not is_inside_tree():
+			return
 		var lan = get_parent().get_node("Coop")
 		if lan.peer:
 			lan.peer.close()
@@ -461,25 +466,35 @@ func _input(event: InputEvent) -> void:
 
 
 func refresh_slots(index: int) -> void:
+	var selected := slot_picker.get_item_id(index) if index < slot_picker.item_count else 1
 	slot_picker.clear()
-	for i in range(SaveManager.SLOT_COUNT + 1):
-		var slot := (i + 1) % (SaveManager.SLOT_COUNT + 1)
+	var entries: Array[int] = []
+	for generation in SaveManager.BACKUPS + 1:
+		for i in SaveManager.SLOT_STRIDE:
+			# Automatischen Spielstand jeweils hinter den manuellen Plätzen anzeigen.
+			entries.append(generation * SaveManager.SLOT_STRIDE + (i + 1) % SaveManager.SLOT_STRIDE)
+	for slot in entries:
 		var path := SaveManager.slot_path(slot)
-		var title := "Automatisch" if slot == 0 else "Spielstand %d" % slot
+		if slot > SaveManager.SLOT_COUNT and not FileAccess.file_exists(path):
+			continue
+		var title := SaveManager.slot_title(slot)
 		var stamp := "Leer"
 		if FileAccess.file_exists(path):
 			var time := FileAccess.get_modified_time(path) + int(Time.get_time_zone_from_system().bias) * 60
 			stamp = Time.get_datetime_string_from_unix_time(time, true)
 		slot_picker.add_item(title + "   ·   " + stamp, slot)
+	index = maxi(0, slot_picker.get_item_index(selected))
 	slot_picker.select(index)
 	select_slot(index)
 
 
 func select_slot(index: int) -> void:
 	var slot := slot_picker.get_item_id(index)
-	save_button.disabled = slot == SaveManager.AUTO_SLOT
-	load_button.disabled = get_parent().get_node("Coop").hosting or not FileAccess.file_exists(SaveManager.slot_path(slot))
+	save_button.disabled = SaveManager.is_saving or slot == SaveManager.AUTO_SLOT or slot > SaveManager.SLOT_COUNT
+	load_button.disabled = SaveManager.is_saving or get_parent().get_node("Coop").hosting or not FileAccess.file_exists(SaveManager.slot_path(slot))
 	save_status.text = "Nur zum Laden" if save_button.disabled else "Spiel pausiert"
+	if SaveManager.is_saving:
+		save_status.text = "Speichert im Hintergrund …"
 
 
 func close_save_menu() -> void:
@@ -490,7 +505,7 @@ func close_save_menu() -> void:
 func request_save() -> void:
 	if save_button.disabled:
 		return
-	if load_button.disabled:
+	if not FileAccess.file_exists(SaveManager.slot_path(slot_picker.get_selected_id())):
 		apply_slot_action(true)
 	else:
 		show_save_confirmation(true)
@@ -506,13 +521,29 @@ func show_save_confirmation(saving: bool) -> void:
 
 func apply_slot_action(saving: bool) -> void:
 	var slot := slot_picker.get_selected_id()
-	var ok := SaveManager.save_game(get_parent(), slot) if saving else SaveManager.load_game(get_parent(), slot)
+	if saving:
+		if SaveManager.start_save(get_parent(), slot):
+			select_slot(slot_picker.selected)
+		else:
+			save_status.text = "Speichern fehlgeschlagen."
+		return
+	var ok := SaveManager.load_game(get_parent(), slot)
 	refresh_slots(slot_picker.selected)
 	sync_combat()
-	if saving:
-		save_status.text = "Spiel gespeichert." if ok else "Speichern fehlgeschlagen."
+	save_status.text = "Spiel geladen." if ok else "Spielstand fehlt oder ist beschädigt."
+
+
+func on_save_finished(slot: int, success: bool) -> void:
+	if save_menu.visible:
+		refresh_slots(slot_picker.selected)
+	if slot == SaveManager.AUTO_SLOT:
+		return
+	var message := SaveManager.slot_title(slot) + (" gespeichert." if success else " konnte nicht gespeichert werden.")
+	if save_menu.visible:
+		save_status.text = message
 	else:
-		save_status.text = "Spiel geladen." if ok else "Spielstand fehlt oder ist beschädigt."
+		notification.text = message
+		notification_time = 4.0
 
 
 func show_autosave(success: bool) -> void:

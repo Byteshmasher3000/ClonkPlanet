@@ -28,6 +28,9 @@ var leaf_delay := 0.0
 var show_streaks := false
 var shape := 0
 var proportions := Vector2.ONE
+var trunk := Node2D.new()
+var foliage := Node2D.new()
+var foliage_season := -1
 @onready var streaks = $Streaks
 
 @onready var world = get_parent()
@@ -40,6 +43,12 @@ func _ready():
 	proportions = Vector2(0.84+0.04*(shape%9),0.84+0.035*((shape>>5)%10))
 
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Godot behält die Zeichenbefehle der beiden Ebenen bei, während sie sich bewegen.
+	trunk.draw.connect(draw_trunk)
+	foliage.draw.connect(draw_foliage)
+	for layer in [trunk, foliage]:
+		layer.show_behind_parent = true
+		add_child(layer)
 
 	queue_redraw()
 
@@ -206,41 +215,18 @@ func _draw():
 			angle += 0.014 * breeze_strength * sin(PI * phase) * sin(TAU * phase + 0.35)
 
 	var size := proportions*growth
-	draw_set_transform(
-		Vector2.ZERO,
-		angle,
-		size
-	)
-
-	# Baumstamm
-	draw_rect(
-		Rect2(-4, -43, 8, 43),
-		Color("#805333")
-	)
-
-	draw_rect(
-		Rect2(-3, -40, 2, 39),
-		Color("#A57849")
-	)
-
-	# Rinde
-	for y in range(-38, 0, 7):
-		draw_rect(
-			Rect2(1, y, 2, 4),
-			Color("#67462F")
-		)
-
-	# Die Krone federt etwas stärker als der Stamm.
+	trunk.transform = Transform2D(angle, size, 0, Vector2.ZERO)
+	var crown := angle
 	if not is_falling and nature.wind > 0.0:
-		var pivot := Vector2(0,-37).rotated(angle)*size.y
-		var crown := angle + weather_angle()*0.55
-		draw_set_transform(pivot-Vector2(0,-37).rotated(crown)*size.y,crown,size)
-	if is_spruce():
-		draw_spruce()
-	else:
-		draw_deciduous()
-		if shape%3 == 0 and growth >= 1 and not is_falling and not burning:
-			draw_songbird(angle,size)
+		crown += weather_angle()*0.55
+	var pivot := Vector2(0,-37)*size.y
+	foliage.transform = Transform2D(crown, size, 0, pivot.rotated(angle)-pivot.rotated(crown))
+	if foliage_season != nature.season():
+		foliage_season = nature.season()
+		foliage.queue_redraw()
+	draw_set_transform(Vector2.ZERO, angle, size)
+	if not is_spruce() and shape%3 == 0 and growth >= 1 and not is_falling and not burning:
+		draw_songbird(angle,size)
 
 	# Beschaedigter Stamm
 	if health < MAX_HEALTH:
@@ -324,6 +310,31 @@ func draw_songbird(angle: float, size: Vector2):
 	draw_colored_polygon([Vector2(0,-1),Vector2(-5,lift),Vector2(-1,1.5)],Color("#7194a6"))
 	draw_set_transform(Vector2.ZERO,angle,size)
 
+func draw_trunk():
+	# Baumstamm
+	trunk.draw_rect(
+		Rect2(-4, -43, 8, 43),
+		Color("#805333")
+	)
+
+	trunk.draw_rect(
+		Rect2(-3, -40, 2, 39),
+		Color("#A57849")
+	)
+
+	# Rinde
+	for y in range(-38, 0, 7):
+		trunk.draw_rect(
+			Rect2(1, y, 2, 4),
+			Color("#67462F")
+		)
+
+func draw_foliage():
+	if is_spruce():
+		draw_spruce()
+	else:
+		draw_deciduous()
+
 func draw_spruce():
 	var variant := hash(Vector2i(int(position.x),world.terrain.map_seed))
 	var breadth := 0.88 + 0.04*(variant%6)
@@ -339,28 +350,28 @@ func draw_spruce():
 		for side in [-1,1]:
 			var end := Vector2(side*w,y+9)
 			var elbow := Vector2(side*roundi(w*0.55),y+3)
-			draw_colored_polygon([apex,end,Vector2(side*w*0.66,y+8),Vector2(side*w*0.72,y+11),
+			foliage.draw_colored_polygon([apex,end,Vector2(side*w*0.66,y+8),Vector2(side*w*0.72,y+11),
 				Vector2(side*w*0.3,y+8),Vector2(0,y+12)],shade)
-			draw_colored_polygon([apex,end,elbow+Vector2(0,3),Vector2(0,y+7)],green if side == 1 else light)
+			foliage.draw_colored_polygon([apex,end,elbow+Vector2(0,3),Vector2(0,y+7)],green if side == 1 else light)
 			var crest := Vector2(side*w*0.42,y-1)
-			draw_colored_polygon([apex,crest,elbow,end,elbow+Vector2(0,4),
+			foliage.draw_colored_polygon([apex,crest,elbow,end,elbow+Vector2(0,4),
 				Vector2(side*w*0.25,y+3),Vector2(0,y+5)],Color("#b5d8ed") if side==1 else Color("#e8faff"))
-			draw_line(apex,crest,Color("#f5fdff"),1.5)
-			draw_line(crest,end,Color("#e4f6ff"),1.4)
+			foliage.draw_line(apex,crest,Color("#f5fdff"),1.5)
+			foliage.draw_line(crest,end,Color("#e4f6ff"),1.4)
 			if layer < 3 and (variant+side+layer)%3 == 0:
-				draw_rect(Rect2(side*w*0.6,y+8,2,4),Color("#855137"))
-	draw_line(Vector2(0,tip-8),Vector2(0,tip-13),Color("#f2ffff"),2)
+				foliage.draw_rect(Rect2(side*w*0.6,y+8,2,4),Color("#855137"))
+	foliage.draw_line(Vector2(0,tip-8),Vector2(0,tip-13),Color("#f2ffff"),2)
 
 func draw_deciduous():
 	# Aeste
-	draw_line(
+	foliage.draw_line(
 		Vector2(0, -25),
 		Vector2(-14, -43),
 		Color("#805333"),
 		4.0
 	)
 
-	draw_line(
+	foliage.draw_line(
 		Vector2(0, -32),
 		Vector2(14, -48),
 		Color("#805333"),
@@ -378,18 +389,18 @@ func draw_deciduous():
 		if i < 4:
 			p.y += ((shape>>(i*4))%7)-3
 		var r := 10+((shape>>(i*3))%4)
-		draw_circle(p,r+1,green.darkened(0.38))
-		draw_circle(p+Vector2(-1,-2),r-1,green)
+		foliage.draw_circle(p,r+1,green.darkened(0.38))
+		foliage.draw_circle(p+Vector2(-1,-2),r-1,green)
 		for j in 8:
 			var offset := Vector2.RIGHT.rotated(j*TAU/8)*(r-1)
 			var tuft := (p+offset).round()
 			var lit := clampf(0.35-(offset.x+offset.y)*0.065,0,1)
 			var tint := green.darkened(0.3).lerp(green.lightened(0.12),lit)
-			draw_circle(tuft,3+((shape>>(j+i))%3),tint)
-			draw_rect(Rect2(tuft-Vector2(2,2),Vector2(3,2)),tint.lightened(0.14))
+			foliage.draw_circle(tuft,3+((shape>>(j+i))%3),tint)
+			foliage.draw_rect(Rect2(tuft-Vector2(2,2),Vector2(3,2)),tint.lightened(0.14))
 		for j in 7:
 			var leaf := p+Vector2(-2,-3)+Vector2(cos(j*4+i)*6,sin(j*3.5+i)*4)
-			draw_rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
+			foliage.draw_rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
 
 func draw_leaf(age: float, variant: float, tint: Color):
 	if age <= 0.0 or age >= 3.3:

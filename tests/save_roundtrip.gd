@@ -6,7 +6,7 @@ func _ready():
 
 
 func run():
-	SaveManager.slot_directory = "user://save_tests/%d/" % Time.get_ticks_usec()
+	SaveManager.slot_directory = "user://save_tests/%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
 	if DirAccess.make_dir_recursive_absolute(SaveManager.slot_directory) != OK:
 		get_tree().quit(2)
 		return
@@ -85,6 +85,8 @@ func run():
 	cables.update_networks()
 	var original = SaveManager.Snapshot.capture(world)
 	hud.save_button.pressed.emit()
+	assert(SaveManager.is_saving and hud.save_button.disabled and hud.load_button.disabled)
+	await SaveManager.save_finished
 	assert(not hud.load_button.disabled)
 	hud.save_button.pressed.emit()
 	assert(hud.confirmation.visible)
@@ -98,6 +100,12 @@ func run():
 	assert(SaveManager.save_game(world, 2))
 	SaveManager.elapsed = 299.0
 	SaveManager._process(2.0)
+	assert(not SaveManager.is_saving and SaveManager.elapsed == 299.0)
+	get_tree().paused = false
+	SaveManager._process(2.0)
+	get_tree().paused = true
+	assert(SaveManager.is_saving)
+	await SaveManager.autosaved
 	assert(FileAccess.file_exists(SaveManager.slot_path(0)))
 	hud.load_button.pressed.emit()
 	assert(hud.confirmation.visible)
@@ -132,13 +140,58 @@ func run():
 	file.store_8(byte ^ 1)
 	file.close()
 	assert(not SaveManager.load_game(world, 2) and player.health == 11)
+	var stride := SaveManager.SLOT_STRIDE
+	assert(SaveManager.load_game(world, 2 + stride))
+	assert(player.health == 11)
+	assert(SaveManager.save_game(world, 2))
+	assert(FileAccess.file_exists(SaveManager.slot_path(2) + ".damaged"))
+	assert(not FileAccess.file_exists(SaveManager.slot_path(2 + 2*stride)))
 	assert(SaveManager.load_game(world, 1))
 	assert(player.health == 42 and get_tree().get_nodes_in_group("warehouses").size() == 1)
+	# Änderungen während der Kompression dürfen nicht in den Snapshot gelangen.
+	for value in [41, 40, 39, 38]:
+		player.health = value
+		assert(SaveManager.start_save(world, 1))
+		player.health = 12
+		assert(not SaveManager.start_save(world, 2) and not SaveManager.load_game(world, 0))
+		var result = await SaveManager.save_finished
+		assert(result == [1, true])
+	for generation in range(4):
+		var slot := 1 + generation * stride
+		assert(SaveManager.read_slot(SaveManager.slot_path(slot)).Player.health == 38 + generation)
+	assert(not FileAccess.file_exists(SaveManager.slot_path(1) + ".bak4"))
+	var backup := 1 + stride
+	var index: int = hud.slot_picker.get_item_index(backup)
+	assert(index >= 0 and not SaveManager.start_save(world, backup))
+	hud.slot_picker.select(index)
+	hud.select_slot(index)
+	assert(hud.save_button.disabled and not hud.load_button.disabled)
+	hud.apply_slot_action(false)
+	assert(player.health == 39)
+	# Ein blockiertes temporäres Ziel darf den letzten Stand nicht verändern.
+	var temp := SaveManager.slot_path(1) + ".tmp"
+	assert(DirAccess.make_dir_absolute(temp) == OK)
+	assert(SaveManager.start_save(world, 1))
+	var failed = await SaveManager.save_finished
+	assert(failed == [1, false] and not SaveManager.is_saving)
+	assert(DirAccess.remove_absolute(temp) == OK)
+	assert(SaveManager.read_slot(SaveManager.slot_path(1)).Player.health == 38)
+	print("PASS backup rotation, recovery, isolation, failed write")
 	event.keycode = KEY_ESCAPE
 	world.get_viewport().push_input(event)
 	await get_tree().process_frame
 	assert(not get_tree().paused)
 	await get_tree().physics_frame
 	await get_tree().process_frame
+	var frames := Engine.get_process_frames()
+	var start := Time.get_ticks_usec()
+	SaveManager.elapsed = SaveManager.AUTO_INTERVAL
+	SaveManager._process(0.0)
+	var capture_us := Time.get_ticks_usec() - start
+	assert(SaveManager.is_saving)
+	var success = await SaveManager.autosaved
+	assert(success and Engine.get_process_frames() > frames)
+	print("Auto save: main_us=",capture_us," total_us=",Time.get_ticks_usec()-start," frames=",Engine.get_process_frames()-frames)
+	assert(SaveManager.read_slot(SaveManager.slot_path(stride)).Player.health == 11)
 	print("PASS save_roundtrip")
 	get_tree().quit()

@@ -777,6 +777,19 @@ Alle fünf Minuten laufender Spielzeit aktualisiert das Spiel einen
 separaten automatischen Speicherstand. Du kannst ihn im Menü laden.
 Beim Laden gehen ungesicherte Änderungen verloren.
 
+Nach dem Start eines Speichervorgangs kannst du mit **Esc** weiterspielen.
+Die Meldung bestätigt den Abschluss. Bis dahin bleiben Speichern und Laden
+gesperrt. Beim regulären Beenden wartet das Spiel auf den Schreibvorgang.
+
+Beim Überschreiben bleiben pro Platz die letzten drei Vorgängerversionen
+erhalten, auch beim automatischen Spielstand. Wähle im Hauptmenü oder mit
+**F1** den Eintrag **Backup 1** für die neueste Sicherung oder **Backup 2**
+und **Backup 3** für ältere Versionen. Lade die gewünschte Sicherung und
+speichere sie anschließend auf einem manuellen Platz. Die Sicherungen
+selbst lassen sich nur laden. Sie liegen neben dem Spielstand mit den
+Endungen `.bak1` bis `.bak3`. Erkennt das Spiel beim Überschreiben eine
+beschädigte Datei, bewahrt es sie separat als `.damaged` auf.
+
 Unter `user://saves/` liegen `slot_1.save` bis `slot_5.save` und `auto.save`.
 Sie enthalten Gelände, Wasser, Spieler, Rohstoffe, Gegenstände, Bäume,
 Loren, Gebäude, Produktion, Pumpenleitungen und Stromnetz. Die alten
@@ -787,7 +800,7 @@ im neuen Menü nicht geladen werden.
 
 Öffne [save_roundtrip.tscn](tests/save_roundtrip.tscn) und starte die
 Testszene mit **F6**. Alternativ nach dem Projektimport im Projektordner
-`godot --headless res://tests/save_roundtrip.tscn --quit-after 30` ausführen.
+`godot --headless res://tests/save_roundtrip.tscn` ausführen.
 Der Test schreibt ausschließlich in `user://save_tests/`. Bei Erfolg
 erscheint `PASS save_roundtrip` ohne Skriptfehler in der Ausgabe.
 

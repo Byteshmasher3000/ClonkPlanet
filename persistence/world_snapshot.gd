@@ -224,7 +224,22 @@ static func valid_fields(node, kind, values) -> bool:
 	return true
 
 
-static func validate(world, state: Dictionary) -> bool:
+static func water_index(state: Dictionary, seen: Dictionary) -> bool:
+	const Ground = preload("res://environment/terrain.gd")
+	var bounds := Rect2i(0, 0, Ground.WIDTH, Ground.HEIGHT)
+	for pos in state.water:
+		if not pos is Vector2i or not bounds.has_point(pos) or seen.has(pos):
+			return false
+		if state.terrain[pos.y * bounds.size.x + pos.x] != Ground.MaterialType.LUFT:
+			return false
+		seen[pos] = true
+	for pos in state.active:
+		if not seen.has(pos):
+			return false
+	return true
+
+
+static func validate(world, state: Dictionary, freshly_captured := false) -> bool:
 	if not world.get_node("HUD").journal.valid(state.get("journal",{})):
 		return false
 	if not world.rules.valid(state.get("rules",{})):
@@ -254,17 +269,14 @@ static func validate(world, state: Dictionary) -> bool:
 	if state.water.size() > world.get_node("Water").MAX_WATER_PIXELS:
 		return false
 	var seen := {}
-	for pos in state.water:
-		if not pos is Vector2i or not terrain.is_inside(pos.x, pos.y) or seen.has(pos):
-			return false
-		if state.terrain[pos.y * terrain.WIDTH + pos.x] != terrain.MaterialType.LUFT:
-			return false
-		seen[pos] = true
+	if freshly_captured:
+		# Beim Aufnehmen existiert der Index bereits. Der Schreibthread prüft
+		# anschließend alle kopierten Positionen, bevor er eine Datei anlegt.
+		seen = world.get_node("Water").water_pixels
+	elif not water_index(state, seen):
+		return false
 	if state.has("nature") and not world.get_node("Nature").valid(state.nature,state.terrain,seen):
 		return false
-	for pos in state.active:
-		if not seen.has(pos):
-			return false
 	for key in FIXED:
 		if not valid_fields(world.get_node(key), key, state.get(key)):
 			return false
