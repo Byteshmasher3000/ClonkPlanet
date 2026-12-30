@@ -173,12 +173,16 @@ func run():
 	assert(water.add_water(p.x,p.y-1))
 	assert(n.moving.has(p))
 	n.simulate()
+	while not n.pending_fluids.is_empty():
+		n.continue_fluids()
 	assert(not n.fluids.has(p) and terrain.get_terrain_material(p.x,p.y)==terrain.MaterialType.STEIN)
 	var oil := Vector2i(260,110)
 	n.fluids[oil] = n.OIL
 	n.register_fluid(oil)
 	assert(water.add_water(oil.x,oil.y-1))
 	n.simulate()
+	while not n.pending_fluids.is_empty():
+		n.continue_fluids()
 	assert(n.fluids[oil+Vector2i.UP] == n.OIL and water.has_water(oil.x,oil.y))
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	assert(depot.change_stock(goods.SAND, 1))
@@ -186,10 +190,16 @@ func run():
 	for i in 16:
 		n.fluids[source + Vector2i(i,0)] = n.LAVA
 	assert(player.use_bucket(source))
+	# Auch bei bereits ruhenden Seen mitten im Durchgang speichern.
+	for cell in n.fluids:
+		n.moving[cell] = true
+	n.simulate(0)
+	assert(not n.pending_fluids.is_empty())
 	var state = SaveManager.Snapshot.capture(get_parent())
 	n.hour = 8.0
 	n.fluids.clear()
 	assert(SaveManager.Snapshot.restore(get_parent(),state))
+	assert(n.pending_fluids.is_empty())
 	assert(n.snapshot() == state.nature)
 	assert(player.carried_item.item_type == goods.LAVAEIMER)
 	depot = get_tree().get_first_node_in_group("warehouses")

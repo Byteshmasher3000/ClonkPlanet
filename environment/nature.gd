@@ -14,6 +14,19 @@ var tick := 0.0
 var step := 0
 var fluids := {}
 var moving := {}
+# Acht Physiktakte pro Naturschritt bei 60 Hz. Neue Bewegungen gehören
+# immer zum nächsten Durchgang, auch wenn der aktuelle mehrere Takte dauert.
+const FLUID_BUDGET_USEC := 4000
+const FLUID_BATCH_SIZE := 32
+var pending_fluids := {}
+var fluid_step := 0
+var deferred_steps := 0
+var fluid_batch: Array[Vector2i] = []
+const NEIGHBORS := [
+	Vector2i(-1,-1), Vector2i.LEFT, Vector2i(-1,1),
+	Vector2i.UP, Vector2i.ZERO, Vector2i.DOWN,
+	Vector2i(1,-1), Vector2i.RIGHT, Vector2i(1,1)
+]
 var frost_edges := {}
 var thermal_edges := {}
 var fluid_chunks := {}
@@ -112,6 +125,10 @@ func populate():
 			if p.y <= 680 and not water.has_water(p.x,p.y-1):
 				frost_edges[p] = true
 	moving.clear()
+	pending_fluids.clear()
+	fluid_batch.clear()
+	fluid_step = step
+	deferred_steps = 0
 	thermal_edges.clear()
 	fluid_chunks.clear()
 	fluid_cells.clear()
@@ -160,6 +177,7 @@ func populate():
 func erase_fluid(p: Vector2i):
 	fluids.erase(p)
 	moving.erase(p)
+	pending_fluids.erase(p)
 	thermal_edges.erase(p)
 	var key := Vector2i(p.x >> 6, p.y >> 6)
 	if fluid_cells.has(key):
@@ -173,26 +191,33 @@ func register_fluid(p: Vector2i):
 		fluid_cells[key] = {}
 	fluid_cells[key][p] = true
 	moving[p] = true
-	# Include a margin so changes across a chunk boundary also wake this cell.
-	fluid_chunks[key] = true
-	var low := Vector2i((p.x-1)>>6, (p.y-1)>>6)
-	var high := Vector2i((p.x+1)>>6, (p.y+1)>>6)
-	if low != high:
-		fluid_chunks[low] = true
-		fluid_chunks[high] = true
-		fluid_chunks[Vector2i(low.x,high.y)] = true
-		fluid_chunks[Vector2i(high.x,low.y)] = true
 	if fluids.get(p) == LAVA and not fluids.has(p+Vector2i.UP):
 		thermal_edges[p] = true
+	# Include a margin so changes across a chunk boundary also wake this cell.
+	fluid_chunks[key] = true
+	var x := p.x & 63
+	var y := p.y & 63
+	if x != 0 and x != 63 and y != 0 and y != 63:
+		return
+	var low := Vector2i((p.x-1)>>6, (p.y-1)>>6)
+	var high := Vector2i((p.x+1)>>6, (p.y+1)>>6)
+	fluid_chunks[low] = true
+	fluid_chunks[high] = true
+	fluid_chunks[Vector2i(low.x,high.y)] = true
+	fluid_chunks[Vector2i(high.x,low.y)] = true
+
+func move_fluid(p: Vector2i, q: Vector2i, kind: int):
+	erase_fluid(p)
+	fluids[q] = kind
+	register_fluid(q)
 
 func wake_fluids(p: Vector2i):
 	if not fluid_chunks.has(Vector2i(p.x>>6, p.y>>6)):
 		return
-	for x in range(p.x-1, p.x+2):
-		for y in range(p.y-1, p.y+2):
-			var q := Vector2i(x,y)
-			if fluids.has(q):
-				moving[q] = true
+	for offset: Vector2i in NEIGHBORS:
+		var q := p + offset
+		if fluids.has(q):
+			moving[q] = true
 	var below := p+Vector2i.DOWN
 	if fluids.get(below) == LAVA and not fluids.has(p):
 		thermal_edges[below] = true
@@ -378,7 +403,11 @@ func _exit_tree():
 
 func _physics_process(delta):
 	tick += delta
-	if tick < 0.12 or surface.is_empty():
+	if surface.is_empty():
+		return
+	if tick < 0.12:
+		if not pending_fluids.is_empty():
+			continue_fluids()
 		return
 	tick = 0
 	step += 1
@@ -390,8 +419,10 @@ func _physics_process(delta):
 		phase_changes()
 		for tree in get_tree().get_nodes_in_group("trees"):
 			tree.check_fire(self,water)
-	if not moving.is_empty():
+	if not pending_fluids.is_empty() or not moving.is_empty():
 		simulate()
+	else:
+		deferred_steps = 0
 	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
 		var x := clampi(int(player.position.x)+randi_range(-240,240),1,terrain.WIDTH-2)
 		if snowing(x):
@@ -496,12 +527,37 @@ func check_lava(actor):
 					actor.take_damage(30)
 					return
 
-func simulate():
-	var flow := FLOW if step % 2 else FLOW_LEFT
-	var wet: Dictionary = water.water_pixels
-	var batch := moving
+func simulate(budget_usec := FLUID_BUDGET_USEC):
+	if not pending_fluids.is_empty():
+		# Bei Überlast keine Bewegungsphase der Lava überspringen.
+		deferred_steps += 1
+		continue_fluids(budget_usec)
+		return
+	pending_fluids = moving
 	moving = {}
-	for p: Vector2i in batch:
+	fluid_step = step - deferred_steps
+	continue_fluids(budget_usec)
+
+func continue_fluids(budget_usec := FLUID_BUDGET_USEC):
+	var deadline := Time.get_ticks_usec() + budget_usec
+	while not pending_fluids.is_empty():
+		# Nur einen kleinen Ausschnitt kopieren. Terrainänderungen können
+		# während der Verarbeitung weitere Zellen aus der Warteliste löschen.
+		fluid_batch.clear()
+		for p: Vector2i in pending_fluids:
+			fluid_batch.append(p)
+			if fluid_batch.size() == FLUID_BATCH_SIZE:
+				break
+		process_fluid_batch()
+		if Time.get_ticks_usec() >= deadline:
+			break
+
+func process_fluid_batch():
+	var flow := FLOW if fluid_step % 2 else FLOW_LEFT
+	var wet: Dictionary = water.water_pixels
+	for p: Vector2i in fluid_batch:
+		if not pending_fluids.erase(p):
+			continue
 		var kind: int = fluids.get(p,0)
 		if not kind:
 			continue
@@ -519,15 +575,13 @@ func simulate():
 					break
 			if not fluids.has(p):
 				continue
-			if step % 3:
+			if fluid_step % 3:
 				moving[p] = true
 				continue
 		elif wet.has(p+Vector2i.UP):
 			var above: Vector2i = p+Vector2i.UP
 			water.remove_water(above.x,above.y)
-			erase_fluid(p)
-			fluids[above] = kind
-			register_fluid(above)
+			move_fluid(p,above,kind)
 			water.add_water(p.x,p.y)
 			continue
 		for d: Vector2i in flow:
@@ -536,9 +590,7 @@ func simulate():
 				continue
 			if d.y == 0 and not fluids.has(p+Vector2i.UP) and not water.can_flow_to(q+Vector2i.DOWN):
 				continue
-			erase_fluid(p)
-			fluids[q] = kind
-			register_fluid(q)
+			move_fluid(p,q,kind)
 			wake_fluids(p)
 			water.activate_incoming(p)
 			break

@@ -121,9 +121,25 @@ func _ready():
 				nature.fluids[cell] = kind
 				nature.register_fluid(cell)
 		start = Time.get_ticks_usec()
+		var worst_slice := 0
+		var max_slices := 0
 		for i in 12:
 			nature.step = i+1
-			nature.simulate()
+			var slices := 0
+			var remaining := nature.moving.size()
+			while remaining > 0:
+				var stamp := Time.get_ticks_usec()
+				if slices == 0:
+					nature.simulate()
+				else:
+					nature.continue_fluids()
+				worst_slice = maxi(worst_slice,Time.get_ticks_usec()-stamp)
+				assert(nature.pending_fluids.size() < remaining)
+				remaining = nature.pending_fluids.size()
+				slices += 1
+				assert(nature.fluids.size() == 6000)
+			max_slices = maxi(max_slices,slices)
+		print("max_slice_us=",worst_slice," max_slices=",max_slices)
 		print("fluid=",kind," steps_us=",Time.get_ticks_usec()-start)
 		assert(nature.fluids.size() == 6000)
 		var bottom := 1033 if kind == nature.LAVA else 1041
@@ -133,6 +149,48 @@ func _ready():
 			assert(not water.water_pixels.has(cell))
 			nature.erase_fluid(cell)
 		assert(nature.moving.is_empty() and nature.fluid_cells.is_empty())
+	# Gleiche Startlage, einmal am Stück und einmal in kleinsten Paketen.
+	var reference := {}
+	for budget in [1000000, 0]:
+		for x in range(2120,2200):
+			var point := Vector2i(x,127)
+			nature.fluids[point] = nature.LAVA if x % 2 else nature.OIL
+			nature.register_fluid(point)
+		nature.step = 3
+		nature.simulate(budget)
+		if budget == 0:
+			assert(not nature.pending_fluids.is_empty())
+			nature.step = 4
+		while not nature.pending_fluids.is_empty():
+			nature.continue_fluids(budget)
+		assert(nature.fluids.size() == 80)
+		if budget == 0:
+			assert(nature.fluids == reference)
+		else:
+			reference = nature.fluids.duplicate()
+		for point in nature.fluids.keys():
+			assert(point.y == 128)
+			nature.erase_fluid(point)
+	# Entnommene Zellen dürfen bei Wiederbefüllung nicht im alten Paket fließen.
+	for x in range(2200,2280):
+		var point := Vector2i(x,200)
+		nature.fluids[point] = nature.OIL
+		nature.register_fluid(point)
+	nature.step = 5
+	nature.simulate(0)
+	var replaced := Vector2i(2279,200)
+	assert(nature.pending_fluids.has(replaced))
+	nature.erase_fluid(replaced)
+	nature.fluids[replaced] = nature.OIL
+	nature.register_fluid(replaced)
+	nature.step = 6
+	nature.simulate(0)
+	while not nature.pending_fluids.is_empty():
+		nature.continue_fluids()
+	assert(nature.fluids.has(replaced) and nature.fluids.size() == 80)
+	nature.step = 7
+	nature.simulate()
+	assert(nature.fluid_step == 6)
 	print("PASS water_perf")
 	nature.atmosphere.free()
 	nature.caves.free()
