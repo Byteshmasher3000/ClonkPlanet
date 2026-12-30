@@ -12,6 +12,8 @@ var day := -1
 var completed := 0
 var offers := {}
 var orders := []
+const PERIOD := 3
+var regions := {}
 
 func sync(world):
 	var nature = world.get_node("Nature")
@@ -24,6 +26,7 @@ func sync(world):
 	day = today
 	offers.clear()
 	orders.clear()
+	regions.clear()
 	var rng := Worlds.generator(world.terrain.map_seed,world.terrain.profile,90+day)
 	for id in BASE:
 		var price := maxi(1,roundi(BASE[id]*rng.randf_range(0.76,1.24)))
@@ -45,12 +48,59 @@ func restore(data: Dictionary):
 	completed = data.get("completed",0)
 	offers.clear()
 	orders.clear()
+	regions.clear()
+
+# Ein regionaler Trend gilt drei Tage. Tagespreise und Aufträge bleiben weltweit
+# reproduzierbar, unabhängig von der Reihenfolge der besuchten Markthallen.
+func region(post) -> Dictionary:
+	if regions.has(post.zone):
+		return regions[post.zone]
+	var terrain = post.town.world.terrain
+	var period := floori(float(day)/PERIOD)
+	var rng := Worlds.generator(terrain.map_seed,terrain.profile,40000+period*4+post.zone)
+	var local_goods: Array = post.exports.duplicate()
+	var sought: Array = post.imports.duplicate()
+	var other := BASE.keys().filter(func(id): return id not in local_goods and id not in sought)
+	var start := posmod(terrain.map_seed+post.zone*5+period,other.size())
+	local_goods.append(other[start])
+	sought.append(other[(start+3)%other.size()])
+	var rates := {}
+	for id in BASE:
+		var factor := rng.randf_range(0.86,1.14)
+		if id in local_goods:
+			factor = rng.randf_range(0.76,0.84)
+		elif id in sought:
+			factor = rng.randf_range(1.30,1.48)
+		rates[id] = factor
+	regions[post.zone] = {goods=local_goods,wanted=sought,rates=rates}
+	return regions[post.zone]
 
 func quote(post, id: int) -> Dictionary:
 	var offer = offers[id]
 	if not post.is_in_group("town_shops"):
 		return offer
-	return {sell=offer.sell,buy=maxi(offer.sell,post.price(id,offer.buy))}
+	var factor: float = region(post).rates[id]
+	# Handelsposten neben einer Stadt dürfen keine Endlosschleife für Münzen bilden.
+	var sell := clampi(roundi(offer.sell*factor),1,offer.buy)
+	var asking := roundi(offer.buy*factor)
+	if id in post.exports:
+		# Platz für den vollen Vertragsrabatt lassen, auch bei günstigen Ortswaren.
+		asking = maxi(asking,roundi(offer.sell*1.25))
+	var buy: int = maxi(offer.sell,post.price(id,asking))
+	return {sell=sell,buy=maxi(sell+1,buy)}
+
+func best_route(post, id: int, buy: int) -> Dictionary:
+	var best := {}
+	for other in post.town.houses:
+		if other == post or not other.shop or not other.visible:
+			continue
+		var profit: int = quote(other,id).sell - buy
+		if profit > best.get("profit",0):
+			best = {profit=profit,town=other.town.TOWNS[other.zone],direction="←" if other.position.x < post.position.x else "→"}
+	return best
+
+func reward(post, job: Dictionary) -> int:
+	return maxi(job.reward,ceili(quote(post,job.id).sell*job.amount*1.25))
 
 func transact(post, quoted_day: int, action: String, key: int) -> String:
 	if not is_instance_valid(post) or post.is_queued_for_deletion():
@@ -75,9 +125,10 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 		completed |= 1<<key
 		if post.is_in_group("town_shops"):
 			world.population.relations[post.zone] = maxi(1,world.population.relations[post.zone])
-		coins += job.reward
-		world.get_node("HUD").journal.earned += job.reward
-		return "Geliefert · +%d Münzen" % job.reward
+		var payout := reward(post,job)
+		coins += payout
+		world.get_node("HUD").journal.earned += payout
+		return "Geliefert · +%d Münzen" % payout
 	if not offers.has(key):
 		return "Ware nicht verfügbar"
 	var price = quote(post,key)

@@ -777,7 +777,8 @@ func create_market():
 		child.queue_free()
 	var entries: Array = range(market.orders.size()) if orders_open else market.offers.keys()
 	if interior.visible and not orders_open:
-		var goods: Array = player.inside.SPECIALS[player.inside.style]
+		var region = market.region(player.inside)
+		var goods: Array = region.goods + region.wanted
 		for id in goods:
 			entries.erase(id)
 		entries = goods + entries
@@ -803,6 +804,17 @@ func create_market():
 				b.custom_minimum_size.x = 115
 				b.add_theme_font_size_override("font_size",14)
 			entry.sell.add_theme_color_override("font_color",hud.MINT)
+			if interior.visible:
+				var local = market.region(player.inside)
+				if id in local.goods:
+					entry.tag = "Angebot"
+					entry.buy.add_theme_color_override("font_color",hud.GOLD)
+				elif id in local.wanted:
+					entry.tag = "Gesucht"
+					entry.sell.add_theme_color_override("font_color",hud.GOLD)
+				var route = market.best_route(player.inside,id,offer.buy)
+				if not route.is_empty():
+					entry.route = "%s %s  +%d" % [route.direction,route.town,route.profit]
 		trade_rows.append(entry)
 
 
@@ -817,9 +829,10 @@ func refresh_market():
 	var note := "Bestand aus Inventar und Lager · Kauf ins Inventar"
 	if interior.visible:
 		var rank: int = world.population.relations[player.inside.zone]
-		note = "%s · %s · %d %%" % [player.inside.RANKS[rank],player.inside.goods_text(),rank*10]
+		var hall = player.inside
+		note = "%s · %s · Trend noch %d T." % [hall.TYPES[hall.style],hall.RANKS[rank],market.PERIOD-market.day%market.PERIOD]
 	if orders_open:
-		note = "Lieferung bis 00:00 · 25 % Zuschlag, aufgerundet"
+		note = "Bis 00:00 · 25 % auf den höheren Orts- oder Tagespreis"
 	status.text = "●  %d Münzen     ·     Tag %d     ·     %02d:%02d\n%s" % [market.coins,market.day+1,int(nature.hour),int(nature.hour*60)%60,note if trade_message.is_empty() else trade_message]
 	if now < trade_tick:
 		return
@@ -831,15 +844,25 @@ func refresh_market():
 			var job = market.orders[row.key]
 			var done: bool = (market.completed & (1<<row.key)) != 0
 			row.info.text = "        %s\n        %s   %d / %d" % [market.CLIENTS[row.key],ITEMS[row.id],count,job.amount]
-			row.deliver.text = "Geliefert" if done else "Liefern · +%d" % job.reward
+			row.deliver.text = "Geliefert" if done else "Liefern · +%d" % market.reward(player.inside,job)
 			row.deliver.disabled = done or count < job.amount
 		else:
 			var price = market.quote(player.inside,row.id)
 			var change := roundi(100.0*price.sell/market.BASE[row.id])-100
 			row.info.text = "        %s\n        × %d    %+d %%" % [ITEMS[row.id],count,change]
 			row.info.tooltip_text = "Bestand und Abweichung vom Grundpreis"
+			if row.has("tag") or row.has("route"):
+				var tip: String = row.get("route",row.get("tag",""))
+				row.info.text = "        %s × %d\n        %s" % [ITEMS[row.id],count,tip]
+				row.info.tooltip_text = "%s · %+d %% zum Grundpreis" % [row.get("tag","Handelsware"),change]
+				if row.has("route"):
+					row.info.tooltip_text += "\nGewinn pro Stück bei Weiterverkauf heute"
+			row.buy.text = "Kaufen\n%d" % price.buy
+			row.sell.text = "Verkaufen\n%d" % price.sell
 			row.buy.disabled = market.coins < price.buy or player.slot_for(row.id) < 0
 			row.buy.tooltip_text = "Zu wenig Münzen" if market.coins < price.buy else ("Inventar voll" if row.buy.disabled else "Ein Stück kaufen")
+			if interior.visible and row.id in player.inside.exports:
+				row.buy.tooltip_text += "\nLokales Produkt · %d %% Rabatt" % (10*world.population.relations[player.inside.zone])
 			row.sell.disabled = count <= 0
 			row.sell.tooltip_text = "Kein Bestand" if count <= 0 else "Ein Stück aus Inventar oder Lager verkaufen"
 		row.info.add_theme_color_override("font_color",hud.INK if count else hud.MUTED)

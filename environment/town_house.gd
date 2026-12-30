@@ -4,6 +4,7 @@ const Materials = preload("res://gameplay/materials.gd")
 const GOODS = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const TYPES := ["Holzfällerdorf","Bergstadt","Handelsstadt","Bergfestung"]
 const SPECIALS := [[2,3],[6,9],[21,24],[0,4]]
+const DEMAND := [[9,11],[2,3,4],[1,20,5,23],[6,10,24,11]]
 const GIFTS := [{0:3},{2:3},{3:4},{6:2}]
 const RANKS := ["Neutral","Befreundet","Handelspartner"]
 const COLORS := [Color("#357666"),Color("#994437"),Color("#345687"),Color("#763b60")]
@@ -11,6 +12,8 @@ const COST := 20
 var town
 var zone: int
 var style: int
+var exports := []
+var imports := []
 var shop: bool
 var accent: Color
 var side: int
@@ -22,6 +25,15 @@ func setup(population, village: Vector2i, market: bool):
 	shop = market
 	var seed_id: int = town.world.terrain.map_seed
 	style = posmod(zone+hash(seed_id),4)
+	exports = SPECIALS[style].duplicate()
+	imports = DEMAND[style].duplicate()
+	if town.world.terrain.biome(village.x) == 2:
+		for id in [15,0]:
+			if id not in exports:
+				exports.append(id)
+		for id in [2,6]:
+			if id not in exports and id not in imports:
+				imports.append(id)
 	var rng := Worlds.generator(seed_id,town.world.terrain.profile,721+zone)
 	side = (1 if rng.randi()%2 else -1)*(1 if shop else -1)
 	height = (29 if shop else 37)+[0,4,10,7][style]+rng.randi_range(0,4)
@@ -54,7 +66,7 @@ func greeting() -> String:
 	return "Willkommen in %s! Die Markthalle liegt %s. %s" % [town.TOWNS[zone],where,advice[town.relations[zone]]]
 
 func price(id: int, base: int) -> int:
-	if id not in SPECIALS[style]:
+	if id not in exports:
 		return base
 	var percent: int = [0,10,20][town.relations[zone]]
 	return maxi(1,roundi(base*(100-percent)/100.0))
@@ -82,8 +94,8 @@ func council(rooms):
 	var id: int = GIFTS[style].keys()[0]
 	var amount: int = GIFTS[style][id]
 	var help := ["Spende Material oder erfülle hier einen Handelsauftrag.",
-		"10 % Rabatt vor Ort. Ein Abkommen erhöht ihn auf 20 %.",
-		"20 % Rabatt vor Ort und 8 statt 5 Münzen für 2 Brot."][rank] as String
+		"10 % auf lokale Produkte. Mit Abkommen sind es 20 %.",
+		"20 % auf lokale Produkte und 8 statt 5 Münzen für 2 Brot."][rank] as String
 	rooms.status.text = "%s · %s · %d Münzen\n%s\nSpezialitäten: %s" % [TYPES[style],RANKS[rank],market.coins,help,goods_text()]
 	var gift = rooms.keys[KEY_U]
 	gift.text = "Freundschaft geschlossen" if rank else "%s · %d %s spenden · Vorrat %d" % [Bindings.caption(KEY_U),amount,GOODS[id],stock.count(id)]

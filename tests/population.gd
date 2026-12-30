@@ -32,6 +32,7 @@ func run():
 	assert(population.houses.size() == population.villages.size()*2)
 	assert(population.get_children().filter(func(a): return a.role >= Walker.HARE).size() <= 14)
 	var market = population.houses[0]
+	check_prices(world,market)
 	var council = population.houses[1]
 	for house in population.houses:
 		if house.shop:
@@ -44,9 +45,12 @@ func run():
 	await preview("hall")
 	rooms.switch_market()
 	var job = world.market.orders[0]
+	var payout = world.market.reward(market,job)
+	var initial = world.market.coins
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	assert(depot.change_stock(job.id,job.amount))
 	rooms.trade_rows[0].deliver.pressed.emit()
+	assert(world.market.coins == initial+payout)
 	assert(population.relations[market.zone] == 1)
 	rooms.leave()
 	player.position = council.position
@@ -137,3 +141,59 @@ func run():
 	assert(population.get_children().filter(func(a): return a.role == Walker.MERCHANT).size()==1)
 	print("PASS population")
 	get_tree().quit()
+
+func check_prices(world,hall):
+	var economy = world.market
+	var nature = world.get_node("Nature")
+	var clock = nature.clock
+	economy.sync(world)
+	var saved = economy.snapshot()
+	var start = economy.region(hall).duplicate(true)
+	var routes := 0
+	var player = world.get_node("Player")
+	var journal = world.get_node("HUD").journal
+	var old_journal = journal.snapshot()
+	var origin = player.position
+	var tested := false
+	for shop in world.population.houses:
+		if not shop.shop:
+			continue
+		var local = economy.region(shop)
+		assert(local.goods[0] == shop.SPECIALS[shop.style][0])
+		for id in economy.BASE:
+			var offer = economy.quote(shop,id)
+			var standard = economy.offers[id]
+			assert(offer.sell < offer.buy and offer.sell <= standard.buy and offer.buy >= standard.sell)
+			if id in local.wanted:
+				assert(offer.sell >= standard.sell)
+			var route = economy.best_route(shop,id,offer.buy)
+			if not route.is_empty():
+				routes += 1
+				if not tested and offer.buy <= economy.coins:
+					var balance = economy.coins
+					player.position = shop.position
+					player.inside = shop
+					economy.transact(shop,economy.day,"buy",id)
+					assert(economy.coins == balance-offer.buy)
+					for destination in world.population.houses:
+						if destination.shop and world.population.TOWNS[destination.zone] == route.town:
+							player.position = destination.position
+							player.inside = destination
+							economy.transact(destination,economy.day,"sell",id)
+					assert(economy.coins == balance+route.profit)
+					player.inside = null
+					player.position = origin
+					tested = true
+	if world.population.villages.size() == 4:
+		assert(routes > 0 and tested)
+	journal.restore(old_journal)
+	nature.clock = nature.DAY
+	economy.sync(world)
+	assert(economy.region(hall) == start)
+	nature.clock = nature.DAY * economy.PERIOD
+	economy.sync(world)
+	assert(economy.region(hall).goods != start.goods)
+	nature.clock = clock
+	economy.restore(saved)
+	economy.sync(world)
+	assert(economy.region(hall) == start)
