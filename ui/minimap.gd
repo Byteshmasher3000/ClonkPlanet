@@ -83,6 +83,7 @@ func refresh(rows := RESOLUTION.y):
 	has_map = true
 
 var target_zoom := 0.0
+var redraw_in := 0.0
 
 func limit_zoom(value: float) -> float:
 	var ratio := get_viewport_rect().size / Vector2(terrain.WIDTH,terrain.HEIGHT)
@@ -100,8 +101,10 @@ func _process(delta):
 		if not camera or hud.rooms.active:
 			target_zoom = 0.0
 		else:
-			var value := lerpf(camera.zoom.x, target_zoom, 1.0 - exp(-18.0 * delta))
-			if absf(value - target_zoom) < 0.001:
+			# Gleichmäßige relative Vergrößerung in beiden Richtungen.
+			var weight := 1.0 - exp(-18.0 * minf(delta, 1.0/30.0))
+			var value := exp(lerpf(log(camera.zoom.x), log(target_zoom), weight))
+			if absf(value - target_zoom) < target_zoom * 0.001:
 				value = target_zoom
 				target_zoom = 0.0
 			camera.zoom = Vector2.ONE * value
@@ -111,8 +114,11 @@ func _process(delta):
 	if refresh_in <= 0 or next_row > 0:
 		if next_row == 0:
 			refresh_in = 1.0
-		refresh(10 if has_map else RESOLUTION.y)
-	queue_redraw()
+		refresh(5 if has_map else RESOLUTION.y)
+	redraw_in -= delta
+	if redraw_in <= 0.0 or target_zoom > 0.0:
+		redraw_in = 1.0/20.0
+		queue_redraw()
 
 func _draw():
 	var center := size * 0.5

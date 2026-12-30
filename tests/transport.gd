@@ -159,6 +159,21 @@ func run():
 	assert(hud.minimap.handle_key(KEY_PAGEUP) and camera.zoom.x > Worlds.DEFAULT_ZOOM)
 	assert(hud.minimap.handle_key(KEY_PAGEDOWN) and is_equal_approx(camera.zoom.x, Worlds.DEFAULT_ZOOM))
 	assert(hud.minimap.handle_key(KEY_HOME) and camera.zoom == Vector2.ONE * Worlds.DEFAULT_ZOOM)
+	# Auch nach einem langen Frame monoton zoomen und am Ziel anhalten.
+	for amount in [-30,30]:
+		hud.minimap.scroll_zoom(amount)
+		var goal: float = hud.minimap.limit_zoom(0.0 if amount < 0 else 10.0)
+		assert(is_equal_approx(hud.minimap.target_zoom,goal))
+		for i in 60:
+			var previous: float = camera.zoom.x
+			hud.minimap._process(0.15 if i == 0 else 1.0/60)
+			assert(camera.zoom.x >= minf(previous,goal) and camera.zoom.x <= maxf(previous,goal))
+			assert(camera.zoom.x == camera.zoom.y)
+			if i == 0:
+				assert(camera.zoom.x != goal)
+		assert(camera.zoom.x == goal and hud.minimap.target_zoom == 0.0)
+	hud.minimap.scroll_zoom(-1)
+	assert(hud.minimap.handle_key(KEY_HOME) and hud.minimap.target_zoom == 0.0)
 	var manager = world.get_node("BuildingManager")
 	player.selected_slot = 3
 	player.select_hand(-1)

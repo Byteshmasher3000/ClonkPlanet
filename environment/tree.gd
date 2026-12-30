@@ -31,6 +31,7 @@ var proportions := Vector2.ONE
 var trunk := Node2D.new()
 var foliage := Node2D.new()
 var foliage_season := -1
+var distant := false
 @onready var streaks = $Streaks
 
 @onready var world = get_parent()
@@ -54,25 +55,27 @@ func _ready():
 
 
 func check_fire(nature, water):
-	if is_cut or is_falling:
+	# Bei Niederschlag erlischt das Feuer unabhängig von den Nachbarzellen.
+	if is_cut or is_falling or nature.weather != 0:
 		burning = false
 		return
 	var root := Vector2i(position)
 	var hot := false
-	var wet: bool = nature.weather != 0
 	for x in range(-4,5):
 		for y in range(-16,1):
 			var p := root + Vector2i(x,y)
+			if water.water_pixels.has(p):
+				burning = false
+				return
 			hot = hot or nature.fluids.get(p) == nature.LAVA
-			wet = wet or water.water_pixels.has(p)
-	burning = (burning or hot) and not wet
+	burning = burning or hot
 	if burning:
 		health -= 1
 		if health <= 0:
 			burning = false
 			is_cut = true
 			nature.events.remember_tree(roundi(position.x))
-	queue_redraw()
+	# Sichtbare Bäume werden bereits in _process neu gezeichnet.
 
 func schedule_breeze(delay: float, strength: float):
 	if breeze_time < 4.0 or is_cut or is_falling or growth < 1.0:
@@ -221,7 +224,10 @@ func _draw():
 		crown += weather_angle()*0.55
 	var pivot := Vector2(0,-37)*size.y
 	foliage.transform = Transform2D(crown, size, 0, pivot.rotated(angle)-pivot.rotated(crown))
-	if foliage_season != nature.season():
+	var zoom := get_canvas_transform().x.length()
+	var overview := zoom < (0.85 if distant else 0.75)
+	if foliage_season != nature.season() or overview != distant:
+		distant = overview
 		foliage_season = nature.season()
 		foliage.queue_redraw()
 	draw_set_transform(Vector2.ZERO, angle, size)
@@ -389,6 +395,11 @@ func draw_deciduous():
 		if i < 4:
 			p.y += ((shape>>(i*4))%7)-3
 		var r := 10+((shape>>(i*3))%4)
+		if distant:
+			var radius := Vector2.ONE*(r+3)
+			foliage.draw_texture_rect(nature.sky.cloud_disc,Rect2(p-radius,2*radius),false,green.darkened(0.35))
+			foliage.draw_texture_rect(nature.sky.cloud_disc,Rect2(p-radius+Vector2(1,0),2*radius-Vector2(3,4)),false,green)
+			continue
 		foliage.draw_circle(p,r+1,green.darkened(0.38))
 		foliage.draw_circle(p+Vector2(-1,-2),r-1,green)
 		for j in 8:

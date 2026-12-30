@@ -94,6 +94,8 @@ func blended_color(x: int, palette: Array) -> Color:
 				return palette[biome(edge-1)].lerp(palette[biome(edge)],t)
 	return palette[biome(x)]
 
+var base_heights := PackedInt32Array()
+
 func configure_map():
 	soil_colors.resize(WIDTH)
 	grass_colors.resize(WIDTH)
@@ -110,6 +112,10 @@ func configure_map():
 	if profile in [Worlds.KNIGHTS,Worlds.WEST]:
 		for x in (Worlds.KEEPS if profile == Worlds.KNIGHTS else Worlds.MINES):
 			landmarks.append(x + (layout.randi_range(-42,42) if map_seed >= 0 else 0))
+	# Das ursprüngliche Felsprofil bleibt auch beim Graben unverändert.
+	base_heights.resize(WIDTH)
+	for x in WIDTH:
+		base_heights[x] = calculate_height(x)
 
 func biome(x: int) -> int:
 	match profile:
@@ -122,6 +128,11 @@ func biome(x: int) -> int:
 	return int(x >= 1000) + int(x >= 2200) + int(x >= 3040)
 
 func surface_height(x: int) -> int:
+	if x >= 0 and x < base_heights.size():
+		return base_heights[x]
+	return calculate_height(x)
+
+func calculate_height(x: int) -> int:
 	var t := float(x + variation)
 	match profile:
 		Worlds.SNOW:

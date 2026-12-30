@@ -713,10 +713,11 @@ func draw_flock(home: Vector2, view: Rect2):
 
 
 func draw_meadow(view: Rect2):
-	var start := maxi(0,floori(view.position.x/7)*7)
+	var stride := 14 if get_canvas_transform().x.length() < 0.8 else 7
+	var start := maxi(0,floori(view.position.x/stride)*stride)
 	var blades := PackedVector2Array()
 	var colors := PackedColorArray()
-	for x in range(start,mini(surface.size(),ceili(view.end.x)),7):
+	for x in range(start,mini(surface.size(),ceili(view.end.x)),stride):
 		var y := surface[x]
 		if y > 780 or y < view.position.y or y > view.end.y or water.has_water(x,y-1):
 			continue

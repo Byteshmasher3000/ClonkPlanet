@@ -221,6 +221,14 @@ func _draw():
 	for point in fossils:
 		if view.grow(20).has_point(point):
 			draw_fossil(point)
+	# In der Ferne die bekannten Standorte nutzen, statt alle Höhlenkanten
+	# erneut zu suchen. Die Umgebung der Spielfigur bleibt detailliert.
+	if get_canvas_transform().x.length() < 0.8:
+		var detail := Rect2(nature.player.position-Vector2(640,360),Vector2(1280,720))
+		draw_distant_plants(view,detail.grow(32),built)
+		view = view.intersection(detail)
+		if not view.has_area() or view.end.y < 680:
+			return
 	var data: PackedByteArray = terrain.materials
 	var width: int = terrain.WIDTH
 	var first := maxi(672, floori((view.position.y-64)/16)*16)
@@ -275,6 +283,24 @@ func _draw():
 				4:
 					if value%5 == 0:
 						dripstone(p, -1, h, value)
+
+func draw_distant_plants(view: Rect2, detail: Rect2, built: Array[Rect2]):
+	for cell: Vector2i in plants:
+		var p := Vector2(cell)
+		if not view.has_point(p) or detail.has_point(p) or built.any(func(area): return area.has_point(p)):
+			continue
+		if terrain.is_solid(cell.x,cell.y-1) or nature.water.has_water(cell.x,cell.y-3):
+			continue
+		var code := hash(Vector3i(cell.x,cell.y,terrain.map_seed))
+		if region_at(cell.x,cell.y) == 0:
+			var tint: Color = GEMS[(code >> 5)%GEMS.size()]
+			var tip := p-Vector2(0,7+code%16)
+			draw_line(p,tip,tint,4)
+			draw_line(p,tip.lerp(p,0.3)+Vector2(5,0),tint.lightened(0.35),2)
+		else:
+			var cap: Color = [Color("#56f4e3"),Color("#ff8077"),Color("#bc91ff")][(code>>3)%3]
+			draw_line(p,p+Vector2.UP*10,Color("#ffe7c0"),2)
+			draw_texture_rect(nature.sky.cloud_disc,Rect2(p-Vector2(8,16),Vector2(16,8)),false,cap)
 
 func draw_chamber(center: Vector2i):
 	var chest := center+Treasure.CHEST

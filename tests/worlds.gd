@@ -19,6 +19,8 @@ func run():
 		var t = world.get_node("Terrain")
 		var player = world.get_node("Player")
 		assert(t.profile == id and not player.collides(player.position))
+		for x in range(0,t.WIDTH,37):
+			assert(t.surface_height(x) == t.calculate_height(x))
 		assert(get_tree().get_nodes_in_group("buildings").size() == 2)
 		for group in ["warehouses","workshops"]:
 			assert(get_tree().get_nodes_in_group(group).size() == 1)

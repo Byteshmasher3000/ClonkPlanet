@@ -18,6 +18,10 @@ func _ready():
 	disc.gradient = gradient
 	cloud_disc = disc
 
+func disc_at(center: Vector2, radius: float, color: Color):
+	var half_size := Vector2.ONE * radius
+	draw_texture_rect(cloud_disc, Rect2(center-half_size,half_size*2),false,color)
+
 func _draw():
 	if nature.surface.is_empty():
 		return
@@ -54,7 +58,7 @@ func _draw():
 	if sun < 1:
 		for i in 87:
 			var star := start+size*Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64))
-			draw_circle(star,0.85,Color(1,1,1,1-sun))
+			disc_at(star,0.85,Color(1,1,1,1-sun))
 	var arc := fposmod(nature.hour-6,12)/12
 	var orb := start+size*Vector2(0.14+0.72*arc,0.39-0.21*sin(arc*PI))
 	var scale_factor := clampf(size.y / 360.0, 0.65, 2.4)
@@ -65,7 +69,7 @@ func _draw():
 	water.set_shader_parameter("sky_light",Vector4(orb.x,radius,storm,dusk))
 	water.set_shader_parameter("reflection",glow)
 	for i in range(18, 0, -1):
-		draw_circle(orb, radius * (1 + i * 0.26), Color(glow, (0.055 - i*0.0025)*(1-storm)))
+		disc_at(orb, radius * (1 + i * 0.26), Color(glow, (0.055 - i*0.0025)*(1-storm)))
 	draw_circle(orb, radius, glow.lerp(top, storm), true, -1, true)
 	var core := Color("#fffde2") if daytime else Color("#e8faff")
 	draw_circle(orb + Vector2.UP * radius * 0.06, radius * 0.89, core.lerp(top, storm), true, -1, true)
@@ -84,10 +88,14 @@ func _draw():
 			draw_cloud(start + Vector2(x - 120*scale_factor, y), zoom, id, shade, light)
 	draw_horizon(screen,bottom,sun,storm)
 	for layer in 2:
+		var baseline := size.y*(0.52+layer*0.12)
+		if start.y+baseline-25 >= 800:
+			break
 		var points := PackedVector2Array()
-		for x in range(-10,int(size.x)+12,8):
+		var spacing := maxi(8,ceili(6.0/get_canvas_transform().x.length()))
+		for x in range(-10,int(size.x)+spacing+10,spacing):
 			var t := x+start.x*(0.12+0.16*layer)
-			var y := size.y*(0.52+layer*0.12)+sin(t*0.024)*18+sin(t*0.053)*7
+			var y := baseline+sin(t*0.024)*18+sin(t*0.053)*7
 			points.append(start+Vector2(x,y))
 		points.append(screen.end+Vector2(12,1))
 		points.append(Vector2(start.x-10,screen.end.y+1))
@@ -114,14 +122,15 @@ func _draw():
 		draw_precipitation(screen,time)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	var banks: Array = nature.generator.banks.filter(func(r): return r.position.x < right and r.end.x > left)
-	for x in range(left,right,3):
+	var stride := 6 if get_canvas_transform().x.length() < 0.8 else 3
+	for x in range(floori(float(left)/stride)*stride,right,stride):
 		var y: int = nature.terrain.surface_height(x)+9
 		for bank in banks:
 			if x >= bank.position.x and x < bank.end.x:
 				y = maxi(y, mini(nature.surface[x], bank.position.y)+9)
 				break
 		if y < screen.end.y:
-			draw_rect(Rect2(x,y,3,screen.end.y-y+1),Color("#352c39"))
+			draw_rect(Rect2(x,y,stride,screen.end.y-y+1),Color("#352c39"))
 	if screen.end.y > 800:
 		draw_cavern(screen)
 
@@ -147,12 +156,15 @@ func draw_horizon(screen: Rect2, haze: Color, sun: float, storm: float):
 			draw_colored_polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
 
 func draw_treeline(screen: Rect2, haze: Color):
-	if nature.terrain.profile in [Worlds.DESERT,Worlds.WEST,Worlds.OCEAN]:
+	# Unterhalb der Felsabdeckung ist die ganze Silhouette verdeckt.
+	if screen.position.y + screen.size.y*0.59 - 64 >= 800 or nature.terrain.profile in [Worlds.DESERT,Worlds.WEST,Worlds.OCEAN]:
 		return
 	var shade := haze.lerp(Color("#163e49"),0.72)
-	if nature.season() == 2:
+	var season: int = nature.season()
+	if season == 2:
 		shade = shade.lerp(Color("#945732"),0.48)
 	var shift := screen.position.x*0.46
+	var distant := get_canvas_transform().x.length() < 0.8
 	for j in range(floori(shift/13)-1,ceili((screen.size.x+shift)/13)+1):
 		var code := hash(Vector2i(j,nature.terrain.map_seed))
 		var x := j*13 - shift
@@ -162,10 +174,16 @@ func draw_treeline(screen: Rect2, haze: Color):
 		draw_rect(Rect2(foot-Vector2(7,0),Vector2(14,maxf(0,screen.size.y-y))),shade)
 		var crown := foot+Vector2((code>>6)%7-3,0)
 		var ink := shade.lerp(haze,0.04*((code>>4)%3))
-		if code%4 == 0 and nature.season() != 3:
-			draw_circle(crown+Vector2(0,-h*0.4),h*0.42,ink)
-			draw_circle(crown+Vector2(6,-h*0.32),h*0.34,ink)
-			draw_circle(crown+Vector2(-5,-h*0.24),h*0.36,ink)
+		if distant:
+			if code%4 == 0 and season != 3:
+				disc_at(crown+Vector2(0,-h*0.36),h*0.45,ink)
+			else:
+				draw_primitive([crown+Vector2(0,-h),crown+Vector2(11,2),crown+Vector2(-11,2)],[ink],[])
+			continue
+		if code%4 == 0 and season != 3:
+			disc_at(crown+Vector2(0,-h*0.4),h*0.42,ink)
+			disc_at(crown+Vector2(6,-h*0.32),h*0.34,ink)
+			disc_at(crown+Vector2(-5,-h*0.24),h*0.36,ink)
 		else:
 			var width := 7.0+(code>>8)%6
 			var outline := PackedVector2Array([crown+Vector2(0,-h)])
@@ -187,6 +205,10 @@ func draw_cavern(screen: Rect2):
 	var base := Color("#352c39").lerp(Color("#27394d").lerp(Color("#462634"),depth),fade)
 	var top := maxf(screen.position.y,800)
 	draw_rect(Rect2(screen.position.x,top,screen.size.x,screen.end.y-top),base)
+	# Ohne Kontrast sind die Felsrippen exakt gleichfarbig wie der Hintergrund.
+	if fade == 0.0:
+		return
+	var segments := 6 if get_canvas_transform().x.length() < 0.8 else 16
 	for layer in 2:
 		var shift := screen.position * (0.78-layer*0.26)
 		var shade := base.darkened((0.26+layer*0.23)*fade)
@@ -210,8 +232,8 @@ func draw_cavern(screen: Rect2):
 				var left := PackedVector2Array()
 				var right := PackedVector2Array()
 				var ridge := PackedVector2Array()
-				for k in 17:
-					var t := k/16.0
+				for k in segments+1:
+					var t := float(k)/segments
 					var point := a.lerp(b,t)
 					var phase := point.y-shift.y
 					var noise := sin(phase*0.19+i)+0.4*sin(phase*0.57)
@@ -239,15 +261,22 @@ func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Colo
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func draw_precipitation(view: Rect2, time: float):
-	var density := clampf(view.get_area()/225000.0,0.65,2.0)
+	var density := clampf(view.get_area()/225000.0,0.65,1.6)
 	var count := roundi(density * (250 if nature.weather == 1 else 460)*minf(nature.wind,1))
 	var breeze: float = nature.wind_at(view.get_center().x)
 	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
 	var snow_by_biome := {}
+	var rain := PackedVector2Array()
+	var colors := PackedColorArray()
+	var direction := Vector2(-0.15-0.12*breeze,1)
+	# Feste Periode statt Modulo mit der gerade wechselnden Sichtweite.
+	# Die Kamera verschiebt den Niederschlag, der Zoom würfelt ihn nicht neu.
+	var center := view.get_center()
+	var drift_time: float = time*0.06+nature.cloud_drift*0.09
 	for i in count:
 		var depth := fposmod(i*0.75488,1.0)
-		var drift: float = (time*0.06+nature.cloud_drift*0.09)*lerpf(140,310,depth)
-		var x := view.position.x + fposmod(i*97.33-drift-view.position.x,view.size.x)
+		var drift := drift_time*lerpf(140,310,depth)
+		var x := view.position.x + view.size.x*fposmod(i*0.618034-(drift+center.x)/960.0,1.0)
 		if x < 0 or x >= nature.surface.size():
 			continue
 		var biome: int = nature.terrain.biome(int(x))
@@ -255,12 +284,16 @@ func draw_precipitation(view: Rect2, time: float):
 			snow_by_biome[biome] = nature.snowing(int(x))
 		var snow: bool = snow_by_biome[biome]
 		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
-		var y := view.position.y + fposmod(i*i*11.31 + time*speed-view.position.y,view.size.y)
+		var y := view.position.y + view.size.y*fposmod(i*i*0.020947+(time*speed-center.y)/540.0,1.0)
 		if y >= nature.surface[int(x)]:
 			continue
 		if snow:
-			draw_circle(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))
+			disc_at(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))
 		else:
-			var tail := Vector2(-0.15-0.12*breeze,1) * (4+7*depth)
-			draw_line(Vector2(x,y),Vector2(x,y)+tail,Color(0.78,0.9,1,0.23+depth*0.52),0.7+depth*0.6)
+			var drop := Vector2(x,y)
+			rain.append(drop)
+			rain.append(drop+direction*(4+7*depth))
+			colors.append(Color(0.78,0.9,1,0.23+depth*0.52))
+	if not rain.is_empty():
+		draw_multiline_colors(rain,colors,1.0)
 
