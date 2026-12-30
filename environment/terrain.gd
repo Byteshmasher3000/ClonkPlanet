@@ -37,6 +37,7 @@ var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
 var dirty_chunks: Dictionary = {}
 var ore_bounds: Array[Rect2i] = []
+var mineral_shades := {}
 
 # Die initiale Weltgenerierung soll keine Millionen Signale ausloesen.
 var track_terrain_changes := false
@@ -157,6 +158,7 @@ func soil_tile(top: int) -> Image:
 
 func generate_terrain(screen = null):
 	configure_map()
+	mineral_shades.clear()
 	var tiles := {}
 	if not chunk_images.is_empty():
 		for top in [768,3072,3840]:
@@ -180,22 +182,20 @@ func generate_terrain(screen = null):
 			var edge := 6*sin(x*0.093)+3*sin(x*0.28)
 			sand_depth = roundi(60*smoothstep(2130,2310,x+edge)*(1-smoothstep(2890,3050,x+edge)))
 			snow_depth = roundi(30*smoothstep(3015,3150,x+edge)*(1-smoothstep(4140,4320,x+edge)))
-		# Luft ist bereits transparent und hat die Material-ID null.
-		for y in range(surface,768):
-			var layer := MaterialType.GRAS if y < surface+5 else MaterialType.ERDE
-			if profile == Worlds.WEST and y < surface + 6:
-				layer = MaterialType.SAND
-			elif profile == Worlds.OCEAN and surface >= Worlds.SEA_LEVEL-10 and y < surface+12:
-				layer = MaterialType.SAND
-			elif profile == Worlds.DESERT and y < surface+88:
-				layer = MaterialType.SAND
-			elif y < surface + snow_depth:
-				layer = MaterialType.SCHNEE
-			elif y < surface + sand_depth:
-				layer = MaterialType.SAND
-			set_terrain_material(x,y,layer)
-		for y in range(HEIGHT-44,HEIGHT):
-			set_terrain_material(x,y,MaterialType.STEIN)
+		if profile == Worlds.WEST:
+			sand_depth = 6
+		elif profile == Worlds.OCEAN and surface >= Worlds.SEA_LEVEL-10:
+			sand_depth = 12
+		elif profile == Worlds.DESERT:
+			sand_depth = 88
+		var snow_end := surface + snow_depth
+		var sand_end := maxi(snow_end, surface + sand_depth)
+		var grass_end := maxi(sand_end, surface + 5)
+		generate_column(x, surface, snow_end, MaterialType.SCHNEE)
+		generate_column(x, snow_end, sand_end, MaterialType.SAND)
+		generate_column(x, sand_end, grass_end, MaterialType.GRAS)
+		generate_column(x, grass_end, 768, MaterialType.ERDE)
+		generate_column(x, HEIGHT-44, HEIGHT, MaterialType.STEIN)
 
 	# Erzstufen relativ zur örtlichen Oberfläche. Stein bleibt in allen Tiefen.
 	ore_bounds.clear()
@@ -355,8 +355,7 @@ func place_deposit(material: int, shallow := false, extension := false):
 					set_terrain_material(x+dx,edge-side*k,material)
 				continue
 			last_branch = 0
-			for py in range(mid - half, mid + half + 1):
-				set_terrain_material(x + dx, py, material)
+			generate_column(x + dx, mid - half, mid + half + 1, material)
 		if joined:
 			trim_contact(partner,signi(x-partner.get_center().x))
 		return
@@ -400,7 +399,94 @@ func fits_stratum(material: int, bounds: Rect2i) -> bool:
 			return false
 	return true
 
+# Nur für die Erzeugung vor Spielbeginn. Bild und Änderungsmarkierung
+# werden einmal pro Chunk statt für jeden einzelnen Pixel nachgeschlagen.
+func generate_column(x: int, top: int, bottom: int, material: int):
+	if x < 0 or x >= WIDTH or bottom <= top:
+		return
+	var y := maxi(0, top)
+	bottom = mini(HEIGHT, bottom)
+	if chunk_images.is_empty():
+		for row in range(y, bottom):
+			materials[row*WIDTH+x] = material
+		return
+	var local_x := x % CHUNK_SIZE
+	# Bei Stein und Erzen hängt nur die Helligkeit vom Ort ab.
+	var shades: PackedColorArray = mineral_shades.get(material, PackedColorArray())
+	if shades.is_empty() and material not in [MaterialType.GRAS, MaterialType.SAND, MaterialType.SCHNEE, MaterialType.ERDE]:
+		var base := material_base_color(material, x, y)
+		for i in 256:
+			shades.append(shade_color(base, i))
+		mineral_shades[material] = shades
+	while y < bottom:
+		var key := Vector2i(x / CHUNK_SIZE, y / CHUNK_SIZE)
+		var image: Image = chunk_images[key]
+		dirty_chunks[key] = true
+		var end := mini(bottom, (key.y+1)*CHUNK_SIZE)
+		# Die Deckschicht wechselt bei y=680 die Farbe. Im Westen gibt
+		# es zusätzlich horizontale Streifen, deren Farbe pro Zeile variiert.
+		if y < 680:
+			end = mini(end, 680)
+		var base_color := material_base_color(material,x,y)
+		for row in range(y, end):
+			materials[row*WIDTH+x] = material
+			var brightness := hash(Vector3i(x,row,map_seed)) & 255
+			if profile == Worlds.WEST and material == MaterialType.ERDE:
+				base_color = material_base_color(material,x,row)
+			var color := shade_color(base_color, brightness) if shades.is_empty() else shades[brightness]
+			image.set_pixel(local_x, row % CHUNK_SIZE, color)
+		y = end
+
+
+# Überlappende Ellipsen räumen nur Erde aus. Fels und Erze unterbrechen
+# den transparenten Streifen, bereits leere Abschnitte brauchen kein Update.
+func carve_column(x: int, top: int, bottom: int):
+	if x < 0 or x >= WIDTH:
+		return
+	var y := maxi(0, top)
+	bottom = mini(HEIGHT, bottom)
+	if track_terrain_changes:
+		for row in range(y, bottom):
+			if materials[row*WIDTH+x] == MaterialType.ERDE:
+				set_terrain_material(x,row,MaterialType.LUFT)
+		return
+	while y < bottom:
+		var key := Vector2i(x / CHUNK_SIZE, y / CHUNK_SIZE)
+		var end := mini(bottom, (key.y+1)*CHUNK_SIZE)
+		var start := -1
+		for row in range(y, end):
+			var index := row*WIDTH+x
+			var material := materials[index]
+			if material == MaterialType.ERDE:
+				materials[index] = MaterialType.LUFT
+				if start < 0:
+					start = row
+			elif material != MaterialType.LUFT and start >= 0:
+				clear_strip(key, x, start, row)
+				start = -1
+		if start >= 0:
+			clear_strip(key, x, start, end)
+		y = end
+
+
+func clear_strip(key: Vector2i, x: int, start: int, end: int):
+	if not chunk_images.is_empty():
+		var image: Image = chunk_images[key]
+		image.fill_rect(Rect2i(x % CHUNK_SIZE, start % CHUNK_SIZE, 1, end-start), Color.TRANSPARENT)
+		dirty_chunks[key] = true
+
+
 func get_material_color(material: int, x := 0, y := 0) -> Color:
+	if material == MaterialType.LUFT:
+		return Color.TRANSPARENT
+	return shade_color(material_base_color(material,x,y), hash(Vector3i(x,y,map_seed)) & 255)
+
+func shade_color(color: Color, brightness: int) -> Color:
+	color = color * (0.85 + 0.3 * float(brightness) / 255.0)
+	color.a = 1.0
+	return color
+
+func material_base_color(material: int, x: int, y: int) -> Color:
 	var color: Color
 	match material:
 		MaterialType.LUFT:
@@ -443,8 +529,6 @@ func get_material_color(material: int, x := 0, y := 0) -> Color:
 			color = Color("#303238")
 		_:
 			return Color.MAGENTA
-	color = color * (0.85 + 0.3 * float(hash(Vector3i(x,y,map_seed)) & 255) / 255.0)
-	color.a = 1.0
 	return color
 
 func set_terrain_material(x: int, y: int, material: int):

@@ -28,8 +28,10 @@ func run():
 	var hud = $"../HUD"
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	assert(combat.peaceful)
-	var base := Vector2(1500,245)
-	for x in range(1150,1850):
+	# Die Verteidigung zwischen Startwerkstatt und erstem Dorf platzieren.
+	# Der frühere Aufbau bei x=1500 konnte zufällig ein Dorf überdecken.
+	var base := Vector2(810,245)
+	for x in range(int(base.x)-350,int(base.x)+350):
 		for y in range(245,510):
 			n.terrain.set_terrain_material(x,y,n.Ground.GRAS if y == 245 else n.Ground.ERDE)
 	for tree in get_tree().get_nodes_in_group("trees"):

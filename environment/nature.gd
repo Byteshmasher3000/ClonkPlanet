@@ -19,6 +19,7 @@ var thermal_edges := {}
 var fluid_chunks := {}
 var fluid_cells := {}
 const FLOW := [Vector2i.DOWN, Vector2i(1,1), Vector2i(-1,1), Vector2i.RIGHT, Vector2i.LEFT]
+const FLOW_LEFT := [Vector2i.DOWN, Vector2i(-1,1), Vector2i(1,1), Vector2i.LEFT, Vector2i.RIGHT]
 const CONTACT := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 var loose := {}
 var ice := {}
@@ -173,9 +174,14 @@ func register_fluid(p: Vector2i):
 	fluid_cells[key][p] = true
 	moving[p] = true
 	# Include a margin so changes across a chunk boundary also wake this cell.
-	for dx in [-1, 1]:
-		for dy in [-1, 1]:
-			fluid_chunks[Vector2i((p.x+dx)>>6, (p.y+dy)>>6)] = true
+	fluid_chunks[key] = true
+	var low := Vector2i((p.x-1)>>6, (p.y-1)>>6)
+	var high := Vector2i((p.x+1)>>6, (p.y+1)>>6)
+	if low != high:
+		fluid_chunks[low] = true
+		fluid_chunks[high] = true
+		fluid_chunks[Vector2i(low.x,high.y)] = true
+		fluid_chunks[Vector2i(high.x,low.y)] = true
 	if fluids.get(p) == LAVA and not fluids.has(p+Vector2i.UP):
 		thermal_edges[p] = true
 
@@ -491,19 +497,23 @@ func check_lava(actor):
 					return
 
 func simulate():
-	var direction := 1 if step % 2 else -1
+	var flow := FLOW if step % 2 else FLOW_LEFT
+	var wet: Dictionary = water.water_pixels
 	var batch := moving
 	moving = {}
-	for p in batch:
+	for p: Vector2i in batch:
 		var kind: int = fluids.get(p,0)
 		if not kind:
 			continue
 		if kind == LAVA:
-			for d in CONTACT:
-				var q: Vector2i = p+d
-				if terrain.get_terrain_material(q.x,q.y) in [Ground.SCHNEE, Ground.EIS]:
+			for d: Vector2i in CONTACT:
+				var q := p+d
+				if fluids.has(q):
+					continue
+				var material: int = terrain.get_terrain_material(q.x,q.y)
+				if material == Ground.SCHNEE or material == Ground.EIS:
 					thaw(q)
-				if water.water_pixels.has(q):
+				if wet.has(q):
 					water.remove_water(q.x,q.y)
 					terrain.set_terrain_material(p.x,p.y,terrain.MaterialType.STEIN)
 					break
@@ -512,7 +522,7 @@ func simulate():
 			if step % 3:
 				moving[p] = true
 				continue
-		elif water.water_pixels.has(p+Vector2i.UP):
+		elif wet.has(p+Vector2i.UP):
 			var above: Vector2i = p+Vector2i.UP
 			water.remove_water(above.x,above.y)
 			erase_fluid(p)
@@ -520,10 +530,9 @@ func simulate():
 			register_fluid(above)
 			water.add_water(p.x,p.y)
 			continue
-		for offset in FLOW:
-			var d := Vector2i(offset.x*direction, offset.y)
-			var q: Vector2i = p+d
-			if not water.can_flow_to(q):
+		for d: Vector2i in flow:
+			var q := p+d
+			if fluids.has(q) or wet.has(q) or not terrain.is_water_passable(q.x,q.y):
 				continue
 			if d.y == 0 and not fluids.has(p+Vector2i.UP) and not water.can_flow_to(q+Vector2i.DOWN):
 				continue

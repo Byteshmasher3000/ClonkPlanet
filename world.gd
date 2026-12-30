@@ -115,8 +115,10 @@ func spawn_item(type: int, spawn_pos: Vector2, start_velocity: Vector2 = Vector2
 func find_surface(x: int) -> int:
 	if x < 0 or x >= terrain.WIDTH:
 		return -1
+	var data: PackedByteArray = terrain.materials
+	var width: int = terrain.WIDTH
 	for y in range(terrain.HEIGHT):
-		if terrain.is_solid(x, y):
+		if data[y * width + x] != 0:
 			return y
 	return -1
 

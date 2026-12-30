@@ -459,11 +459,9 @@ func try_dive(path: PackedVector2Array, isolated := false) -> bool:
 				roof = a.y - 6
 			elif absi(x-b.x) <= 17:
 				roof = b.y - 6
-			for y in range(roof, mid + radius):
-				if terrain.get_terrain_material(x,y) == terrain.MaterialType.ERDE:
-					terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
-				if y >= level:
-					water.add_water(x,y,false)
+			terrain.carve_column(x, roof, mid + radius)
+			for y in range(maxi(roof, level), mid + radius):
+				water.add_water(x,y,false)
 		if isolated:
 			carve(a, 47, 28)
 			carve(b, 47, 28)
@@ -504,10 +502,7 @@ func sealed(p: Vector2i) -> bool:
 func carve(center: Vector2i, rx: int, ry: int):
 	for dx in range(-rx,rx+1):
 		var h := roundi(ry * sqrt(1.0 - pow(float(dx)/rx,2)))
-		for y in range(center.y-h,center.y+h+1):
-			var x := center.x + dx
-			if terrain.get_terrain_material(x,y) == terrain.MaterialType.ERDE:
-				terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
+		terrain.carve_column(center.x + dx, center.y-h, center.y+h+1)
 
 # Elliptische Hoehle ausheben
 func create_underground_cavity(

@@ -95,6 +95,44 @@ func _ready():
 	assert(not water.active_pixels.has(side))
 	water.add_water(side.x,side.y-1)
 	assert(water.active_pixels.has(side))
+	# Ohne höheres Reservoir ruht die Oberfläche. Eine Lücke im Schacht
+	# muss auch an beiden Rändern der Drucksuche den Ausgleich verhindern.
+	var flat := Vector2i(2500,1200)
+	for x in range(flat.x-48,flat.x+49):
+		for y in range(flat.y,flat.y+13):
+			water.add_water(x,y,false)
+	start = Time.get_ticks_usec()
+	for i in 200:
+		assert(water.pressure_source(flat) == flat)
+	print("pressure_us=",Time.get_ticks_usec()-start)
+	for dx in [-48,48]:
+		var source := flat + Vector2i(dx,-2)
+		assert(water.add_water(source.x,source.y,false))
+		assert(water.pressure_source(flat) == flat)
+		assert(water.add_water(source.x,source.y+1,false))
+		assert(water.pressure_source(flat) == source)
+		water.remove_water(source.x,source.y)
+		water.remove_water(source.x,source.y+1)
+	# Die Materialmenge muss auch über Chunkgrenzen hinweg erhalten bleiben.
+	for kind in [nature.LAVA, nature.OIL]:
+		for x in range(1500,1700):
+			for y in range(1000,1030):
+				var cell := Vector2i(x,y)
+				nature.fluids[cell] = kind
+				nature.register_fluid(cell)
+		start = Time.get_ticks_usec()
+		for i in 12:
+			nature.step = i+1
+			nature.simulate()
+		print("fluid=",kind," steps_us=",Time.get_ticks_usec()-start)
+		assert(nature.fluids.size() == 6000)
+		var bottom := 1033 if kind == nature.LAVA else 1041
+		assert(nature.fluids.get(Vector2i(1600,bottom)) == kind)
+		for cell in nature.fluids.keys():
+			assert(nature.fluid_cells[Vector2i(cell.x>>6,cell.y>>6)].has(cell))
+			assert(not water.water_pixels.has(cell))
+			nature.erase_fluid(cell)
+		assert(nature.moving.is_empty() and nature.fluid_cells.is_empty())
 	print("PASS water_perf")
 	nature.atmosphere.free()
 	nature.caves.free()

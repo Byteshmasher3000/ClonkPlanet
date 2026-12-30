@@ -36,7 +36,7 @@ var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
 var dirty_chunks: Dictionary = {}
 
-var work_batch: Array[Vector2i] = []
+var work_batch := []
 var simulation_timer := 0.0
 var flow_direction := 1
 
@@ -89,11 +89,15 @@ func activate_water(pos: Vector2i):
 
 # Nur die Nachbarn aktivieren, die in diese Position fliessen koennen.
 func activate_incoming(pos: Vector2i):
-	for offset in INCOMING_OFFSETS:
-		var source: Vector2i = pos + offset
+	if water_pixels.is_empty():
+		return
+	for offset: Vector2i in INCOMING_OFFSETS:
+		var source := pos + offset
+		if not water_pixels.has(source):
+			continue
 		# Auch die neue obere Kante eines Wasserrückens kann abfließen.
 		if offset.y != 0 or water_pixels.has(source + Vector2i.UP) or water_pixels.has(source + Vector2i.DOWN):
-			activate_water(source)
+			active_pixels[source] = true
 
 
 # Reaktion auf Graben, Bauen und andere Terrain-Aenderungen.
@@ -214,6 +218,16 @@ func pressure_source(surface: Vector2i) -> Vector2i:
 	var above := surface+Vector2i.UP
 	if not can_flow_to(above):
 		return surface
+	# Ohne höheres Wasser im Suchbereich kann keine der 13 Tiefen
+	# einen Druckausgleich liefern. Häufigster Fall bei flachen Seen.
+	var source_y := surface.y - 2
+	var higher := false
+	for x in range(surface.x-48, surface.x+49):
+		if water_pixels.has(Vector2i(x,source_y)):
+			higher = true
+			break
+	if not higher:
+		return surface
 	for depth in range(0,13):
 		var base := surface+Vector2i.DOWN*depth
 		if not water_pixels.has(base):
@@ -223,7 +237,7 @@ func pressure_source(surface: Vector2i) -> Vector2i:
 				var bottom := base+Vector2i(side*distance,0)
 				if not water_pixels.has(bottom):
 					break
-				var source := Vector2i(bottom.x,surface.y-2)
+				var source := Vector2i(bottom.x,source_y)
 				if not water_pixels.has(source):
 					continue
 				var connected := true
@@ -255,15 +269,12 @@ func surface_outlet(pos: Vector2i, direction: int) -> Vector2i:
 
 # Belegte Ziele direkt überspringen, ohne Funktionsaufruf pro Nachbar.
 func get_flow_target(pos: Vector2i) -> Vector2i:
-	var direction := flow_direction
-
-	if (pos.x + pos.y) % 2 == 0:
-		direction *= -1
-
-	var target := pos + Vector2i(0, 1)
-	if not water_pixels.has(target) and _passable(target):
+	var target := pos + Vector2i.DOWN
+	var water_below := water_pixels.has(target)
+	if not water_below and _passable(target):
 		return target
 
+	var direction := flow_direction if (pos.x + pos.y) & 1 else -flow_direction
 	target = pos + Vector2i(direction, 1)
 	if not water_pixels.has(target) and _passable(target):
 		return target
@@ -274,7 +285,7 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 
 	# Ohne Druck von oben pendelt eine freie Oberfläche sonst endlos hin und her.
 	if not water_pixels.has(pos + Vector2i.UP):
-		if water_pixels.has(pos+Vector2i.DOWN):
+		if water_below:
 			return surface_outlet(pos,direction)
 		return pos
 	target = pos + Vector2i(direction, 0)
@@ -297,14 +308,18 @@ func simulate_water():
 	# Snapshot nur der aktiven Menge, nicht aller Wasserpixel.
 	# Nicht bearbeitete Eintraege bleiben fuer den naechsten Schritt erhalten.
 	var deadline := Time.get_ticks_usec() + STEP_BUDGET_USEC
-	if work_batch.is_empty():
-		work_batch.resize(MAX_MOVES_PER_STEP)
 	var count := 0
-	for cell in active_pixels:
-		work_batch[count] = cell
-		count += 1
-		if count == MAX_MOVES_PER_STEP or (count % 128 == 0 and Time.get_ticks_usec() >= deadline):
-			break
+	if active_pixels.size() <= MAX_MOVES_PER_STEP:
+		# Bei kleinen Mengen kopiert Godot die Schlüssel direkt in nativem Code.
+		work_batch = active_pixels.keys()
+		count = work_batch.size()
+	else:
+		work_batch.resize(MAX_MOVES_PER_STEP)
+		for cell: Vector2i in active_pixels:
+			work_batch[count] = cell
+			count += 1
+			if count == MAX_MOVES_PER_STEP or (count % 128 == 0 and Time.get_ticks_usec() >= deadline):
+				break
 
 	flow_direction *= -1
 
@@ -312,7 +327,7 @@ func simulate_water():
 	for i in count:
 		if i > 0 and i % 8 == 0 and Time.get_ticks_usec() >= deadline:
 			break
-		var pos := work_batch[i]
+		var pos: Vector2i = work_batch[i]
 
 		# Danach wird der Pixel nur bei Bewegung oder einer
 		# relevanten Aenderung wieder eingetragen.
@@ -385,10 +400,7 @@ func draw_water_pixel(
 ):
 	wet_changed.emit(pos,visible_pixel)
 
-	var key := Vector2i(
-		floori(float(pos.x) / CHUNK_SIZE),
-		floori(float(pos.y) / CHUNK_SIZE)
-	)
+	var key := pos / CHUNK_SIZE
 
 	if not chunk_images.has(key):
 
