@@ -152,6 +152,9 @@ static func valid_fields(node, kind, values) -> bool:
 			var empty: Array[int] = []
 			empty.resize(count)
 			values[field] = empty
+		if kind == "warehouse" and values[field] is Array and values[field].size() == 46:
+			while values[field].size() < count:
+				values[field].append(0)
 		if not values[field] is Array or values[field].size() != count or not values[field].all(func(n): return n is int and n >= 0):
 			return false
 	if kind == "warehouse":
@@ -322,7 +325,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 				return false
 			if data.auto_job < -1 or data.auto_job >= recipes[data.model].size():
 				return false
-			if data.stock.size() == 2 or (data.model == 0 and data.stock.size() == 5):
+			if data.stock.size() == 2 or (data.model in [0,7] and data.stock.size() == 5):
 				while data.stock.size() < recipes[data.model].size():
 					data.stock.append(0)
 			if data.stock.size() != recipes[data.model].size() or not data.stock.all(func(n): return n is int and n >= 0):
@@ -339,7 +342,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		if record.kind == "cart":
 			if record.values.model not in range(preload("res://gameplay/cart.gd").Model.size()):
 				return false
-			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16, 18]:
+			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16, 18, 65]:
 				while record.values.cargo.size() < types:
 					record.values.cargo.append(0)
 			if record.values.cargo.size() != types or record.values.selected_cargo not in range(types):

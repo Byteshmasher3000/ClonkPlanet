@@ -9,6 +9,7 @@ var weather := 0
 var remaining := 150.0
 var flash := 0.0
 var next_bolt := 4.0
+var wildlife := preload("res://environment/wildlife.gd").new()
 var clock := 0.0
 var tick := 0.0
 var step := 0
@@ -77,6 +78,8 @@ var sky := preload("res://environment/sky.gd").new()
 
 func _ready():
 	z_index = -1
+	wildlife.z_index = 2
+	add_child(wildlife)
 	add_child(tint)
 	var falloff := GradientTexture2D.new()
 	falloff.width = 256
@@ -159,6 +162,7 @@ func populate():
 			index = ground.find(material, index + 1)
 	forage.seed_surface(self)
 	forage.rebuild(caves)
+	wildlife.seed_world()
 	flowers.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
@@ -820,13 +824,15 @@ func draw_splashes(view: Rect2):
 			draw_line(drop,drop+Vector2(side,1),tint,1.1)
 
 func snapshot() -> Dictionary:
-	return {"rain":water.rain.duplicate(),"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
+	return {"wildlife":wildlife.snapshot(),"rain":water.rain.duplicate(),"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
 		"picked":forage.picked.duplicate(),"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
+		return false
+	if data.has("wildlife") and not wildlife.valid(data.wildlife):
 		return false
 	if not forage.valid(data.get("picked",{}),terrain):
 		return false
@@ -924,6 +930,8 @@ func restore(data: Dictionary):
 	water.rain = data.get("rain",{}).duplicate()
 	fluids = data.get("fluids",{}).duplicate()
 	populate()
+	if data.has("wildlife"):
+		wildlife.restore(data.wildlife)
 	update_light()
 
 

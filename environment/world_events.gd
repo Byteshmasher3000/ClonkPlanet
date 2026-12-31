@@ -66,8 +66,15 @@ func forest():
 		return
 	var x := randi_range(50,terrain.WIDTH-50)
 	if not trees.is_empty():
-		var parent = trees.pick_random()
-		x = roundi(parent.position.x) + (48 if randi()%2 else -48)
+		var mature := trees.filter(func(tree): return tree.growth >= 1.0 and not tree.is_falling and not tree.burning and not tree.is_cut)
+		if mature.is_empty():
+			return
+		for attempt in 5:
+			var parent = mature.pick_random()
+			x = roundi(parent.position.x) + (randi_range(42,78) if randi()%2 else -randi_range(42,78))
+			if sprout(x):
+				return
+		return
 	sprout(x)
 
 func snowfall(x: int):

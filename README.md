@@ -207,11 +207,48 @@ die Projektarbeit dieses Zentrums. In der Sandbox ist alles freigeschaltet.
 | Industrie | Fließfertigung | 20 % mehr Produktionstempo mit Strom |
 | Industrie | Chipfertigung nach Fließfertigung | Zwei Steuerchips pro Auftrag |
 
+### Tierwelt, Jagd und Landwirtschaft
+
+Mit **leerer Hand und E** kannst du Schafe scheren, Kühe melken,
+Eier holen, Fische angeln und bei Kristallkäfern Sternkristalle sammeln.
+Bei mehreren Zielen haben Bodenfunde und Pflanzen Vorrang.
+Zum Angeln genügen bis zu 68 Pixel Abstand und freie Sicht.
+**Umschalt + E** jagt das nächste Wild in bis zu 82 Pixeln Entfernung.
+Stalltiere sind geschützt. Wild lässt Fleisch und meist eine Tierhaut
+zurück. Wildschweine wehren sich, Bären verteidigen ihr Revier und
+Wölfe greifen nachts an. Ein Hai wird für Schwimmer gefährlich.
+
+| Forschung | Gebäude unter B → Tierwelt & Anbau | Produktion |
+|---|---|---|
+| 2 | Tierstall | Ein Getreide für zwei Wolle vom Schaf oder zwei Milch von der Kuh |
+| 2 | Hühnerstall | Ein Getreide für drei Eier |
+| 2 | Fischerei | Einen Fisch in 180 Pixeln Umkreis fangen oder einen Fisch mit einem Holz räuchern |
+| 2 | Imkerei | Eine Portion Beeren für zwei Honig, im Winter ruhen die Bienen |
+| 3 | Gerberei | Eine Tierhaut für zwei Leder |
+| 3 | Weberei | Zwei Wolle für einen Stoff, zwei Stoff und ein Leder für Winterkleidung |
+| 4 | Gewächshaus | Aus einem Getreide werden vier, aus einem Heilkraut oder einer Portion Beeren jeweils drei |
+
+Der Tierstall bringt Schaf und Kuh mit. Am Bauernhof und am Hühnerstall
+erscheinen Hühner. Nach dem Scheren, Melken oder Eierholen braucht das
+Tier 40 Sekunden Erholung. Ein Stallauftrag füttert das Tier und nutzt
+denselben Vorrat wie das Sammeln von Hand. Winterkleidung erhöht das
+Lauftempo im Winter um 20 %, solange sie im Inventar liegt.
+
+Tiere suchen Futter und können im Frühjahr und Sommer Nachwuchs bekommen.
+Füchse stehlen Brot aus Wohnhäusern, Wildschweine schädigen Felder.
+Bären halten Winterruhe. In Höhlen schrecken Lichtquellen Fledermäuse
+auf. Tief unter der Oberfläche graben Würmer durch Erde und Stein.
+Erzadern und gemauerte Ziegel bleiben erhalten.
+
 ### Sammeln, Kochen und Heilen
 
 Mit leerer Hand neben einer Pflanze **E** drücken. Rote Beeren, goldene
 Getreideähren und weiße Heilkräuter wachsen an der Oberfläche. Sie reifen
-nach 90, 120 bzw. 150 Spielsekunden erneut. In Höhlen wachsen Leuchtpilze
+im Frühling nach 90, 120 bzw. 150 Spielsekunden erneut. Bei einer Ernte
+im Sommer verkürzt sich die Wartezeit um 20 %, im Herbst verlängert sie
+sich um 25 % und im Winter auf das 2,5-Fache. In den Schneebergen blüht
+bei winterlichem Frost an einzelnen Standorten die hellblaue Frostblume.
+In Höhlen wachsen Leuchtpilze
 nach 180 Sekunden nach. Pflanzenkunde halbiert diese Zeiten für neue Ernten.
 Wird der Boden einer Pflanze abgetragen, kann sie dort nicht weiterwachsen.
 
@@ -225,6 +262,12 @@ im Wohnhaus entnehmen oder für die Bewohner zurücklegen.
 | 2 | 1 Mehl | 2 Brot |
 | 2 | 1 Leuchtpilz, 1 Mehl | 2 Pilzeintöpfe |
 | 2 | 2 Heilkräuter, 1 Portion Beeren | 1 Medizin |
+| 2 | 2 Milch | 1 Käse |
+| 2 | 2 Eier | 1 Omelett |
+| 2 | 1 Honig, 1 Heilkraut | 2 Medizin |
+| 2 | 1 Wildfleisch, 1 Holz | 1 Wildbraten |
+| 3 | 1 Räucherfisch, 1 Brot | 2 Reiseproviant |
+| 4 | 1 Frostblume, 1 Honig | 1 Elixier |
 | 4 | 1 Medizin, 1 Leuchtpilz, 1 Lichtkristall | 2 Elixiere |
 
 Mit **Tab** eine Ware in die Hand nehmen, dann draußen **E** drücken.

@@ -19,7 +19,7 @@ func run():
 	var dialog = hud.dialogs
 	var terrain = world.terrain
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
-	var atlas := Image.create_empty(7*64,6*64,false,Image.FORMAT_RGBA8)
+	var atlas := Image.create_empty(7*64,ceili(dialog.Plan.size()/7.0)*64,false,Image.FORMAT_RGBA8)
 	atlas.fill(Color("#112432"))
 	var seen := {}
 	var index := 0

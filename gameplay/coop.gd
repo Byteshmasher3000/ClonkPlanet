@@ -410,6 +410,7 @@ func send_frame():
 	state.nature = [nature.clock,nature.hour,nature.weather,nature.flash]
 	state.torches = nature.atmosphere.torches
 	state.picked = nature.forage.picked
+	state.fauna = nature.wildlife.beasts
 	state.combat.shots = world.combat.shots
 	state.combat.guard = world.combat.guarding
 	state.combat.aim = world.combat.aim
@@ -459,6 +460,8 @@ func frame(number: int, packet: PackedByteArray):
 		world.combat.time = state.nature[0]
 	nature.clock = state.nature[0]
 	nature.forage.picked = state.picked
+	nature.wildlife.beasts = state.get("fauna",[])
+	nature.wildlife.elapsed = nature.wildlife.STEP
 	nature.hour = state.nature[1]
 	nature.weather = state.nature[2]
 	nature.flash = state.nature[3]

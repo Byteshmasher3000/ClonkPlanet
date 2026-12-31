@@ -2,6 +2,18 @@ extends VBoxContainer
 
 const G = preload("res://gameplay/item.gd").ItemType
 const INFO = {
+	G.WOLLE: "In der Weberei werden zwei Wolle zu Stoff.",
+	G.STOFF: "Zwei Stoff und ein Leder ergeben Winterkleidung.",
+	G.WINTERKLEID: "Im Inventar behalten für 20 % mehr Lauftempo im Winter.",
+	G.MILCH: "Trinken oder in der Küche aus zwei Milch einen Käse machen.",
+	G.EI: "Für ein Omelett brauchst du zwei Eier und eine Küche.",
+	G.HONIG: "Zusammen mit Heilkraut ergibt Honig zwei Medizin.",
+	G.FROSTBLUME: "Blüht nur im winterlichen Frost der Schneeberge. Mit Honig zum Elixier verarbeiten.",
+	G.FISCH: "In der Fischerei mit einem Holz räuchern.",
+	G.RAEUCHERFISCH: "In der Küche mit Brot zu Reiseproviant verarbeiten.",
+	G.HAUT: "Die Gerberei macht aus einer Tierhaut zwei Leder.",
+	G.LEDER: "Die Weberei verarbeitet Leder und Stoff zu Winterkleidung.",
+	G.FLEISCH: "Mit Holz in der Küche zu Wildbraten verarbeiten.",
 	G.BEEREN: "In die Hand nehmen und mit E essen. Der Strauch wächst nach.",
 	G.GETREIDE: "In der Küche zu Mehl mahlen oder im Wohnhaus einlagern.",
 	G.HEILKRAUT: "Zwei Kräuter und Beeren ergeben Medizin in der Küche.",

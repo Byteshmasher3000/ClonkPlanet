@@ -3,7 +3,7 @@ extends RefCounted
 const Goods = preload("res://data/goods.gd").ItemType
 const Plans = preload("res://data/blueprints.gd")
 const B = Plans.BuildingType
-const MODELS := [B.OFEN,B.SAEGEWERK,B.SCHMIEDE,B.RAFFINERIE,B.LABOR,B.ELEKTRONIK,B.TIEFBOHRER,B.KUECHE]
+const MODELS := [B.OFEN,B.SAEGEWERK,B.SCHMIEDE,B.RAFFINERIE,B.LABOR,B.ELEKTRONIK,B.TIEFBOHRER,B.KUECHE, B.STALL, B.HUEHNERSTALL, B.FISCHEREI, B.IMKEREI, B.GERBEREI, B.WEBEREI, B.GEWAECHSHAUS]
 static var NAMES = MODELS.map(func(id): return Plans.PLANS[id][0])
 const RECIPES = [
 	[{label="2 Eisen + 1 Kohle", inputs={Goods.EISEN:2, Goods.KOHLE:1}, output=Goods.EISENBARREN, amount=1, seconds=6.0, demand=45.0, tier=1},
@@ -61,5 +61,23 @@ const RECIPES = [
 	 {label="1 Mehl", inputs={Goods.MEHL:1}, output=Goods.BROT, amount=2, seconds=5.0, demand=25.0, tier=2},
 	 {label="1 Pilz, 1 Mehl", inputs={Goods.LEUCHTPILZ:1,Goods.MEHL:1}, output=Goods.PILZEINTOPF, amount=2, seconds=5.0, demand=20.0, tier=2},
 	 {label="2 Heilkräuter, 1 Beeren", inputs={Goods.HEILKRAUT:2,Goods.BEEREN:1}, output=Goods.MEDIZIN, amount=1, seconds=6.0, demand=25.0, tier=2},
-	 {label="1 Medizin, 1 Pilz, 1 Lichtkristall", inputs={Goods.MEDIZIN:1,Goods.LEUCHTPILZ:1,Goods.LICHTKRISTALL:1}, output=Goods.ELIXIER, amount=2, seconds=8.0, demand=35.0, tier=4}]
+	 {label="1 Medizin, 1 Pilz, 1 Lichtkristall", inputs={Goods.MEDIZIN:1,Goods.LEUCHTPILZ:1,Goods.LICHTKRISTALL:1}, output=Goods.ELIXIER, amount=2, seconds=8.0, demand=35.0, tier=4},
+	 {label="2 Milch", inputs={Goods.MILCH:2}, output=Goods.KAESE, amount=1, seconds=8.0, demand=20.0, tier=2},
+	 {label="2 Eier", inputs={Goods.EI:2}, output=Goods.OMELETT, amount=1, seconds=8.0, demand=20.0, tier=2},
+	 {label="1 Honig + 1 Heilkraut", inputs={Goods.HONIG:1, Goods.HEILKRAUT:1}, output=Goods.MEDIZIN, amount=2, seconds=8.0, demand=20.0, tier=2},
+	 {label="1 Räucherfisch + 1 Brot", inputs={Goods.RAEUCHERFISCH:1, Goods.BROT:1}, output=Goods.PROVIANT, amount=2, seconds=8.0, demand=20.0, tier=3},
+	 {label="1 Wildfleisch + 1 Holz", inputs={Goods.FLEISCH:1, Goods.HOLZ:1}, output=Goods.BRATEN, amount=1, seconds=8.0, demand=20.0, tier=2},
+	 {label="1 Frostblume + 1 Honig", inputs={Goods.FROSTBLUME:1, Goods.HONIG:1}, output=Goods.ELIXIER, amount=1, seconds=8.0, demand=20.0, tier=4}],
+	[{label="1 Getreide", inputs={Goods.GETREIDE:1}, output=Goods.WOLLE, amount=2, seconds=8.0, demand=20.0, tier=2},
+	 {label="1 Getreide", inputs={Goods.GETREIDE:1}, output=Goods.MILCH, amount=2, seconds=8.0, demand=20.0, tier=2}],
+	[{label="1 Getreide", inputs={Goods.GETREIDE:1}, output=Goods.EI, amount=3, seconds=8.0, demand=20.0, tier=2}],
+	[{label="Fisch im Umkreis von 180 px", inputs={}, output=Goods.FISCH, amount=1, seconds=8.0, demand=20.0, tier=2},
+	 {label="1 Fisch + 1 Holz", inputs={Goods.FISCH:1, Goods.HOLZ:1}, output=Goods.RAEUCHERFISCH, amount=1, seconds=8.0, demand=20.0, tier=2}],
+	[{label="1 Portion Beeren", inputs={Goods.BEEREN:1}, output=Goods.HONIG, amount=2, seconds=8.0, demand=20.0, tier=2}],
+	[{label="1 Tierhaut", inputs={Goods.HAUT:1}, output=Goods.LEDER, amount=2, seconds=8.0, demand=20.0, tier=3}],
+	[{label="2 Wolle", inputs={Goods.WOLLE:2}, output=Goods.STOFF, amount=1, seconds=8.0, demand=20.0, tier=3},
+	 {label="2 Stoff + 1 Leder", inputs={Goods.STOFF:2, Goods.LEDER:1}, output=Goods.WINTERKLEID, amount=1, seconds=8.0, demand=20.0, tier=3}],
+	[{label="1 Getreide", inputs={Goods.GETREIDE:1}, output=Goods.GETREIDE, amount=4, seconds=18.0, demand=20.0, tier=4},
+	 {label="1 Heilkraut", inputs={Goods.HEILKRAUT:1}, output=Goods.HEILKRAUT, amount=3, seconds=18.0, demand=20.0, tier=4},
+	 {label="1 Portion Beeren", inputs={Goods.BEEREN:1}, output=Goods.BEEREN, amount=3, seconds=18.0, demand=20.0, tier=4}]
 ]

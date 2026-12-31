@@ -3,9 +3,9 @@ extends RefCounted
 const NAMES = ["Grundlagen", "Handwerk", "Metallurgie", "Mechanik", "Industrie", "Elektrotechnik", "Hochtechnologie"]
 const BENEFITS = [
 	"Windrad, Werkstatt, Schmelzofen, Sägewerk und Holzkohle",
-	"Forschungszentrum, Küche, Schmiede, Handel und Bronze",
-	"Glas, Zement, Zahnräder, Windrad II, Aufzüge und Bänder",
-	"Stahl, Beton, Pumpen, Kraftwerke und Fabrikautomatik",
+	"Forschungszentrum, Küche, Schmiede, Handel, Bronze und Tierhaltung",
+	"Glas, Zement, Zahnräder, Windrad II, Aufzüge, Bänder, Leder und Stoff",
+	"Stahl, Beton, Pumpen, Kraftwerke, Fabrikautomatik und Gewächshaus",
 	"Raffinerie, Elektromotor, Alu, Rohre, Draht und Windrad III",
 	"Elektronikfabrik, Lithiumakkus, Computer und Generator",
 	"Bohrer, Roboter und Forschungsprojekt Tiefbohrung"

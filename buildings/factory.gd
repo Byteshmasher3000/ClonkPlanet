@@ -7,6 +7,7 @@ const LAB := 4
 const ELECTRONICS := 5
 const DRILL := 6
 const KITCHEN := 7
+enum { STABLE = 8, COOP, FISHERY, APIARY, TANNERY, WEAVERY, GREENHOUSE }
 var researching := false
 var survey := {}
 const OIL_RANGE := 200.0
@@ -71,6 +72,19 @@ func try_job(index: int, supply):
 		if not supply.depots.any(func(d): return d.get_total_stock() < d.CAPACITY):
 			status_text = "Kein Lagerplatz"
 			return
+	var nature = world.get_node("Nature")
+	var wildlife = nature.wildlife
+	var animal := {}
+	if model in [STABLE,COOP] or (model == FISHERY and recipe.output == Goods.FISCH):
+		if model != FISHERY:
+			wildlife.ensure_farm(self,[wildlife.HEN] if model == COOP else [wildlife.SHEEP,wildlife.COW])
+		animal = wildlife.source(self,recipe.output)
+		if animal.is_empty():
+			status_text = "Kein Fisch in 180 px" if model == FISHERY else "Tiere brauchen noch Zeit"
+			return
+	if model == APIARY and nature.season() == 3:
+		status_text = "Winterruhe · Bienen fliegen im Frühling"
+		return
 	var oil: int = 0 if supply.unlimited else oil_cost(recipe)
 	if oil > 0 and oil_available() < oil:
 		status_text = "Öl fehlt · Tank öffnen oder befüllen"
@@ -86,6 +100,9 @@ func try_job(index: int, supply):
 			oil -= used
 			if oil == 0:
 				break
+	if not animal.is_empty():
+		animal.food = 100.0
+		wildlife.harvest(animal)
 	begin_job(index)
 
 func cycle_chain():
@@ -225,6 +242,8 @@ func _process(delta):
 
 
 func refresh_visuals(running: bool, changed: bool):
+	if model == APIARY:
+		running = true
 	# Produktion und Strom laufen auch außerhalb der Kamera weiter.
 	var transform_to_screen := get_global_transform_with_canvas()
 	var bounds := transform_to_screen * Rect2(-44,-108,114,114)
@@ -346,6 +365,14 @@ func _draw():
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
+		APIARY:
+			if world.get_node("Nature").season() != 3:
+				for i in 5:
+					var phase: float = world.get_node("Nature").clock*3+i*1.25
+					var bee := Vector2(sin(phase)*25,-38+cos(phase*2+i)*13)
+					draw_circle(bee+Vector2.UP*2,1.6,Color.WHITE)
+					draw_circle(bee,2.1,Color.GOLD)
+					draw_line(bee+Vector2.UP,bee+Vector2.DOWN,INK,1)
 		KITCHEN:
 			box(-23,-24,23,14,INK)
 			box(-21,-22,19,10,Color("#bf6238"))
@@ -436,7 +463,45 @@ func box(x: float,y: float,w: float,h: float,c: Color):
 func wall_box(x: float,y: float,w: float,h: float,c: Color):
 	facade.draw_rect(Rect2(x,y,w,h),c)
 
+func farm_facade():
+	var tint: Color = [Color("#ac4634"),Color("#c87936"),Color("#3886a1"),Color("#e5a331"),Color("#854c37"),Color("#6c699b"),Color("#418c72")][model-STABLE]
+	wall_box(-36,-38,72,38,BEAM)
+	wall_box(-33,-35,66,33,tint)
+	for x in range(-30,32,8):
+		wall_box(x,-35,2,33,tint.darkened(0.2))
+	facade.draw_colored_polygon([Vector2(-40,-36),Vector2(0,-59),Vector2(40,-36)],tint.darkened(0.32))
+	for side in [-1,1]:
+		facade.draw_line(Vector2(0,-58),Vector2(side*40,-35),CUT,4)
+	wall_box(-38,-38,76,3,BEAM)
+	wall_box(-37,-5,74,5,IRON)
+	if model == GREENHOUSE:
+		for x in range(-31,30,16):
+			wall_box(x,-33,14,24,Color("#97d4cc"))
+			wall_box(x,-15,14,7,Color("#459453"))
+			facade.draw_line(Vector2(x+2,-19),Vector2(x+11,-31),Color("#dbffed"),2)
+	else:
+		wall_box(-15,-32,30,29,CUT)
+		wall_box(-13,-30,26,27,INK)
+		for x in [-26,18]:
+			wall_box(x,-28,9,12,EDGE)
+			wall_box(x+4,-28,1,12,BEAM)
+		if model in [STABLE,COOP]:
+			for y in [-16,-8]:
+				wall_box(-33,y,66,3,CUT)
+		elif model == APIARY:
+			for i in 4:
+				wall_box(-10,-10-i*5,20,4,Color("#ffc245"))
+		else:
+			facade.draw_set_transform(Vector2(0,-17),0,Vector2(1.6,1.6))
+			preload("res://gameplay/item.gd").draw_icon(facade,RECIPES[model][0].output)
+			facade.draw_set_transform(Vector2.ZERO)
+	facade.draw_circle(Vector2(0,-45),5,INK)
+	facade.draw_circle(Vector2(0,-45),3,Color("#ffe6a4"))
+
 func draw_facade():
+	if model >= STABLE:
+		farm_facade()
+		return
 	if model == KITCHEN:
 		wall_box(-36,-38,72,37,BEAM)
 		wall_box(-31,-34,62,27,WOOD)

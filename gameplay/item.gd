@@ -182,10 +182,40 @@ func _draw():
 
 
 static func draw_icon(canvas: CanvasItem, kind: int):
-	if kind >= ItemType.LEHM and kind <= ItemType.ELIXIER:
+	if kind >= ItemType.LEHM and kind <= ItemType.FROSTBLUME:
 		var col: Color = Catalog.DATA[kind].color
 		var dark := col.darkened(0.48)
 		match kind:
+			ItemType.WOLLE, ItemType.EI:
+				for i in (4 if kind == ItemType.WOLLE else 1):
+					canvas.draw_circle(Vector2(sin(i*2),cos(i*2))*2,4 if i else 5,dark)
+					canvas.draw_circle(Vector2(sin(i*2),cos(i*2))*2-Vector2.ONE,4,col)
+			ItemType.STOFF, ItemType.HAUT, ItemType.LEDER, ItemType.PROVIANT:
+				canvas.draw_rect(Rect2(-6,-4,12,10),dark)
+				canvas.draw_rect(Rect2(-5,-5,10,8),col)
+				canvas.draw_line(Vector2(-3,-4),Vector2(-3,4),Color.BEIGE,2)
+				canvas.draw_line(Vector2(3,-4),Vector2(3,4),dark,1)
+			ItemType.WINTERKLEID:
+				canvas.draw_rect(Rect2(-4,-5,8,11),col)
+				canvas.draw_rect(Rect2(-7,-4,14,5),col)
+				canvas.draw_line(Vector2(-4,-5),Vector2(4,-5),Color.WHITE,3)
+				canvas.draw_line(Vector2(0,-5),Vector2(0,5),dark,1)
+			ItemType.FISCH, ItemType.RAEUCHERFISCH:
+				canvas.draw_colored_polygon([Vector2(-7,-5),Vector2(1,0),Vector2(-7,5)],dark)
+				canvas.draw_circle(Vector2(2,0),4.6,col)
+				canvas.draw_circle(Vector2(4,-1),1.2,Color.BLACK)
+			ItemType.KAESE:
+				canvas.draw_colored_polygon([Vector2(-6,4),Vector2(-4,-5),Vector2(6,-1),Vector2(6,5)],col)
+				for p in [Vector2(-2,1),Vector2(3,2)]:
+					canvas.draw_circle(p,1.5,dark)
+			ItemType.FROSTBLUME:
+				for i in 6:
+					canvas.draw_circle(Vector2.RIGHT.rotated(i*TAU/6)*4,2.5,col)
+				canvas.draw_circle(Vector2.ZERO,2,Color.WHITE)
+			ItemType.FLEISCH, ItemType.BRATEN, ItemType.OMELETT:
+				canvas.draw_circle(Vector2.ZERO,6,dark)
+				canvas.draw_circle(Vector2.ZERO,5,col)
+				canvas.draw_circle(Vector2(-1,-1),2,Color.BEIGE)
 			ItemType.LITHIUM:
 				for x in [-3,0,3]:
 					var y := -6 if x == 0 else -3

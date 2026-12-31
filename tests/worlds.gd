@@ -19,6 +19,9 @@ func run():
 		var t = world.get_node("Terrain")
 		var player = world.get_node("Player")
 		assert(t.profile == id and not player.collides(player.position))
+		if id == Worlds.OCEAN:
+			var fauna = world.get_node("Nature").wildlife
+			assert(fauna.beasts.any(func(a): return a.kind == fauna.SHARK))
 		for x in range(0,t.WIDTH,37):
 			assert(t.surface_height(x) == t.calculate_height(x))
 		assert(get_tree().get_nodes_in_group("buildings").size() == 2)

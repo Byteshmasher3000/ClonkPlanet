@@ -64,6 +64,6 @@ func run():
 		weight += cart.get_cargo_weight()
 	print("cargo_us=",Time.get_ticks_usec()-start," weight=",weight)
 	cart.free()
-	assert(is_equal_approx(weight,2240000.0))
+	assert(is_equal_approx(weight,2400000.0))
 	print("PASS scaling")
 	get_tree().quit()

@@ -176,11 +176,11 @@ func equipment_height() -> int:
 	return 24
 
 func get_half_width() -> int:
-	if selected_building >= BuildingType.DYNAMIT:
+	if selected_building >= BuildingType.DYNAMIT and selected_building <= BuildingType.SPRINKLER:
 		return 6
 	if is_machine():
 		return 18
-	if selected_building >= BuildingType.WACHTURM:
+	if selected_building >= BuildingType.WACHTURM and selected_building <= BuildingType.FALLE:
 		return preload("res://buildings/defense.gd").WIDTHS[selected_building-BuildingType.WACHTURM]
 	if selected_building in [BuildingType.STOLLEN, BuildingType.SCHIENE]:
 		return 24
@@ -284,7 +284,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 
 	preview_x = roundi(local_mouse.x)
 	preview_position = mouse_pos
-	if selected_building >= BuildingType.DYNAMIT:
+	if selected_building >= BuildingType.DYNAMIT and selected_building <= BuildingType.SPRINKLER:
 		status_text = world.hazards.check_site(selected_building-BuildingType.DYNAMIT,mouse_pos)
 		if status_text.is_empty():
 			can_build = stock.enough(costs())
@@ -523,7 +523,7 @@ func place_building():
 		status_text = "Baumaterial fehlt"
 		return
 
-	if selected_building >= BuildingType.DYNAMIT:
+	if selected_building >= BuildingType.DYNAMIT and selected_building <= BuildingType.SPRINKLER:
 		if world.hazards.install(selected_building-BuildingType.DYNAMIT,preview_position,stock,costs()):
 			build_mode = false
 			can_build = false
@@ -615,7 +615,7 @@ func _draw():
 		preview_color = Color(0.3, 1.0, 0.3, 0.4)
 		outline_color = Color("#55FF55")
 
-	if selected_building >= BuildingType.DYNAMIT:
+	if selected_building >= BuildingType.DYNAMIT and selected_building <= BuildingType.SPRINKLER:
 		draw_circle(pos,6,outline_color)
 		if selected_building != BuildingType.SPRINKLER:
 			draw_arc(pos,62,0,TAU,48,outline_color,1)
@@ -630,7 +630,7 @@ func _draw():
 			bounds = bounds.grow_individual(92,0,0,0)
 		draw_rect(bounds, preview_color)
 		draw_rect(bounds, outline_color, false)
-	elif selected_building >= BuildingType.WACHTURM:
+	elif selected_building >= BuildingType.WACHTURM and selected_building <= BuildingType.FALLE:
 		var h: int = preload("res://buildings/defense.gd").HEIGHTS[selected_building-BuildingType.WACHTURM]
 		var area := Rect2(pos-Vector2(half_width,h),Vector2(2*half_width,h))
 		draw_rect(area,preview_color)

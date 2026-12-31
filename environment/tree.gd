@@ -118,7 +118,7 @@ func _process(delta):
 	elif growth < 1.0:
 		growth = minf(
 			1.0,
-			growth + delta / GROWTH_TIME
+			growth + delta / GROWTH_TIME * [1.2,1.0,0.65,0.1][nature.season()]
 		)
 
 	# Keep growth and felling active, but only rebuild visible foliage.

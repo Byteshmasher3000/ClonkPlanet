@@ -164,9 +164,9 @@ func consume_items(type: int, amount: int) -> bool:
 	return true
 
 
-const HEALING := {Goods.BEEREN:8, Goods.BROT:20, Goods.PILZEINTOPF:35, Goods.MEDIZIN:50, Goods.ELIXIER:100}
+const HEALING := {Goods.MILCH:8, Goods.KAESE:20, Goods.OMELETT:25, Goods.HONIG:12, Goods.RAEUCHERFISCH:22, Goods.PROVIANT:45, Goods.BRATEN:30, Goods.BEEREN:8, Goods.BROT:20, Goods.PILZEINTOPF:35, Goods.MEDIZIN:50, Goods.ELIXIER:100}
 
-const SATIETY := {Goods.BEEREN:15, Goods.BROT:40, Goods.PILZEINTOPF:60}
+const SATIETY := {Goods.MILCH:12, Goods.KAESE:36, Goods.OMELETT:40, Goods.HONIG:15, Goods.RAEUCHERFISCH:40, Goods.PROVIANT:90, Goods.BRATEN:55, Goods.BEEREN:15, Goods.BROT:40, Goods.PILZEINTOPF:60}
 
 func use_food(kind: int):
 	var hud = world.get_node("HUD")
@@ -212,6 +212,8 @@ func use_hand():
 			pickup_item()
 			if not carried_item and not world.get_node("Coop").joining:
 				found = world.get_node("Nature").forage.gather(self)
+				if found.is_empty():
+					found = world.get_node("Nature").wildlife.interact(false)
 		if not found.is_empty():
 			var hud = world.get_node("HUD")
 			hud.notification.text = found
@@ -396,7 +398,12 @@ func _input(event):
 					use_food(Goods.MEDIZIN)
 
 				KEY_E:
-					use_hand()
+					if event.shift_pressed and not world.get_node("Coop").joining:
+						var hud = world.get_node("HUD")
+						hud.notification.text = world.get_node("Nature").wildlife.interact(true)
+						hud.notification_time = 2.0
+					else:
+						use_hand()
 
 				KEY_Q:
 					throw_item()
@@ -440,6 +447,8 @@ func _physics_process(delta):
 	if inventory_open or (working and selected_slot == 2):
 		direction = 0
 	var speed := get_movement_speed()
+	if world.get_node("Nature").season() == 3 and count_items(Goods.WINTERKLEID) > 0:
+		speed *= 1.2
 	if working:
 		speed = minf(speed, 32.0)
 	var braking := direction == 0 or direction * velocity.x < 0

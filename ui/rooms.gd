@@ -635,6 +635,10 @@ func pack_caption() -> String:
 		var crop: int = nature.forage.nearby_kind(player)
 		if crop >= 0:
 			return Bindings.caption(KEY_E) + " · " + ITEMS[crop] + " sammeln"
+		if not world.get_node("Coop").joining:
+			var action: String = nature.wildlife.hint()
+			if not action.is_empty():
+				return action
 	return Bindings.caption(KEY_TAB) + "   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
 
 
@@ -1309,6 +1313,14 @@ func refresh(b):
 				status.text += "\n90 E · Rohstoff für den Dauerbetrieb wählen"
 			elif b.model == b.REFINERY:
 				status.text += "\nÖl im Umkreis von 200 px · %d (offene Tanks)" % b.oil_available()
+			elif b.model in [b.STABLE,b.COOP]:
+				status.text += "\nGetreide füttern · 40 s Erholung je Tier"
+			elif b.model == b.APIARY:
+				status.text += "\nBienen sammeln von Frühling bis Herbst"
+			elif b.model == b.WEAVERY:
+				status.text += "\nWinterkleidung im Inventar · +20 % Tempo im Winter"
+			elif b.model == b.GREENHOUSE:
+				status.text += "\nGanzjähriger Anbau · ein Teil der Ernte als Saatgut"
 			elif b.model == b.SMITHY:
 				status.text += "\nWerkzeug = Hammer   ·   Zahnräder ab Stufe 3"
 			status.text = "Tempo %d %% · " % (100*b.speed(b.level)) + status.text

@@ -2,7 +2,7 @@ extends RefCounted
 
 const G = preload("res://gameplay/item.gd").ItemType
 const CROPS := [G.BEEREN,G.GETREIDE,G.HEILKRAUT]
-const REGROW := {G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAUT:150.0, G.LEUCHTPILZ:180.0}
+const REGROW := {G.FROSTBLUME:210.0, G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAUT:150.0, G.LEUCHTPILZ:180.0}
 var sites := preload("res://environment/spatial_index.gd").new()
 var roots := {}
 var picked := {}
@@ -25,6 +25,17 @@ func rebuild(caves):
 	for points in [roots,caves.plants]:
 		for p in points:
 			sites.add(p)
+
+func crop(nature,p: Vector2i) -> int:
+	if nature.season() == 3 and nature.temperature(p.x) < 0 and nature.terrain.biome(p.x) == 3 and hash(p)%4 == 0:
+		return G.FROSTBLUME
+	return roots[p]
+
+func stage(p: Vector2i, clock: float) -> int:
+	if ready_at(p,clock):
+		return 3
+	var left: float = picked[p]-clock
+	return 0 if left > 70 else (1 if left > 35 else 2)
 
 func ready_at(p: Vector2i, clock: float) -> bool:
 	return not picked.has(p) or (picked[p] >= 0 and clock >= picked[p])
@@ -56,7 +67,7 @@ func nearest(player) -> Dictionary:
 		if d >= distance or not ready_at(p,nature.clock) or not open_site(nature,p):
 			continue
 		if roots.has(p):
-			kind = roots[p]
+			kind = crop(nature,p)
 		elif nature.caves.region_at(p.x,p.y) == 1:
 			kind = G.LEUCHTPILZ
 		else:
@@ -81,7 +92,8 @@ func gather(player) -> String:
 		item.queue_free()
 		return "Inventar voll"
 	if REGROW.has(kind):
-		picked[point] = nature.clock + REGROW[kind] * (0.5 if world.research.has("botany") else 1.0)
+		var seasonal: float = [1.0,0.8,1.25,2.5][nature.season()] if roots.has(point) and kind != G.FROSTBLUME else 1.0
+		picked[point] = nature.clock + REGROW[kind] * seasonal * (0.5 if world.research.has("botany") else 1.0)
 	else:
 		picked[point] = -1.0
 	return "+1 " + world.get_node("HUD").rooms.ITEMS[kind]
@@ -92,14 +104,18 @@ func draw(nature, view: Rect2):
 			continue
 		var base := Vector2(p)
 		var ripe := ready_at(p,nature.clock)
-		var h := 12 if ripe else 4
+		var h: int = [3,6,9,12][stage(p,nature.clock)]
 		for i in [-1,0,1]:
 			var tip := base + Vector2(i*5,-h+absi(i)*3)
 			nature.draw_line(base,tip,Color("#376338"),2)
 			nature.draw_circle(tip+Vector2.DOWN*2,2.4,Color("#82ba45"))
 			if not ripe:
 				continue
-			match roots[p]:
+			match crop(nature,p):
+				G.FROSTBLUME:
+					for j in 6:
+						nature.draw_circle(tip+Vector2.RIGHT.rotated(j*TAU/6)*3,1.7,Color("#88e8ff"))
+					nature.draw_circle(tip,2,Color.WHITE)
 				G.BEEREN:
 					nature.draw_circle(tip,3,Color("#8b2846"))
 					nature.draw_circle(tip-Vector2.ONE,2,Color("#ff6269"))
