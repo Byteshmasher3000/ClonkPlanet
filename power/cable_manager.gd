@@ -7,6 +7,10 @@ const CONNECTION_RADIUS = 18.0
 const CABLE_SLOT = 5
 
 var cables: Array[Dictionary] = []
+var wire_layers: Array[Node2D] = []
+var endpoints := PackedVector2Array()
+var post_columns := {}
+var preview_visible := false
 
 var selected_connection: Node2D = null
 
@@ -26,6 +30,43 @@ func _ready():
 	z_index = 1
 
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	terrain.solidity_changed.connect(on_support_changed)
+
+
+func on_support_changed(cell: Vector2i, _solid: bool):
+	if post_columns.has(cell.x):
+		for layer in wire_layers:
+			layer.queue_redraw()
+
+
+func refresh_wires(force := false):
+	# Auch verschobene Geräte, geladene und synchronisierte Kabel erkennen.
+	var changed := endpoints.size() != cables.size() * 2
+	if changed:
+		endpoints.resize(cables.size() * 2)
+	# Getrennte CanvasItems erlauben Godot, unsichtbare Leitungen auszulassen.
+	while wire_layers.size() > cables.size():
+		var old: Node2D = wire_layers.pop_back()
+		old.queue_free()
+	while wire_layers.size() < cables.size():
+		var layer := Node2D.new()
+		layer.show_behind_parent = true
+		layer.draw.connect(draw_wire.bind(wire_layers.size()))
+		wire_layers.append(layer)
+		add_child(layer)
+	var i := 0
+	for cable in cables:
+		var a: Vector2 = get_connection_position(cable.a) if is_instance_valid(cable.a) else Vector2.INF
+		var b: Vector2 = get_connection_position(cable.b) if is_instance_valid(cable.b) else Vector2.INF
+		if endpoints[i] != a or endpoints[i+1] != b:
+			endpoints[i] = a
+			endpoints[i+1] = b
+			changed = true
+		i += 2
+	if changed or force:
+		post_columns.clear()
+		for layer in wire_layers:
+			layer.queue_redraw()
 
 
 func _process(delta):
@@ -48,7 +89,11 @@ func _process(delta):
 		remove_invalid_cables()
 		update_networks()
 
-	queue_redraw()
+	refresh_wires()
+	var preview: bool = player.selected_slot == CABLE_SLOT
+	if preview or preview_visible:
+		queue_redraw()
+	preview_visible = preview
 
 
 # Alle Stromanschluesse finden
@@ -251,13 +296,15 @@ func remove_invalid_cables():
 func get_cable_points(
 	start: Vector2,
 	end: Vector2,
-	paint_posts := false
+	canvas: Node2D = null
 ) -> PackedVector2Array:
 	var points := PackedVector2Array([start])
 	var spans := clampi(ceili(absf(end.x - start.x) / 82.0), 1, 5)
 	for i in range(1, spans):
 		var anchor := start.lerp(end, float(i) / spans).round()
 		var x := int(anchor.x)
+		if canvas:
+			post_columns[x] = true
 		var y := int(anchor.y)
 		# Follow the local floor, including excavated tunnels.
 		while y > anchor.y - 36 and terrain.is_solid(x, y):
@@ -275,8 +322,8 @@ func get_cable_points(
 			continue
 		var top := Vector2(x, y - height)
 		points.append(top)
-		if paint_posts:
-			preload("res://power/pole.gd").draw_post(self, to_local(top), height)
+		if canvas:
+			preload("res://power/pole.gd").draw_post(canvas, to_local(top), height)
 	points.append(end)
 	return points
 
@@ -400,39 +447,21 @@ func show_status(content: String):
 
 
 # Kabel und Anschluesse zeichnen
+func draw_wire(index: int):
+	if index >= wire_layers.size():
+		return
+	var i := 2*index
+	if not endpoints[i].is_finite() or not endpoints[i+1].is_finite():
+		return
+	var layer := wire_layers[index]
+	var points := get_cable_points(endpoints[i],endpoints[i+1],layer)
+	for j in points.size():
+		points[j] = to_local(points[j])
+	layer.draw_polyline(points,Color("#34383E"),2.0)
+	layer.draw_polyline(points,Color("#92734d"),0.65)
+
+
 func _draw():
-
-	for cable in cables:
-
-		if not is_instance_valid(cable["a"]):
-			continue
-
-		if not is_instance_valid(cable["b"]):
-			continue
-
-		var points = get_cable_points(
-			get_connection_position(cable["a"]),
-			get_connection_position(cable["b"]), true
-		)
-
-		var local_points := PackedVector2Array()
-
-		for point in points:
-
-			local_points.append(to_local(point))
-
-		draw_polyline(
-			local_points,
-			Color("#34383E"),
-			2.0
-		)
-
-		draw_polyline(
-			local_points,
-			Color("#92734d"),
-			0.65
-		)
-
 	if player.selected_slot != CABLE_SLOT:
 		return
 

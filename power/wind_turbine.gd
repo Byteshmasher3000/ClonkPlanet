@@ -11,18 +11,36 @@ const HONEY := Color("#dc9451")
 const IRON := Color("#405265")
 const EDGE := Color("#afc3c4")
 
-var level := 1
+@onready var rotor := Node2D.new()
+var level := 1:
+	set(value):
+		level = value
+		if is_node_ready():
+			configure_rotor()
+			queue_redraw()
 var wind_strength := 0.65
 var target_wind := 0.65
 var wind_timer := 0.0
-var rotor_angle := 0.0
+var rotor_angle := 0.0:
+	set(value):
+		rotor_angle = value
+		if rotor:
+			rotor.rotation = value
 var current_power := 0.0
 @onready var world = get_parent()
 @onready var player = world.get_node("Player")
 @onready var nature = world.get_node("Nature")
 @onready var power_manager = world.get_node("PowerManager")
 
+func configure_rotor():
+	rotor.position = Vector2(0,-74) if level == 3 else HUB
+	rotor.rotation = rotor_angle
+	rotor.queue_redraw()
+
 func _ready():
+	rotor.draw.connect(draw_rotor)
+	add_child(rotor)
+	configure_rotor()
 	for group in ["buildings","wind_turbines","power_producers"]:
 		add_to_group(group)
 	z_index = -1
@@ -33,7 +51,6 @@ func _ready():
 func update_output():
 	current_power = OUTPUT[level-1] * wind_strength
 	power_manager.set_production(self,current_power)
-	queue_redraw()
 
 func _physics_process(delta):
 	# Der Grundwind reicht auch bei klarem Himmel für die Werkstatt.
@@ -107,20 +124,6 @@ func draw_mill():
 		box(1-w,-75+row*3,2*w-2,2,Color("#437477") if reinforced else Color("#b9472e"))
 		box(1-w,-75+row*3,w,1,Color("#f5a35b") if not reinforced else EDGE)
 	box(-16,-60,32,2,trim)
-	for i in 4:
-		draw_set_transform(HUB,rotor_angle+i*PI/2)
-		box(-2,-39,3,40,DARK)
-		box(-1,-39,1,38,light)
-		box(1,-38,9,27,DARK)
-		box(1,-37,8,25,Color("#fff0bf"))
-		box(7,-37,2,25,Color("#d6aa73"))
-		for y in range(-37,-11,5):
-			box(0,y,10,1,Color("#aa7347"))
-		box(1,-35,8,3,Color("#238485") if reinforced else Color("#c34a2b"))
-	draw_set_transform(Vector2.ZERO)
-	draw_circle(HUB,6,DARK)
-	draw_circle(HUB,4,light)
-	draw_circle(HUB,2,trim)
 
 func draw_modern():
 	draw_colored_polygon(PackedVector2Array([Vector2(-7,-5),Vector2(-3,-74),Vector2(3,-74),Vector2(7,-5)]),EDGE)
@@ -129,12 +132,38 @@ func draw_modern():
 	box(-8,-80,21,12,IRON)
 	box(-7,-79,19,7,Color("#e2eeee"))
 	box(7,-82,3,3,Color("#ff6448"))
-	var hub := Vector2(0,-74)
+
+func blade_box(x: float,y: float,w: float,h: float,c: Color):
+	rotor.draw_rect(Rect2(x,y,w,h),c)
+
+func draw_rotor():
+	if level == 3:
+		draw_modern_rotor()
+		return
+	var reinforced := level == 2
+	var trim := IRON if reinforced else DARK
+	var light := EDGE if reinforced else HONEY
+	for i in 4:
+		rotor.draw_set_transform(Vector2.ZERO,i*PI/2)
+		blade_box(-2,-39,3,40,DARK)
+		blade_box(-1,-39,1,38,light)
+		blade_box(1,-38,9,27,DARK)
+		blade_box(1,-37,8,25,Color("#fff0bf"))
+		blade_box(7,-37,2,25,Color("#d6aa73"))
+		for y in range(-37,-11,5):
+			blade_box(0,y,10,1,Color("#aa7347"))
+		blade_box(1,-35,8,3,Color("#238485") if reinforced else Color("#c34a2b"))
+	rotor.draw_set_transform(Vector2.ZERO)
+	rotor.draw_circle(Vector2.ZERO,6,DARK)
+	rotor.draw_circle(Vector2.ZERO,4,light)
+	rotor.draw_circle(Vector2.ZERO,2,trim)
+
+func draw_modern_rotor():
 	for i in 3:
-		draw_set_transform(hub,rotor_angle+i*TAU/3)
-		draw_colored_polygon(PackedVector2Array([Vector2(-2,0),Vector2(-3,-11),Vector2(0,-41),Vector2(2,-41),Vector2(3,-10),Vector2(1,0)]),Color("#f6f5e7"))
-		draw_line(Vector2(-2,-10),Vector2(0,-40),EDGE,1)
-		box(0,-39,2,5,Color("#e95039"))
-	draw_set_transform(Vector2.ZERO)
-	draw_circle(hub,5,IRON)
-	draw_circle(hub,3,Color("#ecf3fa"))
+		rotor.draw_set_transform(Vector2.ZERO,i*TAU/3)
+		rotor.draw_colored_polygon(PackedVector2Array([Vector2(-2,0),Vector2(-3,-11),Vector2(0,-41),Vector2(2,-41),Vector2(3,-10),Vector2(1,0)]),Color("#f6f5e7"))
+		rotor.draw_line(Vector2(-2,-10),Vector2(0,-40),EDGE,1)
+		blade_box(0,-39,2,5,Color("#e95039"))
+	rotor.draw_set_transform(Vector2.ZERO)
+	rotor.draw_circle(Vector2.ZERO,5,IRON)
+	rotor.draw_circle(Vector2.ZERO,3,Color("#ecf3fa"))

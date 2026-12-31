@@ -92,9 +92,12 @@ func _process(delta):
 	# Ruhende Betriebe nur bei Zustandswechseln neu zeichnen.
 	var running := production_powered or hand_operation()
 	var visual_state := int(production_active) + 2*int(running) + 4*int(world.research.level >= 5)
-	if running or visual_state != last_visual_state:
-		queue_redraw()
+	refresh_visuals(running, visual_state != last_visual_state)
 	last_visual_state = visual_state
+
+func refresh_visuals(running: bool, changed: bool):
+	if running or changed:
+		queue_redraw()
 
 
 func start_production(type: int):

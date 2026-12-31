@@ -14,10 +14,28 @@ const RECIPES = [
 	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
 	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0}]
 ]
-var level := 1
+@onready var facade := Node2D.new()
+@onready var blade := Node2D.new()
+var was_visible := false
+var overview := false
+var animation_wait := 0.0
+@onready var disc: Texture2D = $"../Nature".sky.cloud_disc
+var level := 1:
+	set(value):
+		level = value
+		if facade:
+			facade.queue_redraw()
+			queue_redraw()
 var chain := 0
 const CHAINS := ["Aus", "Werkzeug", "Pumpe"]
-var model := 0
+var model := 0:
+	set(value):
+		model = value
+		# Laden und Koop setzen das Modell auch nach _ready.
+		if facade:
+			blade.visible = model == 1
+			facade.queue_redraw()
+			queue_redraw()
 var job := 0
 var auto_job := -1
 var retry := 0.0
@@ -89,7 +107,35 @@ func _process(delta):
 		status_text = "Zutaten im Lager fehlen"
 
 
+func refresh_visuals(running: bool, changed: bool):
+	# Produktion und Strom laufen auch außerhalb der Kamera weiter.
+	var transform_to_screen := get_global_transform_with_canvas()
+	var bounds := transform_to_screen * Rect2(-44,-108,114,114)
+	var in_view := bounds.intersects(get_viewport_rect())
+	if in_view:
+		var far := transform_to_screen.x.length() < (0.85 if overview else 0.75)
+		if far != overview:
+			overview = far
+			facade.queue_redraw()
+			blade.queue_redraw()
+			changed = true
+		if blade.visible and production_active:
+			blade.rotation = (production_duration-production_timer)*4
+		animation_wait -= get_process_delta_time()
+		if changed or not was_visible or (running and animation_wait <= 0):
+			queue_redraw()
+			animation_wait = (1.0/18 if overview else 1.0/30)
+	was_visible = in_view
+
 func _ready():
+	facade.show_behind_parent = true
+	facade.draw.connect(draw_facade)
+	add_child(facade)
+	blade.position = Vector2(-6,-19)
+	blade.show_behind_parent = true
+	blade.visible = model == 1
+	blade.draw.connect(draw_blade)
+	add_child(blade)
 	stock.resize(RECIPES[model].size())
 	stock.fill(0)
 	super()
@@ -178,127 +224,203 @@ const EDGE := Color("#c7dce0")
 func _draw():
 	var working := production_active and (production_powered or hand_operation())
 	var t := production_duration-production_timer if production_active else 0.0
-	# Foundation and the interior behind the open work bays.
-	box(-39,-6,78,6,INK)
-	for x in range(-38,38,11):
-		box(x,-5,10,4,IRON)
-		box(x,-5,10,1,EDGE.darkened(0.35))
-	if world.terrain.profile in Worlds.THEMES:
-		preload("res://environment/theme_skins.gd").wall(self,world.terrain.profile,33)
-	else:
-		box(-34,-38,68,32,BEAM)
-		for y in range(-36,-6,5):
-			box(-33,y,66,4,WOOD.darkened(0.29))
-	box(-27,-34,54,28,INK)
-	for x in [-33,28]:
-		box(x,-38,5,32,BEAM)
-		box(x,-36,2,29,WOOD)
-		for y in [-31,-12]:
-			box(x-1,y,7,3,IRON)
-			box(x+2,y,1,1,EDGE)
 	match model:
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
 	if level >= 2:
 		draw_machinery(t,working)
-	if world.research.level >= 5:
+	if world.research.level >= 5 and not overview:
 		var arm := Vector2(26,-29)
 		var claw := arm + Vector2(-10,6+sin(t*5)*5)
 		draw_line(arm,claw,Color("#f4bc50"),3)
-		draw_circle(arm,3,Color("#57d8c6"))
+		disc_at(arm,3,Color("#57d8c6"))
 		for side in [-1,1]:
 			draw_line(claw,claw+Vector2(side*3,4),Color.SILVER,2)
-	draw_circle(Vector2(31,-26),2.5,INK)
-	draw_circle(Vector2(31,-26),1.6,Color("#67efbe") if working else (CUT if production_active else IRON))
+	disc_at(Vector2(31,-26),2.5,INK)
+	disc_at(Vector2(31,-26),1.6,Color("#67efbe") if working else (CUT if production_active else IRON))
 	preload("res://buildings/expansion.gd").badge(self)
 
 func draw_machinery(t: float, working: bool):
-	for x in [-34,28]:
-		box(x,-35,6,29,IRON)
-		box(x,-35,2,29,EDGE)
-		for y in [-33,-18,-9]:
-			box(x+2,y,2,2,INK)
-	var copper := Color("#d38c48")
-	if model == 0:
-		box(15,-55,6,29,INK)
-		box(16,-54,4,27,copper)
-		box(3,-55,17,5,copper)
-		for y in [-51,-44,-33]:
-			box(14,y,8,3,EDGE)
-	else:
+	if model != 0:
 		var hub := Vector2(-20,-40) if model == SMITHY else Vector2(18,-42)
-		draw_circle(hub,8,INK)
-		draw_circle(hub,6,copper)
 		for i in 6:
 			draw_line(hub,hub+Vector2.RIGHT.rotated(t*2+i*TAU/6)*6,BEAM,2)
-		draw_circle(hub,2,EDGE)
+		disc_at(hub,2,EDGE)
+	if level == 3 and model != 1:
+		smoke(-9 if model == SMITHY else 26,-66,t,working)
+
+func draw_machine_frame():
+	for x in [-34,28]:
+		wall_box(x,-35,6,29,IRON)
+		wall_box(x,-35,2,29,EDGE)
+		for y in [-33,-18,-9]:
+			wall_box(x+2,y,2,2,INK)
+	var copper := Color("#d38c48")
+	if model == 0:
+		wall_box(15,-55,6,29,INK)
+		wall_box(16,-54,4,27,copper)
+		wall_box(3,-55,17,5,copper)
+		for y in [-51,-44,-33]:
+			wall_box(14,y,8,3,EDGE)
+	else:
+		var hub := Vector2(-20,-40) if model == SMITHY else Vector2(18,-42)
+		facade.draw_circle(hub,8,INK)
+		facade.draw_circle(hub,6,copper)
 	if level == 3:
 		if model == 1:
-			box(-16,-59,32,12,BEAM)
+			wall_box(-16,-59,32,12,BEAM)
 			for x in range(-13,15,5):
-				box(x,-57,3,7,Color("#91cbd0"))
-			box(-19,-62,38,4,IRON)
-			box(-19,-62,38,1,EDGE)
-		else:
-			chimney(-9 if model == SMITHY else 26,-66,t,working)
+				wall_box(x,-57,3,7,Color("#91cbd0"))
+			wall_box(-19,-62,38,4,IRON)
+			wall_box(-19,-62,38,1,EDGE)
+
+func disc_at(p: Vector2, radius: float, color: Color):
+	var half_size := Vector2.ONE * radius
+	draw_texture_rect(disc,Rect2(p-half_size,half_size*2),false,color)
 
 func box(x: float,y: float,w: float,h: float,c: Color):
 	draw_rect(Rect2(x,y,w,h),c)
 
+func wall_box(x: float,y: float,w: float,h: float,c: Color):
+	facade.draw_rect(Rect2(x,y,w,h),c)
+
+func draw_facade():
+	# Bei einer halben Bildschirmgröße verschwinden einzelne Nieten und Fugen.
+	if overview:
+		wall_box(-39,-6,78,6,IRON)
+		wall_box(-34,-38,68,32,WOOD)
+		wall_box(-27,-34,54,28,INK)
+		if model == 0:
+			wall_box(-17,-68,12,30,BEAM)
+			wall_box(-19,-70,16,5,IRON)
+			wall_box(-29,-51,36,41,Color("#ba5b3b"))
+			for y in [-52,-41,-30]:
+				wall_box(-30,y,38,4,IRON)
+		else:
+			if model == SMITHY:
+				wall_box(13,-61,12,32,BEAM)
+				wall_box(11,-63,16,5,IRON)
+			var peak := 55 if model == 1 else 48
+			facade.draw_primitive([Vector2(-39,-36),Vector2(0,-peak),Vector2(39,-36)],[Color("#39766b") if model == 1 else Color("#455a78")],[])
+			wall_box(-39,-38,78,4,INK)
+		draw_upgrades()
+		return
+
+	wall_box(-39,-6,78,6,INK)
+	for x in range(-38,38,11):
+		wall_box(x,-5,10,4,IRON)
+		wall_box(x,-5,10,1,EDGE.darkened(0.35))
+	if world.terrain.profile in Worlds.THEMES:
+		preload("res://environment/theme_skins.gd").wall(facade,world.terrain.profile,33)
+	else:
+		wall_box(-34,-38,68,32,BEAM)
+		for y in range(-36,-6,5):
+			wall_box(-33,y,66,4,WOOD.darkened(0.29))
+	wall_box(-27,-34,54,28,INK)
+	for x in [-33,28]:
+		wall_box(x,-38,5,32,BEAM)
+		wall_box(x,-36,2,29,WOOD)
+		for y in [-31,-12]:
+			wall_box(x-1,y,7,3,IRON)
+			wall_box(x+2,y,1,1,EDGE)
+	match model:
+		0: draw_furnace_shell()
+		1: draw_sawmill_shell()
+		2: draw_forge_shell()
+	draw_upgrades()
+
+func draw_upgrades():
+	if level >= 2:
+		draw_machine_frame()
+	if level == 3 and model != 1:
+		chimney(-9 if model == SMITHY else 26,-66)
+
+func draw_furnace_shell():
+	chimney(-11,-68)
+	wall_box(-37,-42,74,7,IRON)
+	wall_box(-37,-42,74,2,EDGE)
+	for row in 11:
+		var w := mini(18,10+row)
+		wall_box(-11-w,-53+row*4,2*w,4,INK)
+		wall_box(-10-w,-53+row*4,2*w-2,3,Color("#ba5b3b") if row%2 else Color("#a24c33"))
+		for dx in range(-w+4+(row%2)*4,w-1,9):
+			wall_box(-11+dx,-53+row*4,1,3,BEAM)
+	for y in [-52,-41,-30]:
+		wall_box(-30,y,38,4,IRON)
+		wall_box(-30,y,38,1,EDGE)
+		for x in [-27,-17,-7,4]:
+			wall_box(x,y+1,2,2,INK)
+	facade.draw_circle(Vector2(-11,-18),12,Color("#4e3634"))
+
+func draw_sawmill_shell():
+	roof(Color("#39766b"),55)
+	for side in [-1,1]:
+		facade.draw_line(Vector2(side*29,-20),Vector2(side*13,-35),WOOD,3)
+
+func draw_forge_shell():
+	chimney(19,-61)
+	roof(Color("#455a78"),48)
+
+func draw_blade():
+	var c := Vector2.ZERO
+	var teeth := 8 if overview else 14
+	for i in teeth:
+		var a := i*TAU/teeth
+		blade.draw_primitive([Vector2.from_angle(a)*10,Vector2.from_angle(a+0.12)*14,Vector2.from_angle(a+0.42)*10],[EDGE],[])
+	blade.draw_circle(c,10.5,IRON)
+	blade.draw_circle(c,9,EDGE)
+	for i in 4:
+		blade.draw_circle(c+Vector2.from_angle(i*PI/2)*6,1.5,IRON)
+	blade.draw_circle(c,3,INK)
+	blade.draw_circle(c,1.5,CUT)
+
 func roof(color: Color, peak: int):
-	draw_colored_polygon([Vector2(-39,-36),Vector2(0,-peak),Vector2(39,-36)],color)
+	facade.draw_colored_polygon([Vector2(-39,-36),Vector2(0,-peak),Vector2(39,-36)],color)
 	for y in range(4,peak-36,4):
 		var span := 38.0*y/(peak-36)
-		box(-span,y-peak,2*span,1,color.darkened(0.3))
+		wall_box(-span,y-peak,2*span,1,color.darkened(0.3))
 	for x in [-39,39]:
-		draw_line(Vector2(x,-36),Vector2(0,-peak),INK,4)
-		draw_line(Vector2(x,-37),Vector2(0,-peak-1),color.lightened(0.32),2)
-	box(-39,-38,78,5,INK)
-	box(-39,-38,78,2,color.lightened(0.12))
+		facade.draw_line(Vector2(x,-36),Vector2(0,-peak),INK,4)
+		facade.draw_line(Vector2(x,-37),Vector2(0,-peak-1),color.lightened(0.32),2)
+	wall_box(-39,-38,78,5,INK)
+	wall_box(-39,-38,78,2,color.lightened(0.12))
 
-func chimney(x: int, y: int, t: float, working: bool):
-	box(x-6,y,12,-y-33,INK)
+func chimney(x: int, y: int):
+	wall_box(x-6,y,12,-y-33,INK)
 	for row in range(y+1,-34,4):
-		box(x-5,row,10,3,Color("#945044"))
-		box(x-4+posmod(row-y,8),row,1,3,BEAM)
-	box(x-8,y-2,16,5,IRON)
-	box(x-8,y-2,16,1,EDGE)
+		wall_box(x-5,row,10,3,Color("#945044"))
+		wall_box(x-4+posmod(row-y,8),row,1,3,BEAM)
+	wall_box(x-8,y-2,16,5,IRON)
+	wall_box(x-8,y-2,16,1,EDGE)
+
+func smoke(x: int, y: int, t: float, working: bool):
 	if working:
-		for i in 6:
-			var u := fposmod(t*0.52+i/6.0,1.0)
-			var drift: float = world.get_node("Nature").wind*9+6
-			draw_circle(Vector2(x+drift*u+sin(u*9)*2,y-5-u*25),3+u*5,Color(0.75,0.72,0.71,0.45*(1-u)))
+		var count := 3 if overview else 6
+		var drift: float = world.get_node("Nature").wind*9+6
+		for i in count:
+			var u := fposmod(t*0.52+float(i)/count,1.0)
+			disc_at(Vector2(x+drift*u+sin(u*9)*2,y-5-u*25),3+u*5,Color(0.75,0.72,0.71,0.45*(1-u)))
 
 func flame(center: Vector2,t: float,working: bool):
-	draw_circle(center,9,INK)
+	disc_at(center,9,INK)
 	if not working:
 		draw_line(center+Vector2(-6,4),center+Vector2(6,4),Color("#984531"),3)
 		return
+	if overview:
+		disc_at(center,11,Color(1,0.34,0.035,0.45))
+		disc_at(center,6+sin(t*12),CUT)
+		return
 	for i in 5:
-		draw_circle(center,18-i*2,Color(1,0.34,0.035,0.085))
+		disc_at(center,18-i*2,Color(1,0.34,0.035,0.085))
 	for i in 7:
 		var p := center+Vector2(i*2-6,5)
 		var tip := p+Vector2(sin(t*12+i)*2,-9-5*sin(t*9+i*2))
-		draw_colored_polygon([p+Vector2(-2,0),tip,p+Vector2(2,0)],Color("#ff681d"))
+		draw_primitive([p+Vector2(-2,0),tip,p+Vector2(2,0)],[Color("#ff681d")],[])
 		draw_line(p,p.lerp(tip,0.55),Color("#ffe06d"),2)
 
 func furnace(t: float, working: bool):
-	chimney(-11,-68,t,working)
-	box(-37,-42,74,7,IRON)
-	box(-37,-42,74,2,EDGE)
-	for row in 11:
-		var w := mini(18,10+row)
-		box(-11-w,-53+row*4,2*w,4,INK)
-		box(-10-w,-53+row*4,2*w-2,3,Color("#ba5b3b") if row%2 else Color("#a24c33"))
-		for dx in range(-w+4+(row%2)*4,w-1,9):
-			box(-11+dx,-53+row*4,1,3,BEAM)
-	for y in [-52,-41,-30]:
-		box(-30,y,38,4,IRON)
-		box(-30,y,38,1,EDGE)
-		for x in [-27,-17,-7,4]:
-			box(x,y+1,2,2,INK)
-	draw_circle(Vector2(-11,-18),12,Color("#4e3634"))
+	smoke(-11,-68,t,working)
 	flame(Vector2(-11,-18),t,working)
 	for x in [-17,-11,-5]:
 		box(x,-23,1.5,12,INK)
@@ -312,40 +434,28 @@ func furnace(t: float, working: bool):
 		box(9,-11,17,2,Color("#ffb53b"))
 		for i in 4:
 			var u := fposmod(t*2+i*0.25,1)
-			draw_circle(Vector2(12+u*12,-11-4*sin(PI*u)),0.9,CUT)
+			disc_at(Vector2(12+u*12,-11-4*sin(PI*u)),0.9,CUT)
 
 func sawmill(t: float, working: bool):
-	roof(Color("#39766b"),55)
-	for side in [-1,1]:
-		draw_line(Vector2(side*29,-20),Vector2(side*13,-35),WOOD,3)
-	var c := Vector2(-6,-19)
-	for i in 14:
-		var a := i*TAU/14+t*4
-		draw_colored_polygon([c+Vector2.from_angle(a)*10,c+Vector2.from_angle(a+0.12)*14,c+Vector2.from_angle(a+0.42)*10],EDGE)
-	draw_circle(c,10.5,IRON)
-	draw_circle(c,9,EDGE)
-	for i in 4:
-		draw_circle(c+Vector2.from_angle(t*4+i*PI/2)*6,1.5,IRON)
-	draw_circle(c,3,INK)
-	draw_circle(c,1.5,CUT)
+	blade.rotation = t*4
 	var feed := get_progress()*20 if production_active else 0.0
 	box(-37+feed,-17,30,7,WOOD)
 	box(-37+feed,-16,30,2,CUT)
 	box(-36,-10,72,4,BEAM)
 	box(-36,-10,72,1,CUT)
 	for p in [Vector2(16,-14),Vector2(27,-14),Vector2(21,-23)]:
-		draw_circle(p,6,BEAM)
-		draw_circle(p,4.7,CUT)
-		draw_arc(p,2.7,0,TAU,14,WOOD,1)
-		draw_circle(p,1,BEAM)
-	if working:
+		disc_at(p,6,BEAM)
+		disc_at(p,4.7,CUT)
+		if not overview:
+			draw_arc(p,2.7,0,TAU,14,WOOD,1)
+		disc_at(p,1,BEAM)
+	if working and not overview:
 		for i in 9:
 			var u := fposmod(t*2.7+i/9.0,1)
 			box(-10-u*(10+i),-16-sin(PI*u)*(4+i)+u*8,1.5,1.5,CUT)
 
 func forge(t: float, working: bool):
-	chimney(19,-61,t,working)
-	roof(Color("#455a78"),48)
+	smoke(19,-61,t,working)
 	flame(Vector2(16,-20),t,working)
 	box(5,-13,22,6,IRON)
 	box(5,-13,22,2,EDGE)
@@ -359,10 +469,10 @@ func forge(t: float, working: bool):
 	var pivot := Vector2(-25,-22)
 	var head := pivot+Vector2(15,-3).rotated(-strike*0.52)
 	draw_line(pivot,head,WOOD,3)
-	draw_circle(pivot,2,EDGE)
+	disc_at(pivot,2,EDGE)
 	draw_rect(Rect2(head-Vector2(5,3),Vector2(10,6)),IRON)
 	draw_rect(Rect2(head-Vector2(5,2),Vector2(10,1)),EDGE)
-	if working and phase < 0.4:
+	if working and not overview and phase < 0.4:
 		for i in 8:
 			var ray := Vector2.from_angle(PI+0.2+i*0.39)
 			var p := Vector2(-11,-22)+ray*phase*(32+i*4)+Vector2.DOWN*phase*phase*52

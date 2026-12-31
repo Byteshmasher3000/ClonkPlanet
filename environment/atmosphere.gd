@@ -110,12 +110,19 @@ func beam(origin: Vector2, axis: Vector2, reach: int, spread: float, tint: Color
 
 func industry(factory,time: float):
 	var base: Vector2 = factory.position
+	var distant := get_canvas_transform().x.length() < 0.8
 	if factory.model != 1:
 		nature.request_light(base+Vector2(-13,-19),TORCH)
+		# In der Übersicht genügt der Rauch direkt am Fabrikschornstein.
+		if distant:
+			return
 		for i in 9:
 			var t := fposmod(time*0.44+i/9.0,1.0)
 			var drift: float = t*(9+nature.wind*19)+3*sin(6*t+base.x)
-			draw_circle(base+Vector2(20+drift,-55-42*t),2+7*t,Color(0.61,0.60,0.58,0.48*(1-t)))
+			var radius := Vector2.ONE*(2+7*t)
+			draw_texture_rect(nature.sky.cloud_disc,Rect2(base+Vector2(20+drift,-55-42*t)-radius,2*radius),false,Color(0.61,0.60,0.58,0.48*(1-t)))
+	if distant:
+		return
 	for i in 10:
 		var t := fposmod(time*1.6+i*0.31,1)
 		var point := base+Vector2(-13,-19)+Vector2((i-5)*4*t,-(12+i*3)*t+43*t*t)

@@ -56,16 +56,24 @@ func run():
 		plants.append(plant)
 	await capture("production_idle")
 	for plant in plants:
+		assert(plant.blade.visible == (plant.model == 1))
+	var facade_draws := [0]
+	plants[1].facade.draw.connect(func(): facade_draws[0] += 1)
+	for plant in plants:
 		plant.begin_job(0)
 		plant.production_timer -= 1.38
 		plant.production_powered = true
 		plant.queue_redraw()
 	get_tree().paused = true
 	await capture("production_active")
+	var angle: float = plants[1].blade.rotation
 	for plant in plants:
 		plant.production_timer -= 0.24
 		plant.queue_redraw()
 	await capture("production_motion")
+	if DisplayServer.get_name() != "headless":
+		assert(not is_equal_approx(angle, plants[1].blade.rotation))
+		assert(facade_draws[0] == 0)
 	get_tree().paused = false
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	depot.stored_wood = 5

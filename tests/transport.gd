@@ -73,6 +73,16 @@ func run():
 			power.set_production(wind, 100.0)
 			cables.update_networks()
 			assert(power.has_power(rig))
+			cables.refresh_wires()
+			assert(cables.wire_layers.size() == cables.cables.size())
+			var endpoint: Vector2 = cables.endpoints[-1]
+			rig.position.x += 8
+			cables.refresh_wires()
+			assert(cables.endpoints[-1].is_equal_approx(endpoint + Vector2(8, 0)))
+			rig.position = base
+			cables.refresh_wires()
+			assert(cables.endpoints[-1].is_equal_approx(endpoint))
+			assert(is_equal_approx(wind.rotor.rotation, wind.rotor_angle))
 			player.position = base
 			player.velocity = Vector2.ZERO
 			var terrain = world.get_node("Terrain")
