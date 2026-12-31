@@ -26,7 +26,7 @@ func run():
 		for mouth in generator.dives:
 			assert(world.get_node("Water").has_water(mouth.x, mouth.y + 5))
 		assert(generator.cave_paths.size() == 30)
-		assert(lakes.size() == 10 and state.nature.fluids.size() <= 6000)
+		assert(lakes.size() == 10 and state.nature.fluids.size() <= world.get_node("Nature").MAX_FLUIDS)
 		for center in lakes:
 			for dx in range(-20, 21):
 				var cell = center + Vector2i(dx, 2)

@@ -548,11 +548,28 @@ Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
 ## Welten
 
-Alle Welten sind 6.000 × 4.500 Pixel groß. Spielstände mit 6.000 × 3.000
+Alle Welten sind 6.000 × 6.144 Pixel groß. Spielstände mit 6.000 × 4.500, 6.000 × 3.000
 oder 4.000 × 2.000 Pixeln behalten ihr bisheriges Gelände. Beim Laden
 entstehen im zusätzlichen Bereich trockene Höhlen und neue Rohstoffadern.
 Die alte Bodenschicht aus Stein kannst du mit der Spitzhacke durchbrechen.
 Die größere Karte wird beim nächsten Speichern gesichert.
+
+### Unterwelt
+
+Auf neuen Karten verteilt der Welt-Seed 36 große Höhlen auf sechs Tiefenstufen.
+Die Höhenangaben beziehen sich auf die Oberkante der Karte.
+
+| Höhe (ca.) | Entdeckungen |
+|---|---|
+| 1.100–1.350 | In verschütteten Minen markiert eine goldene Schriftrolle eine Schatzkarte. Grabe sie aus, um zwölf Sekunden lang eine Wegbeschreibung zu sehen. Unter den Dinosaurierknochen liegen seltene Fossilien. |
+| 1.840 | Pilzwälder und Dschungel mit Wasserfällen |
+| 2.680 | Kristallhöhlen mit Diamanten und gefrorene Seen mit längerem Bremsweg |
+| 3.570 | Eine goldene Druckplatte öffnet die Ruinen. In Gifthöhlen sammelt sich schädliches Gas am Boden. |
+| 4.810 | Unterirdische Ozeane und Energiekammern mit Lithium und Sternkristallen |
+| 5.610 | Magmakammern und dunkle Abgründe mit schmalen Steinbrücken |
+
+Die tieferen Schichten werden härter. Granit und vulkanisches Gestein
+verwenden beim Abbau die vorhandene Steinressource.
 
 | Welt | Besonderheiten |
 |---|---|

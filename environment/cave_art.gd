@@ -1,5 +1,6 @@
 extends Node2D
 
+const Deep = preload("res://environment/underworld.gd")
 const Treasure = preload("res://environment/treasures.gd")
 const GRADES := ["Klassisch","Selten","Legendär"]
 const GRADE_COLORS := [Color("#8de0c1"),Color("#c6a5ff"),Color("#ffcc62")]
@@ -26,6 +27,8 @@ func find_kind(point: Vector2i) -> int:
 	return value if value is int else 0
 
 func grade(point: Vector2i) -> int:
+	if terrain.depths.at(point.x,point.y) == Deep.BONE:
+		return 2
 	return Treasure.rarity(point,terrain.map_seed,find_kind(point))
 
 func clue(origin: Vector2) -> String:
@@ -121,6 +124,14 @@ func seed_legacy_plants():
 
 
 func uncover(point: Vector2i):
+	var room = terrain.depths.grid.get(Vector2i(point.x/1000,point.y/256))
+	if room != null:
+		var offset: Vector2i = point-room.p
+		if room.k == Deep.MINE and offset == Vector2i(95,-13):
+			map_until = nature.clock+12
+		if room.k == Deep.BONE and offset == Vector2i(0,5) and not collection.has(point):
+			fossils[point] = true
+			reveal_time[point] = nature.clock
 	var key := point/Treasure.CELL
 	if vaults.has(key):
 		var center: Vector2i = vaults[key]
@@ -202,6 +213,9 @@ func draw_fossil(point: Vector2i):
 			draw_line(p+Vector2(-10,1),p+Vector2(-15,side*4),bone,2)
 
 func region_at(x: int, y: int) -> int:
+	var kind: int = terrain.depths.at(x,y)
+	if kind >= 0:
+		return [0,1,3,4,1,2,2,3,4,4,0,3][kind]
 	return hash(Vector3i(floori(x/245.0), floori(y/340.0), terrain.map_seed)) % REGIONS.size()
 
 func _draw():
@@ -209,6 +223,9 @@ func _draw():
 	if view.end.y < 680:
 		return
 	draw_motes()
+	for room in terrain.depths.rooms:
+		if view.grow(440).has_point(room.p) and not terrain.is_solid(room.p.x,room.p.y-10):
+			draw_biome(room)
 	var built: Array[Rect2] = []
 	for center in chambers:
 		if view.grow(50).has_point(center):
@@ -497,3 +514,95 @@ func crystal(p: Vector2, axis: Vector2, tint: Color):
 func glow(p: Vector2, color: Color, radius: float):
 	for i in 9:
 		draw_circle(p, radius*(1.3-i*0.125), Color(color, 0.026+0.008*sin(nature.clock*2+p.x)))
+
+var map_until := -1.0
+var gas_timer := 0.0
+
+func _physics_process(delta):
+	var foot := Vector2i(nature.player.position)
+	var r = terrain.depths.grid.get(Vector2i(foot.x/1000,foot.y/256))
+	gas_timer = maxf(0,gas_timer-delta)
+	if r == null:
+		return
+	var d: Vector2i = foot-r.p
+	if r.k == Deep.GAS and abs(d.x)<125 and d.y in range(-32,3) and gas_timer <= 0:
+		nature.player.take_damage(4)
+		gas_timer = 1.0
+	if r.k == Deep.RUIN and abs(d.x+106)<10 and abs(d.y)<4:
+		var center: Vector2i = r.p+Vector2i(116,-23)
+		if chambers.has(center):
+			return
+		chambers[center] = true
+		var chest := center+Treasure.CHEST
+		fossils[chest] = 4+hash(center)%3
+		reveal_time[chest] = nature.clock
+		for x in range(r.p.x+78,r.p.x+85):
+			for y in range(r.p.y-47,r.p.y):
+				if terrain.get_terrain_material(x,y) == terrain.MaterialType.LEHM:
+					terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
+
+func draw_biome(r):
+	var p := Vector2(r.p)
+	var gold := Color("#ffc76b")
+	var bone := Color("#e2cd9b")
+	match r.k:
+		Deep.SPORE:
+			for i in [-100,-36,50]:
+				if terrain.is_solid(p.x+i,p.y):
+					mushroom(p+Vector2(i,0),2.6+sin(i)*0.7,abs(i))
+		Deep.GEM,Deep.POWER:
+			var tint := Color("#85ecff") if r.k == Deep.GEM else Color("#bc88ff")
+			for i in range(-3,4):
+				var root := p+Vector2(-65+i*6,0)
+				if terrain.is_solid(root.x,root.y):
+					crystal(root,Vector2(i*6,-48+abs(i)*9),tint)
+					glow(root+Vector2.UP*17,tint,24)
+			nature.request_light(p+Vector2(-65,-25),tint)
+		Deep.JUNGLE:
+			for x in range(-110,111,17):
+				var top := p+Vector2(x,-10)
+				while top.y > p.y-140 and not terrain.is_solid(top.x,top.y):
+					top.y -= 1
+				if x == -8:
+					draw_cascade(int(top.x),int(top.y)+1,37)
+					continue
+				for i in range(1,32+int(14*sin(x)),4):
+					var leaf := top+Vector2(sin(i*0.2+x+nature.clock)*2,i)
+					draw_line(leaf,leaf+Vector2.DOWN*5,Color("#43734a"),2)
+					draw_line(leaf,leaf+Vector2(5 if i%8==1 else -5,3),Color("#8bce61"),3)
+		Deep.GAS:
+			for i in 55:
+				var pos := p+Vector2((i*71)%250-125+4*sin(nature.clock+i),-4-fposmod(nature.clock*7+i*19,28))
+				draw_circle(pos,6+i%7,Color("#b7ed462d"))
+		Deep.MINE:
+			for x in range(-126,80,10):
+				draw_rect(Rect2(p+Vector2(x,-3),Vector2(6,3)),Color("#975534"))
+			draw_line(p+Vector2(-126,-4),p+Vector2(80,-4),Color("#a8a6ac"),2)
+			for x in [-111,-45,25]:
+				draw_line(p+Vector2(x,0),p+Vector2(x,-52),Color("#814727"),5)
+				draw_line(p+Vector2(x,-33),p+Vector2(x+16,-50),Color("#b88152"),3)
+			draw_line(p+Vector2(-122,-51),p+Vector2(52,-51),Color("#a37047"),5)
+			for x in [-78,-50]:
+				var cart := p+Vector2(x,-8)
+				for s in [-7,7]:
+					draw_circle(cart+Vector2(s,0),3,Color("#9998a3"))
+				draw_rect(Rect2(cart+Vector2(-11,-13),Vector2(22,11)),Color("#765453"))
+				draw_line(cart+Vector2(-13,-14),cart+Vector2(13,-14),bone,2)
+			if terrain.is_solid(p.x+95,p.y-13):
+				draw_line(p+Vector2(91,-14),p+Vector2(98,-12),gold,4)
+		Deep.BONE:
+			for i in range(-14,15):
+				var joint := p+Vector2(i*4,-19-8*cos(i*0.2))
+				draw_circle(joint,2.4,bone)
+				if abs(i)<7 and i%2==0:
+					draw_arc(joint+Vector2(4,8),9,1.3,4.3,12,bone,2)
+			draw_rect(Rect2(p+Vector2(52,-19),Vector2(19,10)),bone)
+			draw_circle(p+Vector2(58,-16),2,Color("#463834"))
+			for x in [-20,18]:
+				draw_line(p+Vector2(x,-22),p+Vector2(x-8,-2),bone,4)
+		Deep.RUIN:
+			draw_line(p+Vector2(-115,-2),p+Vector2(-97,-2),gold,3)
+			for x in [-125,-88,70]:
+				for i in 6:
+					draw_rect(Rect2(p+Vector2(x,-8*i-8),Vector2(12,7)),Color("#567375"))
+				draw_line(p+Vector2(x-3,-48),p+Vector2(x+15,-48),gold,3)

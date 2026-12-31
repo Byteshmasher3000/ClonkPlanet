@@ -71,7 +71,7 @@ func nearest(player) -> Dictionary:
 		elif nature.caves.region_at(p.x,p.y) == 1:
 			kind = G.LEUCHTPILZ
 		else:
-			kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) else G.LICHTKRISTALL
+			kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) or nature.terrain.depths.at(p.x,p.y) == nature.caves.Deep.POWER else G.LICHTKRISTALL
 		distance = d
 		point = p
 	return {kind=kind, point=point}

@@ -7,7 +7,8 @@ signal solidity_changed(pos: Vector2i, solid: bool)
 
 const WIDTH = 6000
 const PREVIOUS_HEIGHT := 3000
-const HEIGHT := 4500
+const HEIGHT := 6144
+var depths = preload("res://environment/underworld.gd").new()
 const DIG_RADIUS = 9
 const CHUNK_SIZE = 128
 const ORE_COUNT := 120
@@ -24,7 +25,10 @@ enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, S
 const HARDNESS := [1.0,0.85,0.8,1.3,1.6,1.15,1.0,1.8,0.7,0.55,0.9,1.55,1.4,0.95,0.8,1.25,1.35,1.6,1.5,2.2,1.7]
 
 func hardness_at(point: Vector2i) -> float:
-	return HARDNESS[get_terrain_material(point.x,point.y)]
+	var mat := get_terrain_material(point.x,point.y)
+	if mat in [MaterialType.STEIN,MaterialType.ERDE]:
+		return HARDNESS[mat] * (1.0 + 0.18 * floori(point.y/1250.0))
+	return HARDNESS[mat]
 
 var map_seed: int = Worlds.map_seed
 var deposits := RandomNumberGenerator.new()
@@ -97,6 +101,7 @@ func blended_color(x: int, palette: Array) -> Color:
 var base_heights := PackedInt32Array()
 
 func configure_map():
+	depths.layout(self)
 	soil_colors.resize(WIDTH)
 	grass_colors.resize(WIDTH)
 	for x in WIDTH:
@@ -172,7 +177,7 @@ func generate_terrain(screen = null):
 	mineral_shades.clear()
 	var tiles := {}
 	if not chunk_images.is_empty():
-		for top in [768,3072,3840]:
+		for top in [768,2048,3072,3840,4480,5248]:
 			tiles[top] = soil_tile(top)
 	materials.fill(MaterialType.ERDE)
 	var air := PackedByteArray()
@@ -180,7 +185,10 @@ func generate_terrain(screen = null):
 	materials = air + materials.slice(768 * WIDTH)
 	for key in chunk_images:
 		if key.y >= 6:
-			var top := 3840 if key.y >= 30 else (3072 if key.y >= 24 else 768)
+			var top := 768
+			for start in tiles:
+				if key.y*CHUNK_SIZE >= start:
+					top = start
 			chunk_images[key].blit_rect(tiles[top],Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
 			dirty_chunks[key] = true
 	for x in range(WIDTH):
@@ -435,7 +443,7 @@ func generate_column(x: int, top: int, bottom: int, material: int):
 	var local_x := x % CHUNK_SIZE
 	# Bei Stein und Erzen hängt nur die Helligkeit vom Ort ab.
 	var shades: PackedColorArray = mineral_shades.get(material, PackedColorArray())
-	if shades.is_empty() and material not in [MaterialType.GRAS, MaterialType.SAND, MaterialType.SCHNEE, MaterialType.ERDE]:
+	if shades.is_empty() and material not in [MaterialType.STEIN, MaterialType.GRAS, MaterialType.SAND, MaterialType.SCHNEE, MaterialType.ERDE]:
 		var base := material_base_color(material, x, y)
 		for i in 256:
 			shades.append(shade_color(base, i))
@@ -462,14 +470,14 @@ func generate_column(x: int, top: int, bottom: int, material: int):
 
 # Überlappende Ellipsen räumen nur Erde aus. Fels und Erze unterbrechen
 # den transparenten Streifen, bereits leere Abschnitte brauchen kein Update.
-func carve_column(x: int, top: int, bottom: int):
+func carve_column(x: int, top: int, bottom: int, through_rock := false):
 	if x < 0 or x >= WIDTH:
 		return
 	var y := maxi(0, top)
 	bottom = mini(HEIGHT, bottom)
 	if track_terrain_changes:
 		for row in range(y, bottom):
-			if materials[row*WIDTH+x] == MaterialType.ERDE:
+			if through_rock or materials[row*WIDTH+x] == MaterialType.ERDE:
 				set_terrain_material(x,row,MaterialType.LUFT)
 		return
 	while y < bottom:
@@ -479,7 +487,7 @@ func carve_column(x: int, top: int, bottom: int):
 		for row in range(y, end):
 			var index := row*WIDTH+x
 			var material := materials[index]
-			if material == MaterialType.ERDE:
+			if through_rock or material == MaterialType.ERDE:
 				materials[index] = MaterialType.LUFT
 				if start < 0:
 					start = row
@@ -515,10 +523,16 @@ func material_base_color(material: int, x: int, y: int) -> Color:
 			return Color.TRANSPARENT
 		MaterialType.ERDE:
 			color = soil_colors[x] if y < 680 else Color("#684336")
-			if y >= 3840:
+			if y >= 5248:
+				color = Color("#46282b") if y%23 > 2 else Color("#673734")
+			elif y >= 4480:
+				color = Color("#303144")
+			elif y >= 3840:
 				color = Color("#493343") if (y + roundi(4*sin(x*TAU/64.0)))%32 < 27 else Color("#563949")
 			elif y >= 3072:
 				color = Color("#634044")
+			elif y >= 2048:
+				color = Color("#534754")
 			if profile == Worlds.WEST and y < 720:
 				color = Color("#a95135") if y%32 < 23 else Color("#d57744")
 		MaterialType.EIS:
@@ -535,6 +549,12 @@ func material_base_color(material: int, x: int, y: int) -> Color:
 			color = grass_colors[x]
 		MaterialType.STEIN:
 			color = Color("#777B80")
+			if y >= 5248:
+				color = Color("#493c44")
+			elif y >= 4480:
+				color = Color("#505568")
+			elif y >= 2048:
+				color = Color("#89757d")
 		MaterialType.SILBER:
 			color = Color("#d3eaff")
 		MaterialType.KUPFER:

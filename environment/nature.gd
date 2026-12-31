@@ -1,5 +1,6 @@
 extends Node2D
 
+const MAX_FLUIDS := 12000
 const LAVA := 1
 const OIL := 2
 const DAY := 480.0
@@ -399,7 +400,12 @@ func update_light():
 	if terrain.profile in [Worlds.WEST,Worlds.KNIGHTS,Worlds.OCEAN]:
 		region = ["Inselmeer","Wilder Westen","Ritterland"][terrain.profile-Worlds.OCEAN]
 	if player.position.y > 680:
-		region = caves.REGIONS[caves.region_at(x, int(player.position.y))]
+		var kind: int = terrain.depths.at(x,int(player.position.y))
+		if caves.map_until > clock:
+			region = "Schatzkarte · "+caves.clue(player.position)
+		if kind == caves.Deep.PIT:
+			tint.color = tint.color.darkened(0.52)
+		region = caves.Deep.NAMES[kind] if kind >= 0 else caves.REGIONS[caves.region_at(x, int(player.position.y))]
 	var conditions: String = ("Schneesturm" if weather == 2 else "Schnee") if snowing(x) else WEATHER[weather]
 	var event_name: String = events.EVENTS[events.hazard] if events.hazard else conditions
 	var text := "%02d:%02d · %s · %d °C\n%s · %s" % [int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
@@ -830,7 +836,7 @@ func snapshot() -> Dictionary:
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
-	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
+	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > MAX_FLUIDS:
 		return false
 	if data.has("wildlife") and not wildlife.valid(data.wildlife):
 		return false
@@ -900,6 +906,8 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	return true
 
 func restore(data: Dictionary):
+	caves.map_until = -1.0
+	caves.gas_timer = 0.0
 	hour = data.get("hour",8.0)
 	weather = data.get("weather",0)
 	wind = float(weather)

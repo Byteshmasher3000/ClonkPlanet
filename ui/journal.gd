@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-const EXTENT := Vector2(6000,4500)
+const EXTENT := Vector2(6000,6144)
 const GOLD := Color("#ffd079")
 const MINT := Color("#79e1bf")
 const STEPS := ["Gehe mit %s oder %s ein Stück.", "Öffne dein Inventar mit %s.", "Schließe das Inventar und öffne mit %s die Baupläne.", "Schließe den Baukatalog und öffne mit Ende die Forschung.", "Klicke auf die Minikarte und setze eine Markierung.", "Geschafft! Zum Ausblenden klicken."]

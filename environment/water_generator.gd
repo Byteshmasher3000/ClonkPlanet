@@ -68,6 +68,7 @@ func generate_water_world():
 	generate_dives()
 	terrain.track_terrain_changes = true
 	generate_pools()
+	terrain.depths.fill(world)
 	# Generated basins are at rest. Digging and pumps wake their neighbours.
 	water.active_pixels.clear()
 	if screen:
@@ -279,7 +280,7 @@ func generate_reservoirs():
 
 		var y = rng.randi_range(
 			surface + 100,
-			terrain.HEIGHT - 150
+			surface + 220 if i < 5 else terrain.HEIGHT - 150
 		)
 
 		var radius_x = rng.randi_range(18, 32)
@@ -295,6 +296,7 @@ func generate_reservoirs():
 
 # Kurvige Stollen mit Kammern und Seitenarmen. Erz und Gestein bleiben stehen.
 func generate_caves(screen = null):
+	terrain.depths.veins(terrain)
 	for i in CAVE_COUNT:
 		if screen and i % 3 == 0:
 			await screen.advance(66 + int(i*0.4), "Höhlensysteme formen")
@@ -346,6 +348,7 @@ func generate_caves(screen = null):
 						carve(end, 14, 14)
 					carve(end, width, 34)
 		cave_paths.append(path)
+	terrain.depths.carve(terrain)
 
 
 func generate_cave_lakes():
@@ -374,9 +377,9 @@ func try_cave_lake(path: PackedVector2Array, hot: bool) -> bool:
 			center.y = maxi(center.y, int(path[j].y))
 		center.y += 30 + (0 if hot else rng.randi_range(4, 56))
 		var basin := Rect2i(center - Vector2i(radius + 5, 2), Vector2i(radius * 2 + 11, depth + 8))
-		if basin.position.x < 0 or basin.end.x >= terrain.WIDTH or terrain.ore_bounds.any(func(r): return r.intersects(basin)):
+		if basin.position.x < 0 or basin.end.x >= terrain.WIDTH or (attempt < 32 and terrain.ore_bounds.any(func(r): return r.intersects(basin))):
 			continue
-		if not solid_basin(basin):
+		if hot != (center.y > 3600) or not solid_basin(basin):
 			continue
 		var nature = $"../Nature"
 		# Verbindung zwischen Hauptgang und Uferhalle.
@@ -390,7 +393,7 @@ func try_cave_lake(path: PackedVector2Array, hot: bool) -> bool:
 			var roof := roundi(arch * (height + 9 * sin(dx * 0.14 + phase) - 16 * pow(absf(sin(dx * 0.19)), 12)))
 			var bottom := roundi(depth * maxf(0, 1.0 - pow(float(dx) / radius, 2)))
 			for y in range(center.y - roof, center.y + bottom):
-				if terrain.get_terrain_material(x,y) != terrain.MaterialType.ERDE:
+				if y < center.y and terrain.get_terrain_material(x,y) != terrain.MaterialType.ERDE:
 					continue
 				terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
 				if y >= center.y:
@@ -437,12 +440,12 @@ func try_dive(path: PackedVector2Array, isolated := false) -> bool:
 		var b := Vector2i(path[index + steps])
 		var level := maxi(a.y, b.y) + (44 if isolated else rng.randi_range(55, 246))
 		var basin := Rect2i(a.x - 26, level - 5, b.x - a.x + 53, 121)
-		if basin.position.x < 0 or basin.end.x >= terrain.WIDTH or terrain.ore_bounds.any(func(r): return r.intersects(basin)):
+		if basin.position.x < 0 or basin.end.x >= terrain.WIDTH or (not isolated and terrain.ore_bounds.any(func(r): return r.intersects(basin))):
 			continue
 		var clear := true
 		for mouth in [a, b]:
 			var shaft := Rect2i(mouth.x - 19, mouth.y, 39, level - mouth.y)
-			if terrain.ore_bounds.any(func(r): return r.intersects(shaft)):
+			if not isolated and terrain.ore_bounds.any(func(r): return r.intersects(shaft)):
 				clear = false
 			for lake in lake_centers:
 				if abs(lake.x-mouth.x) < 110 and lake.y >= mouth.y-40 and lake.y <= level+10:
@@ -459,7 +462,7 @@ func try_dive(path: PackedVector2Array, isolated := false) -> bool:
 				roof = a.y - 6
 			elif absi(x-b.x) <= 17:
 				roof = b.y - 6
-			terrain.carve_column(x, roof, mid + radius)
+			terrain.carve_column(x, roof, mid + radius, true)
 			for y in range(maxi(roof, level), mid + radius):
 				water.add_water(x,y,false)
 		if isolated:
@@ -517,7 +520,7 @@ func create_underground_cavity(
 	var origin := center
 	for attempt in 24:
 		var area := Rect2i(center - radius, radius * 2 + Vector2i.ONE)
-		if not terrain.ore_bounds.any(func(other: Rect2i): return area.intersects(other)):
+		if not terrain.depths.intersects(area) and not terrain.ore_bounds.any(func(other: Rect2i): return area.intersects(other)):
 			break
 		if attempt == 23:
 			return

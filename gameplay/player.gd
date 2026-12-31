@@ -453,6 +453,8 @@ func _physics_process(delta):
 		speed = minf(speed, 32.0)
 	var braking := direction == 0 or direction * velocity.x < 0
 	var acceleration := 2000.0 if braking else (1400.0 if grounded else 850.0)
+	if grounded and terrain.get_terrain_material(int(position.x),int(position.y)+1) == terrain.MaterialType.EIS:
+		acceleration *= 0.085
 	velocity.x = move_toward(velocity.x, direction * speed, acceleration * delta)
 	if inventory_open or (working and selected_slot == 2):
 		velocity.x = 0.0

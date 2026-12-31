@@ -89,6 +89,7 @@ static func capture(world, live := false) -> Dictionary:
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
+		"legacy_bottom": world.get_node("Terrain").depths.legacy_bottom,
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
@@ -272,6 +273,8 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 	if not Worlds.valid_profile(state):
 		return false
 	var terrain = world.get_node("Terrain")
+	if state.get("legacy_bottom",0) not in [0,2000,3000,4500]:
+		return false
 	if state.get("dimensions",Vector2i(terrain.WIDTH,terrain.HEIGHT)) != Vector2i(terrain.WIDTH,terrain.HEIGHT):
 		return false
 	if not state.get("terrain") is PackedByteArray or state.terrain.size() != terrain.WIDTH * terrain.HEIGHT:
@@ -404,7 +407,7 @@ static func expand_legacy(state: Dictionary) -> bool:
 	if not state.get("terrain") is PackedByteArray:
 		return false
 	var old_size = state.get("dimensions", Vector2i(4000,2000))
-	if old_size not in [Vector2i(4000,2000), Vector2i(Ground.WIDTH,Ground.PREVIOUS_HEIGHT)]:
+	if old_size not in [Vector2i(4000,2000), Vector2i(6000,4500), Vector2i(Ground.WIDTH,Ground.PREVIOUS_HEIGHT)]:
 		return true
 	if state.terrain.size() != old_size.x * old_size.y:
 		return not state.has("dimensions") and state.terrain.size() == Ground.WIDTH * Ground.HEIGHT
@@ -437,6 +440,7 @@ static func expand_legacy(state: Dictionary) -> bool:
 			for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
 				state.water.append(Vector2i(x,y))
 	state.terrain = expanded
+	state.legacy_bottom = old_size.y
 	state.dimensions = Vector2i(extra.WIDTH,extra.HEIGHT)
 	extra.free()
 	return true
@@ -456,6 +460,7 @@ static func restore(world, state: Dictionary) -> bool:
 	terrain.profile = state.get("profile",0)
 	terrain.variation = state.get("variation",0)
 	terrain.map_seed = state.get("map_seed",-1)
+	terrain.depths.legacy_bottom = state.get("legacy_bottom",0)
 	terrain.configure_map()
 	var changed = terrain.restore_materials(state.terrain,recolor)
 	terrain.track_terrain_changes = true
