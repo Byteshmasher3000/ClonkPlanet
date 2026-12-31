@@ -265,13 +265,19 @@ func _draw():
 					var drift := 3*sin(nature.clock*1.6+i+x)
 					draw_line(p, p+Vector2(drift+4*i-4, -h+i*2), Color("#47bfa8"), 2)
 				continue
-			if region in [0,1] and not plants.has(Vector2i(x,y)):
+			if region in [0,1] and (not plants.has(Vector2i(x,y)) or not nature.forage.ready_at(Vector2i(x,y),nature.clock)):
 				continue
 			match region:
 				0:
 					if value%3 != 0 or terrain.is_solid(x,y-h):
 						continue
 					var tint: Color = GEMS[(value >> 5)%GEMS.size()]
+					if nature.forage.rare(Vector2i(x,y),terrain.map_seed):
+						tint = Color("#d198ff")
+						var star := p-Vector2(0,h+5)
+						for ray in 3:
+							var v := Vector2.UP.rotated(ray*PI/3)*4
+							draw_line(star-v,star+v,Color("#ffe783"),1.5)
 					nature.request_light(p+Vector2.UP*h*0.5,tint)
 					glow(p+Vector2.UP*h*0.5, tint, h)
 					for i in range(-1, 2):
@@ -286,6 +292,8 @@ func _draw():
 
 func draw_distant_plants(view: Rect2, detail: Rect2, built: Array[Rect2]):
 	for cell: Vector2i in plants:
+		if not nature.forage.ready_at(cell,nature.clock):
+			continue
 		var p := Vector2(cell)
 		if not view.has_point(p) or detail.has_point(p) or built.any(func(area): return area.has_point(p)):
 			continue

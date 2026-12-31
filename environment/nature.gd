@@ -65,6 +65,7 @@ var shadow_origin := Vector2.INF
 var shadow_time := -1.0
 const ROCK_MASK := 2
 var sources := {}
+var forage := preload("res://environment/foraging.gd").new()
 var caves := preload("res://environment/cave_art.gd").new()
 var atmosphere = preload("res://environment/atmosphere.gd").new()
 var sky := preload("res://environment/sky.gd").new()
@@ -156,6 +157,7 @@ func populate():
 			elif not terrain.is_solid(p.x, p.y + 1):
 				loose[p] = true
 			index = ground.find(material, index + 1)
+	forage.seed_surface(self)
 	flowers.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
@@ -619,6 +621,8 @@ func _draw():
 	for bucket in visible_fluids(view):
 		draw_fluid_bucket(bucket,view)
 	draw_surface_details(view)
+	if view.position.y < 780:
+		forage.draw(self,view)
 
 func draw_fluid_bucket(bucket: Dictionary, view: Rect2):
 	for p in bucket:
@@ -816,11 +820,13 @@ func draw_splashes(view: Rect2):
 func snapshot() -> Dictionary:
 	return {"rain":water.rain.duplicate(),"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
 		"vaults":caves.vaults.duplicate(),"chambers":caves.chambers.duplicate(),
-		"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
+		"picked":forage.picked.duplicate(),"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
 func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > 6000:
+		return false
+	if not forage.valid(data.get("picked",{}),terrain):
 		return false
 	var drops = data.get("rain",{})
 	if not drops is Dictionary or drops.size() > water.MAX_RAIN:
@@ -907,6 +913,7 @@ func restore(data: Dictionary):
 	caves.hint_until = -1
 	caves.fossils = data.get("fossils",{}).duplicate()
 	caves.reveal_time.clear()
+	forage.picked = data.get("picked",{}).duplicate()
 	caves.collection = data.get("collection",{}).duplicate()
 	if data.has("plants"):
 		caves.plants = data.plants.duplicate()

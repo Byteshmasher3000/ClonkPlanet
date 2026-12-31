@@ -12,7 +12,7 @@ const ACTIONS = {
 	KEY_U:"Produktion 1 / Bandfilter", KEY_I:"Produktion 2", KEY_O:"Produktion 3", KEY_F6:"Lore bauen",
 	KEY_J:"Abholen 1 / Band", KEY_N:"Abholen 2", KEY_M:"Abholen 3 / Automatik",
 	KEY_L:"Fahrzeug", KEY_P:"Beladen", KEY_Z:"Stein", KEY_X:"Gold / Abriss", KEY_C:"Holz",
-	KEY_V:"Brett", KEY_T:"Fackel / Ziegel", KEY_Y:"Kohle", KEY_H:"Heilen", KEY_K:"Testschaden"
+	KEY_V:"Brett", KEY_T:"Fackel / Ziegel", KEY_Y:"Kohle", KEY_H:"Medizin nehmen", KEY_K:"Testschaden"
 }
 var settings_path = "user://steuerung.cfg"
 var mapping := {}

@@ -465,6 +465,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.market.restore(state.get("market",{}))
 	world.hazards.restore(state.get("charges",[]))
 	world.research.level = state.get("research", 4)
+	world.research.configure(terrain.profile)
 	world.research.restore(state.projects)
 	if not state.has("research_stages") and world.research.level == 5:
 		world.research.level = 7

@@ -164,10 +164,37 @@ func consume_items(type: int, amount: int) -> bool:
 	return true
 
 
+const HEALING := {Goods.BEEREN:8, Goods.BROT:20, Goods.PILZEINTOPF:35, Goods.MEDIZIN:50, Goods.ELIXIER:100}
+
+const SATIETY := {Goods.BEEREN:15, Goods.BROT:40, Goods.PILZEINTOPF:60}
+
+func use_food(kind: int):
+	var hud = world.get_node("HUD")
+	var rules = world.rules
+	var meal: int = SATIETY.get(kind,0) if rules.mode == rules.SURVIVAL else 0
+	if health >= MAX_HEALTH and (meal == 0 or rules.hunger >= 100):
+		hud.notification.text = "Gesund und satt" if meal else "Gesundheit bereits voll"
+	elif not consume_items(kind,1):
+		hud.notification.text = "Keine Medizin im Inventar"
+	else:
+		var before := health
+		var amount: int = HEALING[kind]
+		if kind == Goods.MEDIZIN and world.research.has("medicine"):
+			amount = 75
+		heal(amount)
+		hud.notification.text = "%s · +%d Leben" % [hud.rooms.ITEMS[kind],health-before]
+		if meal > 0:
+			rules.hunger = minf(100,rules.hunger+meal)
+			rules.refresh()
+			hud.notification.text += " · %d %% satt" % ceili(rules.hunger)
+	hud.notification_time = 2.5
+
 func use_hand():
 	if is_dead or is_instance_valid(inside):
 		return
-	if carried_item and carried_item.item_type in BUCKETS:
+	if carried_item and HEALING.has(carried_item.item_type):
+		use_food(carried_item.item_type)
+	elif carried_item and carried_item.item_type in BUCKETS:
 		var origin := global_position + Vector2.UP * 12
 		var point := get_global_mouse_position()
 		var display = world.get_node("TerrainBuilder")
@@ -183,7 +210,9 @@ func use_hand():
 		var found: String = world.get_node("Nature").caves.collect(position + Vector2.UP * 12)
 		if found.is_empty():
 			pickup_item()
-		else:
+			if not carried_item and not world.get_node("Coop").joining:
+				found = world.get_node("Nature").forage.gather(self)
+		if not found.is_empty():
 			var hud = world.get_node("HUD")
 			hud.notification.text = found
 			hud.notification_time = 4.0
@@ -362,7 +391,7 @@ func _input(event):
 					take_damage(25)
 
 				KEY_H:
-					heal(25)
+					use_food(Goods.MEDIZIN)
 
 				KEY_E:
 					use_hand()
@@ -521,6 +550,8 @@ func take_damage(amount: int):
 	if amount <= 0:
 		return
 
+	if world.research.regional(Worlds.KNIGHTS):
+		amount = maxi(1,roundi(amount*0.75))
 	health = maxi(0, health - amount)
 
 	invulnerable_timer = INVULNERABLE_TIME
@@ -1264,7 +1295,7 @@ func update_water_state(delta: float, sealed_cabin := false):
 		world.get_node("Water").splash(global_position + Vector2(0, -10), absf(velocity.y))
 	head_underwater = water_at_height(-21)
 	if head_underwater and not sealed_cabin:
-		oxygen = maxf(0.0, oxygen - delta * (0.25 if world.combat.gear[4] else 1.0))
+		oxygen = maxf(0.0, oxygen - delta * (0.25 if world.combat.gear[4] else 1.0) * (0.5 if world.research.regional(Worlds.OCEAN) else 1.0))
 		if oxygen <= 0.0:
 			drowning_timer += delta
 			if drowning_timer >= 1.0:

@@ -14,10 +14,11 @@ enum ItemType {
 	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
 	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL, SILBERBARREN, KUPFERBARREN,
 	LEHM, KALKSTEIN, ZINNERZ, QUARZ, BAUXIT, DIAMANT, HOLZKOHLE, ZINNBARREN, BRONZE, STAHL, KUPFERDRAHT, GLAS, ZEMENT, BETON, ALUMINIUM, SILIZIUM, ZAHNRAD, STAHLROHR, TREIBSTOFF, KUNSTSTOFF, GUMMI, ELEKTROMOTOR,
-	LITHIUM, LITHIUMZELLE, LITHIUMAKKU, PLATINE, STEUERCHIP, COMPUTER, PAPIER, BASISPAKET, MECHANIKPAKET, INDUSTRIEPAKET, ELEKTROPAKET, TECHNIKPAKET, BIOPAKET
+	LITHIUM, LITHIUMZELLE, LITHIUMAKKU, PLATINE, STEUERCHIP, COMPUTER, PAPIER, BASISPAKET, MECHANIKPAKET, INDUSTRIEPAKET, ELEKTROPAKET, TECHNIKPAKET, BIOPAKET,
+	BEEREN, GETREIDE, HEILKRAUT, LEUCHTPILZ, MEHL, BROT, PILZEINTOPF, MEDIZIN, LICHTKRISTALL, STERNKRISTALL, ELIXIER
 }
 
-const INDUSTRY_COLORS := [Color("#b95f42"), Color("#e7d6a5"), Color("#78a19f"), Color("#d997ed"), Color("#a33c27"), Color("#36ebfa"), Color("#49424b"), Color("#abc8c8"), Color("#da963b"), Color("#7094ac"), Color("#ee7940"), Color("#87e1ec"), Color("#cab681"), Color("#999288"), Color("#dce7f1"), Color("#6965b8"), Color("#eec477"), Color("#87a1b2"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc"), Color("#d0a6ff"), Color("#9dd4e4"), Color("#69de9d"), Color("#32966c"), Color("#8882ab"), Color("#58cadd"), Color("#f4e7ca"), Color("#86df60"), Color("#f4ab4e"), Color("#f06956"), Color("#52bbff"), Color("#c981ff"), Color("#f9db63")]
+const INDUSTRY_COLORS := [Color("#b95f42"), Color("#e7d6a5"), Color("#78a19f"), Color("#d997ed"), Color("#a33c27"), Color("#36ebfa"), Color("#49424b"), Color("#abc8c8"), Color("#da963b"), Color("#7094ac"), Color("#ee7940"), Color("#87e1ec"), Color("#cab681"), Color("#999288"), Color("#dce7f1"), Color("#6965b8"), Color("#eec477"), Color("#87a1b2"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc"), Color("#d0a6ff"), Color("#9dd4e4"), Color("#69de9d"), Color("#32966c"), Color("#8882ab"), Color("#58cadd"), Color("#f4e7ca"), Color("#86df60"), Color("#f4ab4e"), Color("#f06956"), Color("#52bbff"), Color("#c981ff"), Color("#f9db63"), Color("#e74e66"), Color("#f9c054"), Color("#79de85"), Color("#61def3"), Color("#f4e7ca"), Color("#e8a250"), Color("#f5ab4f"), Color("#f86372"), Color("#66f5da"), Color("#e6a2ff"), Color("#a793ff")]
 const GRAVITY = 600.0
 const MAX_FALL_SPEED = 500.0
 const RADIUS = 5
@@ -197,7 +198,7 @@ func _draw():
 
 
 static func draw_icon(canvas: CanvasItem, kind: int):
-	if kind >= ItemType.LEHM and kind <= ItemType.BIOPAKET:
+	if kind >= ItemType.LEHM and kind <= ItemType.ELIXIER:
 		var col: Color = INDUSTRY_COLORS[kind-ItemType.LEHM]
 		var dark := col.darkened(0.48)
 		match kind:
@@ -225,6 +226,35 @@ static func draw_icon(canvas: CanvasItem, kind: int):
 				canvas.draw_rect(Rect2(-5,-6,10,12),col)
 				for y in [-3,0,3]:
 					canvas.draw_line(Vector2(-3,y),Vector2(3,y),dark,1)
+			ItemType.BEEREN:
+				canvas.draw_line(Vector2(-4,-5),Vector2(3,-2),Color.LIME_GREEN,2)
+				for center in [Vector2(-3,0),Vector2(3,-1),Vector2(0,3)]:
+					canvas.draw_circle(center,3,col)
+					canvas.draw_circle(center-Vector2.ONE,1,Color.PINK)
+			ItemType.GETREIDE, ItemType.HEILKRAUT:
+				canvas.draw_line(Vector2(0,6),Vector2(0,-6),col,1.5)
+				for y in [-3,0,3]:
+					for side in [-1,1]:
+						canvas.draw_line(Vector2(0,y),Vector2(4*side,y-3),col,2)
+			ItemType.LEUCHTPILZ:
+				canvas.draw_rect(Rect2(-2,-1,4,7),Color.BEIGE)
+				canvas.draw_arc(Vector2.ZERO,4,PI,TAU,12,col,4)
+				canvas.draw_circle(Vector2(-2,-4),1,Color.WHITE)
+			ItemType.MEHL, ItemType.BROT, ItemType.PILZEINTOPF:
+				canvas.draw_circle(Vector2.ZERO,5,col)
+				canvas.draw_rect(Rect2(-6,0,12,4),dark)
+				for x in [-3,0,3]:
+					canvas.draw_line(Vector2(x,-1),Vector2(x+1,-4),Color.BEIGE,1.4)
+			ItemType.LICHTKRISTALL, ItemType.STERNKRISTALL:
+				for i in 3:
+					var v := Vector2.UP.rotated(i*PI/3)*6
+					canvas.draw_line(-v,v,col,2)
+				canvas.draw_circle(Vector2.ZERO,2,Color.WHITE)
+			ItemType.MEDIZIN, ItemType.ELIXIER:
+				canvas.draw_rect(Rect2(-3,-6,6,3),Color.BEIGE)
+				canvas.draw_rect(Rect2(-5,-3,10,9),col)
+				canvas.draw_line(Vector2(0,-2),Vector2(0,5),Color.WHITE,2)
+				canvas.draw_line(Vector2(-3,1),Vector2(3,1),Color.WHITE,2)
 			_ when kind >= ItemType.BASISPAKET:
 				canvas.draw_rect(Rect2(-3,-6,6,2),Color.WHITE)
 				canvas.draw_rect(Rect2(-2,-4,4,5),col)

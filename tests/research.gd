@@ -174,12 +174,12 @@ func run():
 	$"../HUD".update_hotbar()
 	assert($"../HUD".slots[1].get_node("Caption").text == "Bohrer")
 	depot.level = 2
-	for goods_id in range(Goods.LEHM, Goods.BIOPAKET+1):
+	for goods_id in range(Goods.LEHM, Goods.ELIXIER+1):
 		assert(depot.change_stock(goods_id,1) and depot.get_stock(goods_id) == 1)
 		assert(world.market.BASE.has(goods_id))
 	var legacy_depot = Snapshot.capture_fields(depot,"warehouse")
 	legacy_depot.erase("industry_stock")
-	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == 35)
+	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == 46)
 	var state = Snapshot.capture(world)
 	assert(state.research == 7 and Snapshot.validate(world, state))
 	tech.level = 1

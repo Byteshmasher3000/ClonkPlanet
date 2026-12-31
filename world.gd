@@ -74,6 +74,7 @@ func _process(delta):
 			tree.schedule_breeze(delay, strength * weight)
 
 func _ready():
+	research.configure(terrain.profile)
 	add_child(rules)
 	add_child(combat)
 	add_child(hazards)

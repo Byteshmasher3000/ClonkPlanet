@@ -2,6 +2,12 @@ extends VBoxContainer
 
 const G = preload("res://gameplay/item.gd").ItemType
 const INFO = {
+	G.BEEREN: "In die Hand nehmen und mit E essen. Der Strauch wächst nach.",
+	G.GETREIDE: "In der Küche zu Mehl mahlen oder im Wohnhaus einlagern.",
+	G.HEILKRAUT: "Zwei Kräuter und Beeren ergeben Medizin in der Küche.",
+	G.LEUCHTPILZ: "Nachwachsende Zutat für Pilzeintopf und Elixier.",
+	G.LICHTKRISTALL: "Für Artefaktforschung und Elixiere. Kristalle wachsen nicht nach.",
+	G.STERNKRISTALL: "Seltene Kristalle mit goldenem Stern für die Welttechnologie.",
 	G.LITHIUM: "In der Elektronikfabrik mit Kupferdraht zu Zellen verarbeiten.",
 	G.LEHM: "Im Schmelzofen wird daraus die doppelte Menge Ziegel.",
 	G.KALKSTEIN: "Mit Kohle zu Zement brennen und in der Schmiede Beton mischen.",

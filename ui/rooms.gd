@@ -608,6 +608,8 @@ func pack_caption() -> String:
 	var nature = world.get_node("Nature")
 	if not active and nature.clock < nature.caves.hint_until:
 		return "Hohler Klang …"
+	if held and not active and player.HEALING.has(held.item_type):
+		return Bindings.caption(KEY_E) + " · " + ITEMS[held.item_type] + " verwenden"
 	if held and held.item_type in player.BUCKETS:
 		return Bindings.caption(KEY_E) + " · " + ("Schöpfen" if held.item_type == Item.ItemType.EIMER else ITEMS[held.item_type] + " leeren")
 	if held and held.item_type in [player.BATTERY, player.PUMP]:
@@ -618,6 +620,10 @@ func pack_caption() -> String:
 		return Bindings.caption(KEY_TAB) + "   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
 	if not active and world.get_node("Nature").caves.nearest_find(player.position + Vector2.UP * 12).x >= 0:
 		return Bindings.caption(KEY_E) + " · Fund bergen"
+	if not active:
+		var crop: int = nature.forage.nearby_kind(player)
+		if crop >= 0:
+			return Bindings.caption(KEY_E) + " · " + ITEMS[crop] + " sammeln"
 	return Bindings.caption(KEY_TAB) + "   Inventar   %d/20" % (player.INVENTORY_SIZE - player.inventory.count(null))
 
 
@@ -761,7 +767,7 @@ func enter():
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
 				var key = MAKE_KEYS[i]
-				option(key, str(target.yield_count(recipe)) + " × " + ITEMS[recipe.output] + "\n" + recipe.label, target.select_job.bind(i))
+				option(key, str(target.yield_count(recipe)) + " × " + ITEMS[recipe.output] + "\n" + target.recipe_label(recipe), target.select_job.bind(i))
 				var row: Button = keys[key]
 				row.custom_minimum_size = Vector2(220, 58)
 				row.add_theme_font_size_override("font_size", 14)
@@ -1207,7 +1213,7 @@ func refresh(b):
 		"markets":
 			refresh_market()
 		"museums":
-			status.text = "Vitrinen   %d / 3   ·   Zum Wechseln Fund anklicken." % b.featured.size()
+			status.text = "Vitrinen %d/3 · Fund anklicken → Ende → Forschungszweige" % b.featured.size()
 			if b.caves.collection.is_empty():
 				status.text = "Mit leerer Hand und %s bergen. Tipp unter Tab → Funde." % Bindings.caption(KEY_E)
 			status.text += "\n"+b.caves.clue(b.position)
@@ -1277,8 +1283,8 @@ func refresh(b):
 					keys[MAKE_KEYS[i]].text = "%s · %s\n%d förderbar" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],available]
 					if available == 0:
 						keys[MAKE_KEYS[i]].disabled = true
-				elif b.model == b.ELECTRONICS and not locked:
-					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],recipe.label]
+				elif b.model in [b.ELECTRONICS,b.KITCHEN,0] and not locked:
+					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],b.recipe_label(recipe)]
 				if locked:
 					keys[MAKE_KEYS[i]].text = "%s · %s\nForschung Stufe %d" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],required]
 				var key = TAKE_KEYS[i]

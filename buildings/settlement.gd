@@ -134,7 +134,7 @@ func produce(home,seconds: float,speed: float,farms: int):
 	rotating = false
 	if model == FIELD and farms == 0:
 		activity = "Bauernhof fehlt"
-	elif model == FIELD and nature.season() == 3:
+	elif model == FIELD and nature.season() == 3 and not world.research.regional(Worlds.SNOW):
 		activity = "Winterruhe"
 	elif speed <= 0:
 		activity = JOBS[model-FIELD]+" fehlt, schläft oder hat Hunger"
@@ -249,6 +249,22 @@ static func valid(data) -> bool:
 				return false
 	return true
 
+const PANTRY := {61:"grain",64:"flour",65:"bread"}
+
+func transfer_food(kind: int, deposit: bool):
+	var player = world.get_node("Player")
+	var field: String = PANTRY[kind]
+	var count: int = get(field)
+	if deposit:
+		if count < LIMIT and player.consume_items(kind,1):
+			set(field,count+1)
+	elif count > 0 and player.slot_for(kind) >= 0:
+		var item = world.spawn_item(kind,player.global_position)
+		if player.store_item(item):
+			set(field,count-1)
+		else:
+			item.queue_free()
+
 func configure(rooms):
 	if model != HOME:
 		return
@@ -262,6 +278,10 @@ func configure(rooms):
 		row.add_theme_font_size_override("font_size",13)
 	rooms.option(KEY_J,"Ziel",choose_partner)
 	rooms.option(KEY_O,"Tauschen",trade)
+	for i in 3:
+		var kind: int = PANTRY.keys()[i]
+		rooms.option([KEY_5,KEY_6,KEY_7][i],rooms.ITEMS[kind]+" nehmen",transfer_food.bind(kind,false))
+		rooms.option([KEY_8,KEY_9,KEY_0][i],rooms.ITEMS[kind]+" geben",transfer_food.bind(kind,true))
 
 func panel(rooms):
 	var home = self if model == HOME else nearest(self)
@@ -275,6 +295,11 @@ func panel(rooms):
 		return
 	var keys: Dictionary = rooms.keys
 	rooms.status.text = "%s · %d/4 · %d Münzen   %s\n%s" % [STAGES[stage],staff.size(),world.market.coins,trade_note,stock]
+	for i in 3:
+		var kind: int = PANTRY.keys()[i]
+		var count: int = get(PANTRY[kind])
+		keys[[KEY_5,KEY_6,KEY_7][i]].disabled = count <= 0 or rooms.player.slot_for(kind) < 0
+		keys[[KEY_8,KEY_9,KEY_0][i]].disabled = count >= LIMIT or rooms.player.count_items(kind) < 1
 	keys[KEY_U].disabled = staff.size() >= 4 or world.market.coins < HIRE
 	keys[KEY_I].disabled = bread > LIMIT-2 or world.market.coins < 6
 	for i in 4:

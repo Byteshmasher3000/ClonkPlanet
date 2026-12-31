@@ -3,7 +3,7 @@ extends RefCounted
 const NAMES = ["Grundlagen", "Handwerk", "Metallurgie", "Mechanik", "Industrie", "Elektrotechnik", "Hochtechnologie"]
 const BENEFITS = [
 	"Windrad, Werkstatt, Schmelzofen, Sägewerk und Holzkohle",
-	"Forschungszentrum, Schmiede, Handel, Zinn und Bronze",
+	"Forschungszentrum, Küche, Schmiede, Handel und Bronze",
 	"Glas, Zement, Zahnräder, Windrad II, Aufzüge und Bänder",
 	"Stahl, Beton, Pumpen, Kraftwerke und Fabrikautomatik",
 	"Raffinerie, Elektromotor, Alu, Rohre, Draht und Windrad III",
@@ -24,7 +24,19 @@ func advance(player, target: int) -> bool:
 	return true
 
 # Unabhängige Projekte. Pakete werden bei der Aufnahme in die Warteschlange bezahlt.
-const PROJECTS := {
+const REGIONAL := [
+	["Vorratsküche","Doppelte Ausbeute bei Brot und Pilzeintopf"],
+	["Wintergärten","Felder liefern auch im Winter Getreide"],
+	["Ölrückgewinnung","Ein Drittel weniger Rohöl pro Auftrag"],
+	["Druckluft","Halber Sauerstoffverbrauch beim Tauchen"],
+	["Erzwäsche","Doppelt so viele Gold- und Silberbarren im Ofen"],
+	["Plattenrüstung","25 % weniger Schaden, mindestens 1 Schaden"]
+]
+var PROJECTS := {
+	"botany": {title="Pflanzenkunde", benefit="Nachwachsende Pflanzen reifen doppelt so schnell", tier=2, cost={59:1,62:2}, seconds=20},
+	"medicine": {title="Heilkunde", benefit="Medizin heilt 75 statt 50 Leben", tier=3, cost={59:2,63:1}, seconds=30, parent="botany"},
+	"relic": {title="Artefaktanalyse", benefit="25 % schneller forschen", tier=3, cost={54:2,68:1}, seconds=35},
+
 	"tools": {title="Bergbau · Werkzeugschliff", benefit="25 % schneller graben", tier=2, cost={54:2}, seconds=20},
 	"field": {title="Landwirtschaft · Fruchtfolge", benefit="Felder arbeiten 30 % schneller", tier=2, cost={59:2}, seconds=25},
 	"wind": {title="Energie · Rotorprofile", benefit="20 % mehr Windstrom", tier=3, cost={55:2}, seconds=30},
@@ -34,6 +46,26 @@ const PROJECTS := {
 	"logic": {title="Industrie · Chipfertigung", benefit="Zwei Steuerchips pro Auftrag", tier=6, cost={58:1,50:1}, seconds=55, parent="line"},
 	"deep": {title="Bergbau · Tiefbohrung", benefit="Schaltet den automatischen Tiefbohrer frei", tier=7, cost={58:2,52:1}, seconds=60, parent="tools"}
 }
+var profile := 0
+
+func configure(kind: int):
+	profile = kind
+	PROJECTS["regional"] = {title=Worlds.NAMES[kind]+" · "+REGIONAL[kind][0], benefit=REGIONAL[kind][1], tier=4, cost={69:1,56:1}, seconds=50, parent="relic"}
+
+func regional(kind: int) -> bool:
+	return profile == kind and has("regional")
+
+func exhibit_requirement(tree: SceneTree, id: String) -> String:
+	if id not in ["relic","regional"]:
+		return ""
+	for museum in tree.get_nodes_in_group("museums"):
+		if museum.is_queued_for_deletion():
+			continue
+		for point in museum.featured:
+			if id == "relic" or museum.caves.find_kind(point) >= 4:
+				return ""
+	return "Fund im Museum ausstellen" if id == "relic" else "Kammerrelikt ausstellen"
+
 var completed := {}
 var queue := []
 var elapsed := 0.0
@@ -50,6 +82,8 @@ func ready_for(id: String) -> bool:
 func enqueue(player, id: String) -> bool:
 	if player.is_dead or not ready_for(id) or not player.get_tree().has_group("labs"):
 		return false
+	if not exhibit_requirement(player.get_tree(),id).is_empty():
+		return false
 	var supply = preload("res://gameplay/materials.gd").new(player,player.global_position)
 	if not supply.consume(PROJECTS[id].cost):
 		return false
@@ -59,7 +93,7 @@ func enqueue(player, id: String) -> bool:
 func work(seconds: float, world):
 	if queue.is_empty():
 		return
-	elapsed += seconds
+	elapsed += seconds * (1.25 if has("relic") else 1.0)
 	var id: String = queue.front()
 	if elapsed >= PROJECTS[id].seconds:
 		completed[id] = true

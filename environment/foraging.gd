@@ -1,0 +1,113 @@
+extends RefCounted
+
+const G = preload("res://gameplay/item.gd").ItemType
+const CROPS := [G.BEEREN,G.GETREIDE,G.HEILKRAUT]
+const REGROW := {G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAUT:150.0, G.LEUCHTPILZ:180.0}
+var roots := {}
+var picked := {}
+
+func seed_surface(nature):
+	roots.clear()
+	var rng := Worlds.generator(nature.terrain.map_seed,nature.terrain.profile,121)
+	var index := 0
+	for band in range(24,nature.terrain.WIDTH-50,48):
+		var x := band + rng.randi_range(0,30)
+		var y: int = nature.surface[x]
+		if y > 780 or y < 16 or nature.water.has_water(x,y-1):
+			continue
+		roots[Vector2i(x,y)] = CROPS[index%3]
+		index += 1
+
+func ready_at(p: Vector2i, clock: float) -> bool:
+	return not picked.has(p) or (picked[p] >= 0 and clock >= picked[p])
+
+func rare(p: Vector2i, seed_id: int) -> bool:
+	return hash(Vector3i(p.y,p.x,seed_id))%5 == 0
+
+func open_site(nature,p: Vector2i) -> bool:
+	return nature.terrain.is_solid(p.x,p.y) and not nature.terrain.is_solid(p.x,p.y-1) and not nature.water.has_water(p.x,p.y-3)
+
+var hint_frame := -1
+var hint_kind := -1
+
+func nearby_kind(player) -> int:
+	if Engine.get_process_frames() >= hint_frame:
+		hint_frame = Engine.get_process_frames()+6
+		hint_kind = nearest(player).kind
+	return hint_kind
+
+func nearest(player) -> Dictionary:
+	var world = player.get_parent()
+	var nature = world.get_node("Nature")
+	var origin: Vector2 = nature.terrain.to_local(player.global_position)
+	var distance := 25.0
+	var point := Vector2i.ZERO
+	var kind := -1
+	for sites in [roots,nature.caves.plants]:
+		for p: Vector2i in sites:
+			var d := origin.distance_to(Vector2(p))
+			if d >= distance or not ready_at(p,nature.clock) or not open_site(nature,p):
+				continue
+			if roots.has(p):
+				kind = roots[p]
+			elif nature.caves.region_at(p.x,p.y) == 1:
+				kind = G.LEUCHTPILZ
+			else:
+				kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) else G.LICHTKRISTALL
+			distance = d
+			point = p
+	return {kind=kind, point=point}
+
+func gather(player) -> String:
+	var world = player.get_parent()
+	var nature = world.get_node("Nature")
+	var site := nearest(player)
+	var point: Vector2i = site.point
+	var kind: int = site.kind
+	if kind < 0:
+		return ""
+	hint_frame = -1
+	if player.slot_for(kind) < 0:
+		return "Inventar voll"
+	var item = world.spawn_item(kind,player.global_position)
+	if not player.store_item(item):
+		item.queue_free()
+		return "Inventar voll"
+	if REGROW.has(kind):
+		picked[point] = nature.clock + REGROW[kind] * (0.5 if world.research.has("botany") else 1.0)
+	else:
+		picked[point] = -1.0
+	return "+1 " + world.get_node("HUD").rooms.ITEMS[kind]
+
+func draw(nature, view: Rect2):
+	for p: Vector2i in roots:
+		if not view.has_point(p) or not open_site(nature,p):
+			continue
+		var base := Vector2(p)
+		var ripe := ready_at(p,nature.clock)
+		var h := 12 if ripe else 4
+		for i in [-1,0,1]:
+			var tip := base + Vector2(i*5,-h+absi(i)*3)
+			nature.draw_line(base,tip,Color("#376338"),2)
+			nature.draw_circle(tip+Vector2.DOWN*2,2.4,Color("#82ba45"))
+			if not ripe:
+				continue
+			match roots[p]:
+				G.BEEREN:
+					nature.draw_circle(tip,3,Color("#8b2846"))
+					nature.draw_circle(tip-Vector2.ONE,2,Color("#ff6269"))
+				G.GETREIDE:
+					nature.draw_line(tip,tip+Vector2(i,-6),Color("#f9bd40"),3)
+					nature.draw_line(tip,tip+Vector2(-2,-4),Color("#fff08b"),1)
+				G.HEILKRAUT:
+					for side in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+						nature.draw_circle(tip+side*2,1.6,Color("#ecffeb"))
+					nature.draw_circle(tip,1.3,Color("#ffbb47"))
+
+func valid(data,terrain) -> bool:
+	if not data is Dictionary:
+		return false
+	for p in data:
+		if not p is Vector2i or not terrain.is_inside(p.x,p.y) or not data[p] is float or not is_finite(data[p]):
+			return false
+	return true

@@ -6,10 +6,11 @@ const REFINERY := 3
 const LAB := 4
 const ELECTRONICS := 5
 const DRILL := 6
+const KITCHEN := 7
 var researching := false
 var survey := {}
 const OIL_RANGE := 200.0
-const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie", "Forschungszentrum", "Elektronikfabrik", "Tiefbohrer"]
+const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie", "Forschungszentrum", "Elektronikfabrik", "Tiefbohrer", "Küche & Apotheke"]
 const RECIPES = [
 	[{label="2 Eisen + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0},
 	 {label="1 Eisenbarren + 1 Kohle", inputs={10:1, 6:1}, output=17, amount=1, seconds=5.0, demand=40.0},
@@ -61,7 +62,12 @@ const RECIPES = [
 	 {label="100 Pixel · 90 E", inputs={}, mineral=18, output=Goods.BAUXIT, amount=1, seconds=6.0, demand=90.0, tier=7},
 	 {label="100 Pixel · 90 E", inputs={}, mineral=19, output=Goods.DIAMANT, amount=1, seconds=6.0, demand=90.0, tier=7},
 	 {label="100 Pixel · 90 E", inputs={}, mineral=20, output=Goods.LITHIUM, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=3, output=Goods.STEIN, amount=1, seconds=6.0, demand=90.0, tier=7}]
+	 {label="100 Pixel · 90 E", inputs={}, mineral=3, output=Goods.STEIN, amount=1, seconds=6.0, demand=90.0, tier=7}],
+	[{label="2 Getreide", inputs={Goods.GETREIDE:2}, output=Goods.MEHL, amount=2, seconds=4.0, demand=20.0, tier=2},
+	 {label="1 Mehl", inputs={Goods.MEHL:1}, output=Goods.BROT, amount=2, seconds=5.0, demand=25.0, tier=2},
+	 {label="1 Pilz, 1 Mehl", inputs={Goods.LEUCHTPILZ:1,Goods.MEHL:1}, output=Goods.PILZEINTOPF, amount=2, seconds=5.0, demand=20.0, tier=2},
+	 {label="2 Heilkräuter, 1 Beeren", inputs={Goods.HEILKRAUT:2,Goods.BEEREN:1}, output=Goods.MEDIZIN, amount=1, seconds=6.0, demand=25.0, tier=2},
+	 {label="1 Medizin, 1 Pilz, 1 Lichtkristall", inputs={Goods.MEDIZIN:1,Goods.LEUCHTPILZ:1,Goods.LICHTKRISTALL:1}, output=Goods.ELIXIER, amount=2, seconds=8.0, demand=35.0, tier=4}]
 ]
 @onready var facade := Node2D.new()
 @onready var blade := Node2D.new()
@@ -105,6 +111,13 @@ func oil_available() -> int:
 	return total
 
 # Erst beide Vorräte prüfen, dann genau einmal pro Produktionsstart abbuchen.
+func oil_cost(recipe: Dictionary) -> int:
+	var amount: int = recipe.get("oil",0)
+	return ceili(amount*2.0/3.0) if world.research.regional(Worlds.DESERT) else amount
+
+func recipe_label(recipe: Dictionary) -> String:
+	return "%d Öl aus Tank" % oil_cost(recipe) if recipe.has("oil") else recipe.label
+
 func try_job(index: int, supply):
 	var recipe: Dictionary = RECIPES[model][index]
 	if model == DRILL:
@@ -114,7 +127,7 @@ func try_job(index: int, supply):
 		if not supply.depots.any(func(d): return d.get_total_stock() < d.CAPACITY):
 			status_text = "Kein Lagerplatz"
 			return
-	var oil: int = 0 if supply.unlimited else recipe.get("oil",0)
+	var oil: int = 0 if supply.unlimited else oil_cost(recipe)
 	if oil > 0 and oil_available() < oil:
 		status_text = "Öl fehlt · Tank öffnen oder befüllen"
 		return
@@ -189,6 +202,10 @@ func hand_operation() -> bool:
 	return model != DRILL and super()
 
 func yield_count(recipe: Dictionary) -> int:
+	if model == KITCHEN and recipe.output in [Goods.BROT,Goods.PILZEINTOPF] and world.research.regional(Worlds.MIXED):
+		return 2 * recipe.amount
+	if model == 0 and recipe.output in [Goods.GOLDBARREN,Goods.SILBERBARREN] and world.research.regional(Worlds.WEST):
+		return 2 * recipe.amount
 	if (recipe.output == Goods.LITHIUMZELLE and world.research.has("cells")) or (recipe.output == Goods.STEUERCHIP and world.research.has("logic")):
 		return 2
 	return recipe.amount
@@ -392,6 +409,15 @@ func _draw():
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
+		KITCHEN:
+			box(-23,-24,23,14,INK)
+			box(-21,-22,19,10,Color("#bf6238"))
+			box(-25,-26,27,3,EDGE)
+			if working:
+				for i in 3:
+					disc_at(Vector2(-20+i*7,-28-fmod(t*10+i*3,9)),2,Color("#efdbb8"))
+			box(13,-32,5,19,Color.WHITE)
+			box(6,-25,19,5,Color.WHITE)
 		LAB:
 			for x in [-19,-6,7,20]:
 				box(x-3,-26,6,16,EDGE)
@@ -474,6 +500,16 @@ func wall_box(x: float,y: float,w: float,h: float,c: Color):
 	facade.draw_rect(Rect2(x,y,w,h),c)
 
 func draw_facade():
+	if model == KITCHEN:
+		wall_box(-36,-38,72,37,BEAM)
+		wall_box(-31,-34,62,27,WOOD)
+		wall_box(-26,-32,30,25,Color("#48323a"))
+		wall_box(5,-34,22,22,Color("#34815a"))
+		wall_box(-26,-58,10,25,IRON)
+		facade.draw_colored_polygon([Vector2(-40,-36),Vector2(-22,-50),Vector2(22,-50),Vector2(40,-36)],Color("#9c402f"))
+		wall_box(-39,-38,78,4,CUT)
+		wall_box(-38,-6,76,6,IRON)
+		return
 	if model >= LAB:
 		wall_box(-39,-7,78,7,INK)
 		wall_box(-37,-6,74,3,IRON)

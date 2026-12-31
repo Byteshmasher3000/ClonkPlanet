@@ -38,7 +38,7 @@ func run():
 	dialog.open_research()
 	dialog.projects_button.pressed.emit()
 	assert(dialog.projects_open and dialog.list.get_child_count() == tech.PROJECTS.size())
-	dialog.list.get_child(0).pressed.emit()
+	dialog.list.get_child(tech.PROJECTS.keys().find("tools")).pressed.emit()
 	assert(tech.queue == ["tools"] and depot.get_stock(G.BASISPAKET) == 0)
 	assert(not tech.enqueue(player,"tools"))
 	dialog.close()
@@ -74,7 +74,7 @@ func run():
 		assert(tech.enqueue(player,key))
 		tech.work(60,world)
 	tech.work(60,world)
-	assert(tech.completed.size() == tech.PROJECTS.size() and builder.unlocked(builder.BuildingType.TIEFBOHRER))
+	assert(tech.completed.size() == 8 and builder.unlocked(builder.BuildingType.TIEFBOHRER))
 	assert(electronic.yield_count(electronic.RECIPES[electronic.model][0]) == 2)
 	var drill = build(builder.BuildingType.TIEFBOHRER,1800)
 	var t = world.terrain

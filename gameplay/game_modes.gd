@@ -5,7 +5,7 @@ const NAMES := ["Freies Spiel","Sandbox","Überleben","Wirtschaft","Kampagne","V
 const DETAILS := [
 	"Erkunde die Welt und entwickle deine Siedlung in deinem Tempo.",
 	"Alle Technologien und unbegrenztes Material zum Bauen und Herstellen.",
-	"Versorge dich mit Brot. Hunger, Unwetter und Gegner bedrohen dich.",
+	"Sammle Beeren und koche Mahlzeiten. Hunger, Unwetter und Gegner bedrohen dich.",
 	"Verdiene durch Handel und Aufträge insgesamt 500 Münzen im Geldbeutel.",
 	"Vier Missionen führen vom ersten Wohnhaus bis zur Industrialisierung.",
 	"Überstehe sechs Wellen und besiege den Räuberhauptmann.",
@@ -157,7 +157,7 @@ func refresh():
 	var text := ""
 	match mode:
 		SANDBOX: text = "Sandbox · Freies Bauen · Alle Technologien"
-		SURVIVAL: text = "Sättigung %d %% · Rationen %d · Brot im Wohnhaus" % [ceili(hunger),rations]
+		SURVIVAL: text = "Sättigung %d %% · Rationen %d · E zum Essen" % [ceili(hunger),rations]
 		ECONOMY: text = "Vermögen · %d / %d Münzen" % [world.market.coins,TARGET]
 		CAMPAIGN: text = "Mission %d/4 · %s" % [mission+1,MISSIONS[mission]] if mission < 4 else "Kampagne beendet"
 		DEFENSE:

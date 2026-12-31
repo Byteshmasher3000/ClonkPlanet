@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	RAFFINERIE, GENERATOR,
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, LABOR, ELEKTRONIK, TIEFBOHRER, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, LABOR, ELEKTRONIK, TIEFBOHRER, KUECHE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -17,6 +17,7 @@ const DEVICES = {
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
 const PLANS = {
+	BuildingType.KUECHE: ["Küche & Apotheke", {3:4,4:3,0:2}],
 	BuildingType.LABOR: ["Forschungszentrum", {3:5,4:4,24:2}],
 	BuildingType.ELEKTRONIK: ["Elektronikfabrik", {34:3,36:3,35:4,46:1}],
 	BuildingType.TIEFBOHRER: ["Tiefbohrer", {34:5,46:2,49:1,52:1}],
@@ -70,7 +71,7 @@ func required_level(id: int) -> int:
 	match id:
 		BuildingType.DYNAMIT: return 2
 		BuildingType.SPRINKLER: return 3
-		BuildingType.LABOR: return 2
+		BuildingType.LABOR, BuildingType.KUECHE: return 2
 		BuildingType.TIEFBOHRER: return 7
 		BuildingType.GENERATOR, BuildingType.ELEKTRONIK: return 6
 		BuildingType.RAFFINERIE, BuildingType.BOHRER, BuildingType.UBOOT: return 5
@@ -641,7 +642,7 @@ func place_building():
 		BuildingType.WERKSTATT:
 			building = world.spawn_workshop(preview_x)
 
-		BuildingType.LABOR, BuildingType.ELEKTRONIK, BuildingType.TIEFBOHRER:
+		BuildingType.LABOR, BuildingType.ELEKTRONIK, BuildingType.TIEFBOHRER, BuildingType.KUECHE:
 			building = preload("res://buildings/factory.tscn").instantiate()
 			building.model = building.LAB + selected_building - BuildingType.LABOR
 		BuildingType.RAFFINERIE:

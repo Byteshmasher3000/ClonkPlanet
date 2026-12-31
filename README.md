@@ -132,7 +132,7 @@ Lagerhäusern. Die Forschung gilt für die ganze Welt. Für diese Version bitte 
 | Stufe | Kosten | Freischaltungen |
 | --- | --- | --- |
 | 1 Grundlagen | Start | Windrad, Kabel, Werkstatt, Schmelzofen, Sägewerk, Holzkohle |
-| 2 Handwerk | 6 Holz, 6 Stein, 3 Ziegel | Forschungszentrum, Metallwerkzeuge, Schmiede, Landwirtschaft, Handel, Zinn und Bronze |
+| 2 Handwerk | 6 Holz, 6 Stein, 3 Ziegel | Forschungszentrum, Küche & Apotheke, Metallwerkzeuge, Schmiede, Landwirtschaft, Handel, Zinn und Bronze |
 | 3 Metallurgie | 4 Kupferbarren, 2 Bronze, 4 Kohle, 2 Basispakete | Glas, Zement, Zahnräder, Bauteile, Windrad II, Aufzug und Förderbänder |
 | 4 Mechanik | 6 Eisenbarren, 4 Zahnräder, 4 Bretter, 2 Mechanikpakete | Stahl, Beton, Kraftwerke, Fabrikautomatik, Pumpen |
 | 5 Industrie | 6 Stahl, 4 Glas, 4 Beton, 2 Industriepakete | Aluminium, Stahlrohre, Kupferdraht, Windrad III, Tunnelbohrer, U-Boot, Raffinerie und Elektromotor |
@@ -176,6 +176,62 @@ die Projektarbeit dieses Zentrums. In der Sandbox ist alles freigeschaltet.
 | Transport | Spargetriebe | 25 % weniger Treibstoffverbrauch |
 | Industrie | Fließfertigung | 20 % mehr Produktionstempo mit Strom |
 | Industrie | Chipfertigung nach Fließfertigung | Zwei Steuerchips pro Auftrag |
+
+### Sammeln, Kochen und Heilen
+
+Mit leerer Hand neben einer Pflanze **E** drücken. Rote Beeren, goldene
+Getreideähren und weiße Heilkräuter wachsen an der Oberfläche. Sie reifen
+nach 90, 120 bzw. 150 Spielsekunden erneut. In Höhlen wachsen Leuchtpilze
+nach 180 Sekunden nach. Pflanzenkunde halbiert diese Zeiten für neue Ernten.
+Wird der Boden einer Pflanze abgetragen, kann sie dort nicht weiterwachsen.
+
+Baue ab Handwerk unter **B → Produktion** die **Küche & Apotheke** aus
+4 Brettern, 3 Ziegeln und 2 Stein. Getreide, Mehl und Brot kannst du auch
+im Wohnhaus entnehmen oder für die Bewohner zurücklegen.
+
+| Ab Stufe | Zutaten | Ergebnis |
+|---|---|---|
+| 2 | 2 Getreide | 2 Mehl |
+| 2 | 1 Mehl | 2 Brot |
+| 2 | 1 Leuchtpilz, 1 Mehl | 2 Pilzeintöpfe |
+| 2 | 2 Heilkräuter, 1 Portion Beeren | 1 Medizin |
+| 4 | 1 Medizin, 1 Leuchtpilz, 1 Lichtkristall | 2 Elixiere |
+
+Mit **Tab** eine Ware in die Hand nehmen, dann draußen **E** drücken.
+**H** verbraucht direkt eine Medizin im Inventar. Bei voller Gesundheit
+und Sättigung wird nichts verbraucht. Im Überlebensmodus bleibt die
+automatische Versorgung aus Rationen und Wohnhäusern aktiv.
+
+| Ware | Lebenspunkte | Sättigung im Überlebensmodus |
+|---|---:|---:|
+| Beeren | 8 | 15 Prozentpunkte |
+| Brot | 20 | 40 Prozentpunkte |
+| Pilzeintopf | 35 | 60 Prozentpunkte |
+| Medizin | 50, mit Heilkunde 75 | – |
+| Elixier | 100 | – |
+
+### Kristalle, Artefakte und Welttechnologien
+
+In Kristallgrotten **E** mit leerer Hand drücken. Etwa jede fünfte
+Kristallgruppe trägt einen goldenen Stern und liefert einen Sternkristall.
+Die übrigen liefern Lichtkristalle. Kristalle wachsen nicht nach.
+
+1. Im Museum einen geborgenen Fund anklicken, um ihn auszustellen.
+2. Unter **Ende → Forschungszweige** ab Stufe 3 die Artefaktanalyse mit
+   2 Basispaketen und 1 Lichtkristall beginnen. Nach Abschluss forschen die
+   Zentren 25 % schneller. Das Exponat bleibt in der Vitrine.
+3. Ein Kammerrelikt ausstellen, etwa Sonnenkrone, Sternkompass oder Mondkelch.
+   Ab Stufe 4 mit 1 Sternkristall und 1 Industriepaket die Technologie
+   der aktuellen Welt erforschen.
+
+| Welt | Technologie | Wirkung |
+|---|---|---|
+| Mischwelt | Vorratsküche | Doppelt so viel Brot und Pilzeintopf in der Küche |
+| Schneewelt | Wintergärten | Getreideanbau im Winter |
+| Wüstenwelt | Ölrückgewinnung | 20 statt 30 Öl für Treibstoff, 14 statt 20 für Kunststoff |
+| Unterwasserwelt | Druckluft | Halbierter Sauerstoffverbrauch beim Tauchen |
+| Wild Wild West | Erzwäsche | Doppelte Ausbeute an Gold- und Silberbarren im Schmelzofen |
+| Ritterwelt | Plattenrüstung | 25 % weniger Schaden, gerundet auf mindestens 1 Punkt |
 
 ### Elektronik und Tiefbohrung
 
@@ -285,8 +341,7 @@ Die beiden Bosse bringen 34 bzw. 55 Münzen.
 Öffne **B → Siedlung**. Baue zuerst ein Wohnhaus, dann einen Bauernhof,
 ein Getreidefeld, eine Getreidemühle und eine Bäckerei. Jedes Haus ist
 ein eigener Ort mit vier Betten. Die Betriebe arbeiten für das nächste
-Wohnhaus in weniger als 640 Pixeln Entfernung. Nahrung bleibt im Ort,
-Baustoffe liegen weiterhin im Lagerhaus.
+Wohnhaus in weniger als 640 Pixeln Entfernung. Getreide, Mehl und Brot kannst du zwischen Wohnhaus und Inventar übertragen.
 
 Betritt das Wohnhaus mit **W**. Alle Aktionen sind auch anklickbar.
 
@@ -295,6 +350,8 @@ Betritt das Wohnhaus mit **W**. Alle Aktionen sind auch anklickbar.
 | U | Eine Person für 6 Münzen anwerben |
 | 1 bis 4 | Beruf der jeweiligen Person wechseln |
 | I | Zwei Brote für 6 Münzen zukaufen |
+| 5, 6, 7 | Je ein Getreide, Mehl oder Brot nehmen |
+| 8, 9, 0 | Je ein Getreide, Mehl oder Brot abgeben |
 | J | Eine andere eigene Siedlung oder ein Dorf als Handelspartner wählen |
 | O | Zwei Brote gegen drei Getreide eines anderen Hofs oder fünf Münzen eines Dorfs tauschen |
 

@@ -6,7 +6,7 @@ const Icons = preload("res://ui/plan_icons.gd")
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const CATEGORIES = {
 	"Alle": [],
-	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE, Plan.LABOR, Plan.ELEKTRONIK, Plan.TIEFBOHRER],
+	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE, Plan.LABOR, Plan.ELEKTRONIK, Plan.TIEFBOHRER, Plan.KUECHE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.GENERATOR, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],
@@ -206,6 +206,8 @@ func draw_projects(tech):
 			action = "Ab Stufe %d" % p.tier
 		elif p.has("parent") and not tech.has(p.parent):
 			action = "Zuerst " + tech.PROJECTS[p.parent].title
+		elif not tech.exhibit_requirement(get_tree(),id).is_empty():
+			action = tech.exhibit_requirement(get_tree(),id)
 		elif labs == 0 or not supply.enough(p.cost):
 			action = "Labor fehlt" if labs == 0 else "Material fehlt"
 		else:
