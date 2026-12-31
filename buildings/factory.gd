@@ -3,8 +3,13 @@ extends "res://buildings/workshop.gd"
 const Goods = preload("res://gameplay/item.gd").ItemType
 const SMITHY := 2
 const REFINERY := 3
+const LAB := 4
+const ELECTRONICS := 5
+const DRILL := 6
+var researching := false
+var survey := {}
 const OIL_RANGE := 200.0
-const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie"]
+const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie", "Forschungszentrum", "Elektronikfabrik", "Tiefbohrer"]
 const RECIPES = [
 	[{label="2 Eisen + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0},
 	 {label="1 Eisenbarren + 1 Kohle", inputs={10:1, 6:1}, output=17, amount=1, seconds=5.0, demand=40.0},
@@ -20,7 +25,8 @@ const RECIPES = [
 	 {label="2 Bauxit + 1 Kohle", inputs={6:1,29:2}, output=Goods.ALUMINIUM, amount=1, seconds=7.0, demand=45.0, tier=5},
 	 {label="2 Quarz + 1 Holzkohle", inputs={28:2,31:1}, output=Goods.SILIZIUM, amount=1, seconds=8.0, demand=50.0, tier=6}],
 	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0},
-	 {label="2 Bretter + 1 Bauteil", inputs={3:2, 12:1}, output=14, amount=1, seconds=5.0, demand=40.0}],
+	 {label="2 Bretter + 1 Bauteil", inputs={3:2, 12:1}, output=14, amount=1, seconds=5.0, demand=40.0},
+	 {label="1 Holz", inputs={2:1}, output=Goods.PAPIER, amount=4, seconds=3.0, demand=20.0, tier=2}],
 	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
 	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0},
 	 {label="1 Kupfer- + 1 Zinnbarren", inputs={24:1,32:1}, output=Goods.BRONZE, amount=2, seconds=4.0, demand=30.0, tier=2},
@@ -31,7 +37,31 @@ const RECIPES = [
 	 {label="1 Stahl, 2 Draht, 1 Gummi", inputs={Goods.STAHL:1,Goods.KUPFERDRAHT:2,Goods.GUMMI:1}, output=Goods.ELEKTROMOTOR, amount=1, seconds=8.0, demand=55.0, tier=5}],
 	[{label="30 Öl aus Tank", inputs={}, oil=30, output=Goods.TREIBSTOFF, amount=2, seconds=5.0, demand=45.0, tier=5},
 	 {label="20 Öl aus Tank", inputs={}, oil=20, output=Goods.KUNSTSTOFF, amount=2, seconds=6.0, demand=50.0, tier=5},
-	 {label="1 Kunststoff, 1 Schwefel", inputs={Goods.KUNSTSTOFF:1,Goods.SCHWEFEL:1}, output=Goods.GUMMI, amount=2, seconds=5.0, demand=40.0, tier=5}]
+	 {label="1 Kunststoff, 1 Schwefel", inputs={Goods.KUNSTSTOFF:1,Goods.SCHWEFEL:1}, output=Goods.GUMMI, amount=2, seconds=5.0, demand=40.0, tier=5}],
+	[{label="1 Papier, 1 Holz, 1 Stein", inputs={53:1,2:1,0:1}, output=Goods.BASISPAKET, amount=2, seconds=4.0, demand=20.0, tier=2},
+	 {label="1 Zahnrad, 1 Kupferbarren", inputs={41:1,24:1}, output=Goods.MECHANIKPAKET, amount=2, seconds=5.0, demand=25.0, tier=3},
+	 {label="1 Stahl, 1 Glas, 1 Bauteil", inputs={34:1,36:1,12:1}, output=Goods.INDUSTRIEPAKET, amount=2, seconds=6.0, demand=35.0, tier=4},
+	 {label="2 Draht, 1 Alu, 1 Gummi", inputs={35:2,39:1,45:1}, output=Goods.ELEKTROPAKET, amount=2, seconds=6.0, demand=40.0, tier=5},
+	 {label="1 Platine, 1 Silizium, 1 Gold", inputs={50:1,40:1,1:1}, output=Goods.TECHNIKPAKET, amount=2, seconds=8.0, demand=50.0, tier=6},
+	 {label="1 Papier, 1 Setzling, 1 Erde", inputs={53:1,8:1,7:1}, output=Goods.BIOPAKET, amount=2, seconds=4.0, demand=20.0, tier=2}],
+	[{label="1 Lithium, 1 Draht", inputs={47:1,35:1}, output=Goods.LITHIUMZELLE, amount=1, seconds=5.0, demand=40.0, tier=6},
+	 {label="2 Zellen, 1 Kunststoff", inputs={48:2,44:1}, output=Goods.LITHIUMAKKU, amount=1, seconds=6.0, demand=50.0, tier=6},
+	 {label="2 Draht, 1 Silizium, 1 Kunststoff", inputs={35:2,40:1,44:1}, output=Goods.PLATINE, amount=1, seconds=5.0, demand=45.0, tier=6},
+	 {label="1 Silizium, 1 Goldbarren", inputs={40:1,5:1}, output=Goods.STEUERCHIP, amount=1, seconds=7.0, demand=55.0, tier=6},
+	 {label="1 Platine, 1 Chip, 1 Glas", inputs={50:1,51:1,36:1}, output=Goods.COMPUTER, amount=1, seconds=9.0, demand=60.0, tier=6}],
+	[{label="100 Pixel · 90 E", inputs={}, mineral=7, output=Goods.EISEN, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=6, output=Goods.KOHLE, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=12, output=Goods.KUPFER, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=4, output=Goods.GOLD, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=11, output=Goods.SILBER, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=13, output=Goods.SCHWEFEL, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=15, output=Goods.KALKSTEIN, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=16, output=Goods.ZINNERZ, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=17, output=Goods.QUARZ, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=18, output=Goods.BAUXIT, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=19, output=Goods.DIAMANT, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=20, output=Goods.LITHIUM, amount=1, seconds=6.0, demand=90.0, tier=7},
+	 {label="100 Pixel · 90 E", inputs={}, mineral=3, output=Goods.STEIN, amount=1, seconds=6.0, demand=90.0, tier=7}]
 ]
 @onready var facade := Node2D.new()
 @onready var blade := Node2D.new()
@@ -77,6 +107,13 @@ func oil_available() -> int:
 # Erst beide Vorräte prüfen, dann genau einmal pro Produktionsstart abbuchen.
 func try_job(index: int, supply):
 	var recipe: Dictionary = RECIPES[model][index]
+	if model == DRILL:
+		if not world.research.has("deep"):
+			status_text = "Projekt Tiefbohrung fehlt"
+			return
+		if not supply.depots.any(func(d): return d.get_total_stock() < d.CAPACITY):
+			status_text = "Kein Lagerplatz"
+			return
 	var oil: int = 0 if supply.unlimited else recipe.get("oil",0)
 	if oil > 0 and oil_available() < oil:
 		status_text = "Öl fehlt · Tank öffnen oder befüllen"
@@ -95,7 +132,7 @@ func try_job(index: int, supply):
 	begin_job(index)
 
 func cycle_chain():
-	if model == REFINERY:
+	if model >= REFINERY:
 		return
 	if world.research.level < 4:
 		return
@@ -122,7 +159,18 @@ func chain_job(supply) -> int:
 			return chain - 1
 	return -1
 
+func select_job(index: int):
+	if model == DRILL:
+		if world.research.has("deep") and not production_active and auto_job < 0:
+			auto_job = index
+			retry = 0.0
+		return
+	start_production(index)
+
 func cycle_auto():
+	if model == DRILL:
+		auto_job = -1
+		return
 	if world.research.level < 4:
 		return
 	chain = 0
@@ -135,10 +183,62 @@ func cycle_auto():
 
 
 func powered_speed() -> float:
-	return 1.5 if world.research.level >= 7 else 1.0
+	return (1.5 if world.research.level >= 7 else 1.0) * (1.2 if world.research.has("line") else 1.0)
+
+func hand_operation() -> bool:
+	return model != DRILL and super()
+
+func yield_count(recipe: Dictionary) -> int:
+	if (recipe.output == Goods.LITHIUMZELLE and world.research.has("cells")) or (recipe.output == Goods.STEUERCHIP and world.research.has("logic")):
+		return 2
+	return recipe.amount
+
+# Nur die ausgewählte Ader unter dem Fundament abbauen. Reststücke bleiben erhalten.
+func survey_deposits():
+	var terrain = world.terrain
+	var start := Vector2i(terrain.to_local(global_position).round())
+	var ground: PackedByteArray = terrain.materials
+	var width: int = terrain.WIDTH
+	var left := maxi(0,start.x-32)
+	var right := mini(width,start.x+33)
+	var counts := PackedInt32Array()
+	counts.resize(terrain.MaterialType.size())
+	for y in range(maxi(0,start.y+48),terrain.HEIGHT):
+		for index in range(y*width+left,y*width+right):
+			counts[ground[index]] += 1
+	for recipe in RECIPES[DRILL]:
+		survey[recipe.mineral] = int(counts[recipe.mineral]/100)
+
+func extract_ore(material: int) -> bool:
+	var terrain = world.terrain
+	var start := Vector2i(terrain.to_local(global_position).round())
+	var cells := PackedInt32Array()
+	var ground: PackedByteArray = terrain.materials
+	var width: int = terrain.WIDTH
+	var left := maxi(0,start.x-32)
+	var right := mini(width,start.x+33)
+	for y in range(maxi(0,start.y+48),terrain.HEIGHT):
+		for index in range(y*width+left,y*width+right):
+			if ground[index] == material:
+				cells.append(index)
+				if cells.size() == 100:
+					for cell in cells:
+						terrain.set_terrain_material(cell%width,int(cell/width),0)
+					survey[material] = maxi(0,survey.get(material,1)-1)
+					return true
+	survey[material] = 0
+	return false
 
 func _process(delta):
-	super(delta * (powered_speed() if world.research.level >= 7 and power_manager.has_power(self) else 1.0))
+	if model == LAB:
+		var active: bool = not world.research.queue.is_empty() and not production_active
+		if active != researching:
+			researching = active
+			queue_redraw()
+			refresh_power()
+		if researching and not world.get_node("Coop").joining:
+			world.research.work(delta * (2.0 if power_manager.has_power(self) else 1.0),world)
+	super(delta * (powered_speed() if power_manager.has_power(self) else 1.0))
 	if (auto_job < 0 and chain == 0) or production_active:
 		return
 	retry -= delta
@@ -197,10 +297,12 @@ func _ready():
 	super()
 	remove_from_group("workshops")
 	add_to_group("factories")
+	if model == LAB:
+		add_to_group("labs")
 
 
 func get_power_demand() -> float:
-	return RECIPES[model][job].demand if production_active else 0.0
+	return RECIPES[model][job].demand if production_active else (30.0 if researching else 0.0)
 
 
 static func recipe_level(model_id: int, index: int) -> int:
@@ -234,6 +336,7 @@ func job_duration(index: int, tier: int) -> float:
 	return seconds
 
 func begin_job(index: int):
+	researching = false
 	job = index
 	production_duration = job_duration(index,level)
 	production_timer = production_duration
@@ -244,8 +347,15 @@ func begin_job(index: int):
 func finish_production():
 	var recipe = RECIPES[model][job]
 	var product = preload("res://buildings/warehouse.gd").ITEM_NAMES[recipe.output]
-	stock[job] += recipe.amount
-	world.get_node("HUD").journal.record(product,recipe.amount)
+	if model == DRILL and not extract_ore(recipe.mineral):
+		production_active = false
+		auto_job = -1
+		status_text = product + " · Vorkommen erschöpft"
+		refresh_power()
+		return
+	var count := yield_count(recipe)
+	stock[job] += count
+	world.get_node("HUD").journal.record(product,count)
 	production_active = false
 	status_text = product + " fertig"
 	if model == SMITHY and auto_job < 0 and chain == 0:
@@ -282,6 +392,23 @@ func _draw():
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
+		LAB:
+			for x in [-19,-6,7,20]:
+				box(x-3,-26,6,16,EDGE)
+				box(x-2,-20+sin(x+t*3)*2,4,8,Color("#42b89d") if x < 0 else Color("#7299ef"))
+			if researching:
+				box(-26,-34,52,3,Color("#78f2cb"))
+		ELECTRONICS:
+			for x in [-22,-8,6,20]:
+				box(x,-27,8,12,Color("#2b836c"))
+				box(x+2,-25,4,5,INK)
+				box(x+1,-18,6,1,CUT)
+			box(-25+fmod(t*23,48),-32,6,6,Color("#75f4e3"))
+		DRILL:
+			box(-5,-63,10,57,IRON)
+			for i in 6:
+				var y := -60.0 + fmod(t*20.0+i*9,54)
+				draw_line(Vector2(-6,y),Vector2(6,y+4),CUT,3)
 		REFINERY:
 			for x in [-22,0,22]:
 				box(x-4,-28,8,17,INK)
@@ -289,7 +416,7 @@ func _draw():
 				box(x-2,-13-h,4,h,Color("#ffc354") if working else IRON)
 			if working:
 				smoke(-22,-71,t,true)
-	if level >= 2:
+	if level >= 2 and model < LAB:
 		draw_machinery(t,working)
 	if world.research.level >= 7 and not overview:
 		var arm := Vector2(26,-29)
@@ -347,6 +474,35 @@ func wall_box(x: float,y: float,w: float,h: float,c: Color):
 	facade.draw_rect(Rect2(x,y,w,h),c)
 
 func draw_facade():
+	if model >= LAB:
+		wall_box(-39,-7,78,7,INK)
+		wall_box(-37,-6,74,3,IRON)
+		if model == DRILL:
+			for side in [-1,1]:
+				facade.draw_line(Vector2(30*side,-7),Vector2(8*side,-72),INK,8)
+				facade.draw_line(Vector2(30*side,-7),Vector2(8*side,-72),CUT,4)
+				for i in 3:
+					facade.draw_line(Vector2((26-i*6)*side,-13-i*17),Vector2((-20+i*6)*side,-30-i*17),IRON,3)
+			wall_box(-14,-74,28,10,INK)
+			wall_box(-12,-73,24,4,CUT)
+			wall_box(16,-29,19,23,IRON)
+		else:
+			var accent := Color("#6fe1bf") if model == LAB else Color("#89a5ff")
+			if model == LAB:
+				facade.draw_circle(Vector2(0,-38),25,IRON)
+				facade.draw_circle(Vector2(0,-38),22,Color("#316a84"))
+				for x in [-12,0,12]:
+					wall_box(x-1,-57,2,18,EDGE)
+				wall_box(-21,-51,42,2,EDGE)
+			else:
+				for x in [-23,-4,15]:
+					wall_box(x,-52,14,13,IRON)
+					wall_box(x+2,-50,10,3,accent)
+			wall_box(-36,-41,72,35,IRON)
+			wall_box(-38,-42,76,4,accent)
+			wall_box(-29,-35,58,27,INK)
+			wall_box(-27,-11,54,2,accent)
+		return
 	if model == REFINERY:
 		wall_box(-39,-6,78,6,INK)
 		for x in [-22,0,22]:

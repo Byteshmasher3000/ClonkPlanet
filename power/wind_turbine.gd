@@ -48,8 +48,11 @@ func _ready():
 	power_manager.register_producer(self,0.0,0)
 	update_output()
 
+func peak(tier: int) -> float:
+	return OUTPUT[tier-1] * (1.2 if world.research.has("wind") else 1.0)
+
 func update_output():
-	current_power = OUTPUT[level-1] * wind_strength
+	current_power = peak(level) * wind_strength
 	power_manager.set_production(self,current_power)
 
 func _physics_process(delta):

@@ -46,6 +46,8 @@ func start(id: int):
 	mode = id
 	if mode == SANDBOX:
 		world.research.level = 7
+		for project in world.research.PROJECTS:
+			world.research.completed[project] = true
 		world.market.coins = 999999
 	elif mode == DEFENSE:
 		world.research.level = 2

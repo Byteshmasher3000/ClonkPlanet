@@ -13,10 +13,11 @@ enum ItemType {
 	SETZLING,
 	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
 	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL, SILBERBARREN, KUPFERBARREN,
-	LEHM, KALKSTEIN, ZINNERZ, QUARZ, BAUXIT, DIAMANT, HOLZKOHLE, ZINNBARREN, BRONZE, STAHL, KUPFERDRAHT, GLAS, ZEMENT, BETON, ALUMINIUM, SILIZIUM, ZAHNRAD, STAHLROHR, TREIBSTOFF, KUNSTSTOFF, GUMMI, ELEKTROMOTOR
+	LEHM, KALKSTEIN, ZINNERZ, QUARZ, BAUXIT, DIAMANT, HOLZKOHLE, ZINNBARREN, BRONZE, STAHL, KUPFERDRAHT, GLAS, ZEMENT, BETON, ALUMINIUM, SILIZIUM, ZAHNRAD, STAHLROHR, TREIBSTOFF, KUNSTSTOFF, GUMMI, ELEKTROMOTOR,
+	LITHIUM, LITHIUMZELLE, LITHIUMAKKU, PLATINE, STEUERCHIP, COMPUTER, PAPIER, BASISPAKET, MECHANIKPAKET, INDUSTRIEPAKET, ELEKTROPAKET, TECHNIKPAKET, BIOPAKET
 }
 
-const INDUSTRY_COLORS := [Color("#b95f42"), Color("#e7d6a5"), Color("#78a19f"), Color("#d997ed"), Color("#a33c27"), Color("#36ebfa"), Color("#49424b"), Color("#abc8c8"), Color("#da963b"), Color("#7094ac"), Color("#ee7940"), Color("#87e1ec"), Color("#cab681"), Color("#999288"), Color("#dce7f1"), Color("#6965b8"), Color("#eec477"), Color("#87a1b2"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc")]
+const INDUSTRY_COLORS := [Color("#b95f42"), Color("#e7d6a5"), Color("#78a19f"), Color("#d997ed"), Color("#a33c27"), Color("#36ebfa"), Color("#49424b"), Color("#abc8c8"), Color("#da963b"), Color("#7094ac"), Color("#ee7940"), Color("#87e1ec"), Color("#cab681"), Color("#999288"), Color("#dce7f1"), Color("#6965b8"), Color("#eec477"), Color("#87a1b2"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc"), Color("#d0a6ff"), Color("#9dd4e4"), Color("#69de9d"), Color("#32966c"), Color("#8882ab"), Color("#58cadd"), Color("#f4e7ca"), Color("#86df60"), Color("#f4ab4e"), Color("#f06956"), Color("#52bbff"), Color("#c981ff"), Color("#f9db63")]
 const GRAVITY = 600.0
 const MAX_FALL_SPEED = 500.0
 const RADIUS = 5
@@ -196,10 +197,40 @@ func _draw():
 
 
 static func draw_icon(canvas: CanvasItem, kind: int):
-	if kind >= ItemType.LEHM and kind <= ItemType.ELEKTROMOTOR:
+	if kind >= ItemType.LEHM and kind <= ItemType.BIOPAKET:
 		var col: Color = INDUSTRY_COLORS[kind-ItemType.LEHM]
 		var dark := col.darkened(0.48)
 		match kind:
+			ItemType.LITHIUM:
+				for x in [-3,0,3]:
+					var y := -6 if x == 0 else -3
+					canvas.draw_rect(Rect2(x-2,y,4,5-y),dark)
+					canvas.draw_rect(Rect2(x-2,y,2,3-y),col)
+			ItemType.LITHIUMZELLE, ItemType.LITHIUMAKKU:
+				for x in ([-3,2] if kind == ItemType.LITHIUMAKKU else [0]):
+					canvas.draw_rect(Rect2(x-2,-4,5,10),dark)
+					canvas.draw_rect(Rect2(x-2,-4,3,7),col)
+					canvas.draw_rect(Rect2(x-1,-6,3,2),Color.SILVER)
+			ItemType.PLATINE, ItemType.STEUERCHIP:
+				for x in [-4,0,4]:
+					canvas.draw_line(Vector2(x,-6),Vector2(x,6),Color.GOLD,1.5)
+				canvas.draw_rect(Rect2(-6,-4,12,8),col)
+				canvas.draw_rect(Rect2(-3,-3,6,6),dark)
+				canvas.draw_circle(Vector2(-1,-1),1,Color.WHITE)
+			ItemType.COMPUTER:
+				canvas.draw_rect(Rect2(-6,-6,12,10),dark)
+				canvas.draw_rect(Rect2(-5,-5,10,7),col)
+				canvas.draw_rect(Rect2(-4,4,8,2),Color.SILVER)
+			ItemType.PAPIER:
+				canvas.draw_rect(Rect2(-5,-6,10,12),col)
+				for y in [-3,0,3]:
+					canvas.draw_line(Vector2(-3,y),Vector2(3,y),dark,1)
+			_ when kind >= ItemType.BASISPAKET:
+				canvas.draw_rect(Rect2(-3,-6,6,2),Color.WHITE)
+				canvas.draw_rect(Rect2(-2,-4,4,5),col)
+				canvas.draw_circle(Vector2(0,2),5,dark)
+				canvas.draw_circle(Vector2(0,1),4,col)
+				canvas.draw_circle(Vector2(-1,0),1,Color.WHITE)
 			ItemType.TREIBSTOFF:
 				canvas.draw_rect(Rect2(-4,-4,8,10),dark)
 				canvas.draw_rect(Rect2(-3,-3,6,8),col)

@@ -3,7 +3,7 @@ extends Node2D
 const JOBS := ["Pause", "Holzfällen", "Bergbau", "Transport"]
 const Ground = preload("res://environment/terrain.gd").MaterialType
 const ORES := {Ground.STEIN:0, Ground.GOLD:1, Ground.KOHLE:6, Ground.EISEN:9,
-	Ground.SILBER:20, Ground.KUPFER:21, Ground.SCHWEFEL:22,Ground.LEHM:25,Ground.KALKSTEIN:26,Ground.ZINNERZ:27,Ground.QUARZ:28,Ground.BAUXIT:29,Ground.DIAMANT:30}
+	Ground.SILBER:20, Ground.KUPFER:21, Ground.SCHWEFEL:22,Ground.LEHM:25,Ground.KALKSTEIN:26,Ground.ZINNERZ:27,Ground.QUARZ:28,Ground.BAUXIT:29,Ground.DIAMANT:30,Ground.LITHIUM:47}
 const GOODS = preload("res://gameplay/cart.gd").CARGO_TYPES
 const ATLAS = preload("res://gameplay/miner.png")
 const REACH := 260

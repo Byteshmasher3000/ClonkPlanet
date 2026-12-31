@@ -14,7 +14,7 @@ const INTERACTION_REACH = 36.0
 const MAX_HANDLE_DISTANCE = 42.0
 
 # Die ersten 13 Frachtplätze bleiben mit alten Spielständen kompatibel.
-const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,15,43,44,45,46]
+const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,15,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59]
 const ITEM_NAMES = [
 	"Stein",
 	"Gold",
@@ -22,7 +22,7 @@ const ITEM_NAMES = [
 	"Brett",
 	"Ziegel",
 	"Goldbarren",
-	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Sand", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor"
+	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Sand", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor", "Lithium", "Lithiumzelle", "Lithiumakku", "Platine", "Steuerchip", "Computer", "Papier", "Basispaket", "Mechanikpaket", "Industriepaket", "Elektropaket", "Technikpaket", "Biopaket"
 ]
 
 const ITEM_COLORS = [
@@ -33,7 +33,7 @@ const ITEM_COLORS = [
 	Color("#B75E43"),
 	Color("#FFE394"),
 	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad"),
-	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46"), Color("#f0fbff"), Color("#cf673d"), Color("#b95f42"),Color("#e7d6a5"),Color("#78a19f"),Color("#d997ed"),Color("#a33c27"),Color("#36ebfa"),Color("#49424b"),Color("#abc8c8"),Color("#da963b"),Color("#7094ac"),Color("#ee7940"),Color("#87e1ec"),Color("#cab681"),Color("#999288"),Color("#dce7f1"),Color("#6965b8"),Color("#eec477"),Color("#87a1b2"), Color("#f3cc78"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc")
+	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46"), Color("#f0fbff"), Color("#cf673d"), Color("#b95f42"),Color("#e7d6a5"),Color("#78a19f"),Color("#d997ed"),Color("#a33c27"),Color("#36ebfa"),Color("#49424b"),Color("#abc8c8"),Color("#da963b"),Color("#7094ac"),Color("#ee7940"),Color("#87e1ec"),Color("#cab681"),Color("#999288"),Color("#dce7f1"),Color("#6965b8"),Color("#eec477"),Color("#87a1b2"), Color("#f3cc78"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc"), Color("#d0a6ff"), Color("#9dd4e4"), Color("#69de9d"), Color("#32966c"), Color("#8882ab"), Color("#58cadd"), Color("#f4e7ca"), Color("#86df60"), Color("#f4ab4e"), Color("#f06956"), Color("#52bbff"), Color("#c981ff"), Color("#f9db63")
 ]
 
 var cargo: Array[int] = []
@@ -138,7 +138,7 @@ func drive(delta: float, direction: int, wet: float) -> bool:
 			work_timer = 0.18
 			operate()
 	if steering or working or velocity.x != 0:
-		fuel = maxf(0, fuel - delta * (2 if working else 1))
+		fuel = maxf(0, fuel - delta * (2 if working else 1) * (0.75 if world.research.has("gear") else 1.0))
 	return steering
 
 func operate():
@@ -159,7 +159,7 @@ func operate():
 			if item.stack_count == 0:
 				item.queue_free()
 		return
-	var allowed := [ground.ERDE,ground.GRAS,ground.STEIN,ground.KOHLE,ground.EISEN,ground.GOLD,ground.SAND,ground.EIS,ground.SCHNEE,ground.KUPFER,ground.SILBER,ground.SCHWEFEL,ground.ZIEGEL,ground.LEHM,ground.KALKSTEIN,ground.ZINNERZ,ground.QUARZ,ground.BAUXIT,ground.DIAMANT]
+	var allowed := [ground.ERDE,ground.GRAS,ground.STEIN,ground.KOHLE,ground.EISEN,ground.GOLD,ground.SAND,ground.EIS,ground.SCHNEE,ground.KUPFER,ground.SILBER,ground.SCHWEFEL,ground.ZIEGEL,ground.LEHM,ground.KALKSTEIN,ground.ZINNERZ,ground.QUARZ,ground.BAUXIT,ground.DIAMANT,ground.LITHIUM]
 	var removed: Dictionary
 	if model == Model.BORER:
 		var cut := Rect2i(base + Vector2i(16 if heading > 0 else -35,-39),Vector2i(19,39))
@@ -862,7 +862,8 @@ func get_cargo_weight() -> float:
 		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5, 5.0, 4.5,  # Erz, Barren, Werkzeug, Bauteil
 		1.5, 2.5, 3.5, 2.0, 3.0, 1.0,  # Lehm bis Diamant
 		0.8, 3.0, 3.5, 4.0, 0.5, 1.5, 2.0, 4.0, 1.5, 1.0, 1.5, 2.5, 1.0,  # Produkte und Sand
-		1.0, 0.5, 0.8, 4.0  # Treibstoff, Kunststoff, Gummi, Motor
+		1.0, 0.5, 0.8, 4.0,  # Treibstoff, Kunststoff, Gummi, Motor
+		1.5, 0.5, 2.0, 0.5, 0.2, 2.0, 0.1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5
 	]
 
 	var total := 0.0

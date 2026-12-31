@@ -45,7 +45,7 @@ func run():
 	player.swing_at(player.PICKAXE_INTERVAL * terrain.HARDNESS[terrain.MaterialType.EISEN] * 0.75, target)
 	assert(player.iron_buffer == 0)
 	assert(get_tree().get_nodes_in_group("items").back().item_type == player.ITEM_IRON)
-	for mineral in ["SILBER", "KUPFER", "SCHWEFEL", "LEHM", "KALKSTEIN", "ZINNERZ", "QUARZ", "BAUXIT", "DIAMANT"]:
+	for mineral in ["SILBER", "KUPFER", "SCHWEFEL", "LEHM", "KALKSTEIN", "ZINNERZ", "QUARZ", "BAUXIT", "DIAMANT", "LITHIUM"]:
 		var pixels := {}
 		pixels[terrain.MaterialType[mineral]] = 100
 		player.credit_mining(0, pixels, player)
@@ -172,7 +172,7 @@ func check_landscape(world, player, terrain):
 				previous = Vector2i(first, last)
 		assert(size >= 1100 and size <= 2600)
 	print("Vorkommen ", deposits)
-	for ore in range(terrain.MaterialType.LEHM,terrain.MaterialType.DIAMANT+1):
+	for ore in range(terrain.MaterialType.LEHM,terrain.MaterialType.LITHIUM+1):
 		assert(deposits.get(ore,0) > 0 and terrain.HARDNESS[ore] > 0)
 	assert(deposits.get(terrain.MaterialType.EISEN) == 48)
 	assert(deposits.get(terrain.MaterialType.KOHLE) == 48)

@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const G = preload("res://gameplay/item.gd").ItemType
 const INFO = {
+	G.LITHIUM: "In der Elektronikfabrik mit Kupferdraht zu Zellen verarbeiten.",
 	G.LEHM: "Im Schmelzofen wird daraus die doppelte Menge Ziegel.",
 	G.KALKSTEIN: "Mit Kohle zu Zement brennen und in der Schmiede Beton mischen.",
 	G.ZINNERZ: "Zinnbarren und Kupferbarren ergeben in der Schmiede Bronze.",

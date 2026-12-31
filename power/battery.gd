@@ -35,6 +35,11 @@ func _exit_tree():
 
 
 func _process(_delta):
+	if is_instance_valid(power_manager) and power_manager.storages.has(self):
+		var boost := 2.0 if get_parent().research.has("cells") else 1.0
+		var data: Dictionary = power_manager.storages[self]
+		data.max_charge = MAX_CHARGE_POWER * boost
+		data.max_discharge = MAX_DISCHARGE_POWER * boost
 	queue_redraw()
 
 

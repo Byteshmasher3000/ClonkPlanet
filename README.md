@@ -127,24 +127,79 @@ und ein Bauteil. Sie vervierfachen die Atemzeit außerhalb des U-Boots.
 
 Öffne **B → Forschung** oder drücke **Ende**. Die Welt pausiert. Ein Klick auf
 die nächste Stufe verbraucht die angezeigten Rohstoffe aus Inventar und
-Lagerhäusern. Die Forschung gilt für die ganze Welt. Alte Spielstände
-ohne Forschungsdaten beginnen auf Stufe 4.
+Lagerhäusern. Die Forschung gilt für die ganze Welt. Für diese Version bitte eine neue Welt starten.
 
 | Stufe | Kosten | Freischaltungen |
 | --- | --- | --- |
 | 1 Grundlagen | Start | Windrad, Kabel, Werkstatt, Schmelzofen, Sägewerk, Holzkohle |
-| 2 Handwerk | 6 Holz, 6 Stein, 3 Ziegel | Metallwerkzeuge, Schmiede, Landwirtschaft, Handel, Zinn und Bronze |
-| 3 Metallurgie | 4 Kupferbarren, 2 Bronze, 4 Kohle | Glas, Zement, Zahnräder, Bauteile, Windrad II, Aufzug und Förderbänder |
-| 4 Mechanik | 6 Eisenbarren, 4 Zahnräder, 4 Bretter | Stahl, Beton, Kraftwerke, Fabrikautomatik, Pumpen |
-| 5 Industrie | 6 Stahl, 4 Glas, 4 Beton | Aluminium, Stahlrohre, Kupferdraht, Windrad III, Tunnelbohrer, U-Boot, Raffinerie und Elektromotor |
-| 6 Elektrotechnik | 4 Kupferdraht, 3 Stahlrohre, 2 Aluminium, 2 Elektromotoren | Treibstoffgenerator, Silizium und 50 % mehr Strom aus Kohle und Wasser |
-| 7 Hochtechnologie | 4 Silizium, 2 Diamanten, 1 Goldbarren | Bohrmaschine auf Platz 2, Roboterarme in Fabriken mit Strom |
+| 2 Handwerk | 6 Holz, 6 Stein, 3 Ziegel | Forschungszentrum, Metallwerkzeuge, Schmiede, Landwirtschaft, Handel, Zinn und Bronze |
+| 3 Metallurgie | 4 Kupferbarren, 2 Bronze, 4 Kohle, 2 Basispakete | Glas, Zement, Zahnräder, Bauteile, Windrad II, Aufzug und Förderbänder |
+| 4 Mechanik | 6 Eisenbarren, 4 Zahnräder, 4 Bretter, 2 Mechanikpakete | Stahl, Beton, Kraftwerke, Fabrikautomatik, Pumpen |
+| 5 Industrie | 6 Stahl, 4 Glas, 4 Beton, 2 Industriepakete | Aluminium, Stahlrohre, Kupferdraht, Windrad III, Tunnelbohrer, U-Boot, Raffinerie und Elektromotor |
+| 6 Elektrotechnik | 4 Kupferdraht, 3 Stahlrohre, 2 Aluminium, 2 Elektromotoren, 2 Elektropakete | Elektronikfabrik, Treibstoffgenerator, Silizium und 50 % mehr Strom aus Kohle und Wasser |
+| 7 Hochtechnologie | 1 Computer, 2 Lithiumakkus, 2 Diamanten, 1 Technikpaket | Bohrmaschine auf Platz 2, Roboterarme und Projekt Tiefbohrung |
 
 Neue Karten enthalten Lehm nahe der Oberfläche, Kalkstein und Zinnerz in mittleren
 Schichten, darunter Bauxit und Quarz. Diamanten liegen besonders tief. Lehm lässt
-sich auch mit der Schaufel abbauen. Gespeicherte Karten behalten ihr Gelände.
-Dort kannst du die neuen Waren am Handelsposten kaufen. Die bisherige höchste
-Forschungsstufe 5 wird beim Laden auf 7 übertragen.
+sich auch mit der Schaufel abbauen. Lithium liegt in violetten Adern etwa
+1.850 bis 2.950 Pixel unter der Oberfläche.
+
+### Forschungszentrum und Projekte
+
+Baue ab Handwerk ein Forschungszentrum unter **B → Produktion** für 5 Bretter,
+4 Ziegel und 2 Kupferbarren. Im Sägewerk entstehen aus 1 Holz 4 Papier.
+Betritt das Zentrum mit **W**. Jeder Auftrag ergibt 2 Pakete.
+
+| Paket | Ab Stufe | Zutaten |
+|---|---|---|
+| Basispaket | 2 | 1 Papier, 1 Holz, 1 Stein |
+| Biopaket | 2 | 1 Papier, 1 Setzling, 1 Erde |
+| Mechanikpaket | 3 | 1 Zahnrad, 1 Kupferbarren |
+| Industriepaket | 4 | 1 Stahl, 1 Glas, 1 Bauteil |
+| Elektropaket | 5 | 2 Kupferdraht, 1 Aluminium, 1 Gummi |
+| Technikpaket | 6 | 1 Platine, 1 Silizium, 1 Gold |
+
+Unter **Ende → Forschungszweige** kannst du Projekte in beliebiger Reihenfolge
+einplanen, sobald ihre Voraussetzungen erfüllt sind. Klickst du einen Auftrag an,
+werden die Zutaten sofort verbraucht. Schließe das Menü, damit die Zeit weiterläuft.
+Jedes freie Zentrum arbeitet am ersten Projekt der gemeinsamen Warteschlange.
+Mit 30 E arbeitet es doppelt so schnell. Während der Paketproduktion pausiert
+die Projektarbeit dieses Zentrums. In der Sandbox ist alles freigeschaltet.
+
+| Zweig | Projekt | Wirkung |
+|---|---|---|
+| Bergbau | Werkzeugschliff | 25 % schneller graben |
+| Bergbau | Tiefbohrung nach Werkzeugschliff | Automatischer Tiefbohrer ab Stufe 7 |
+| Energie | Rotorprofile | 20 % mehr Windstrom |
+| Energie | Zelltechnik nach Rotorprofilen | Doppelte Zellenausbeute, Batterie lädt und entlädt mit bis zu 120 E/s |
+| Landwirtschaft | Fruchtfolge | 30 % schnellerer Feldanbau |
+| Transport | Spargetriebe | 25 % weniger Treibstoffverbrauch |
+| Industrie | Fließfertigung | 20 % mehr Produktionstempo mit Strom |
+| Industrie | Chipfertigung nach Fließfertigung | Zwei Steuerchips pro Auftrag |
+
+### Elektronik und Tiefbohrung
+
+Die Elektronikfabrik benötigt 3 Stahl, 3 Glas, 4 Kupferdraht und 1 Elektromotor.
+Sie stellt ab Stufe 6 folgende Produkte her.
+
+| Produkt | Zutaten |
+|---|---|
+| Lithiumzelle | 1 Lithium, 1 Kupferdraht |
+| Lithiumakku | 2 Lithiumzellen, 1 Kunststoff |
+| Platine | 2 Kupferdraht, 1 Silizium, 1 Kunststoff |
+| Steuerchip | 1 Silizium, 1 Goldbarren |
+| Computer | 1 Platine, 1 Steuerchip, 1 Glas |
+
+Der Lithiumakku ist ein Bauteil für Forschung und Tiefbohrer. Als aufstellbarer
+Stromspeicher dient weiterhin die Batterie aus dem Gerätemenü.
+
+Nach dem Projekt **Tiefbohrung** kostet ein Tiefbohrer 5 Stahl, 2 Elektromotoren,
+1 Lithiumakku und 1 Computer. Schließe 90 E an und öffne das Gebäude mit **W**.
+Der Bohrer prüft beim Betreten einen 65 Pixel breiten Streifen ab 48 Pixeln unter
+dem Fundament bis zum Kartenboden. Wähle eine verfügbare Rohstoffart, um den
+Dauerbetrieb zu starten. **M** beendet ihn nach dem laufenden Auftrag.
+Pro Einheit verschwinden 100 Pixel der gewählten Art. Die Ausgabe geht ins Lager.
+Fehlt Lagerplatz, wartet der Bohrer. Bei erschöpfter Ader stoppt er.
 
 ### Öl und Energie
 

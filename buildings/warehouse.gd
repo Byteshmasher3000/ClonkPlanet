@@ -26,7 +26,7 @@ const ITEM_EARTH = 7
 const ITEM_COAL = 6
 const ITEM_SAPLING = 8
 const ITEM_IRON = 9
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor"]
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor", "Lithium", "Lithiumzelle", "Lithiumakku", "Platine", "Steuerchip", "Computer", "Papier", "Basispaket", "Mechanikpaket", "Industriepaket", "Elektropaket", "Technikpaket", "Biopaket"]
 const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M", "B", "P"]
 const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 

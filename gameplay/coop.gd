@@ -445,8 +445,9 @@ func frame(number: int, packet: PackedByteArray):
 		world.rules.restore(state.get("rules",{}))
 	if world.hazards.valid(state.get("charges",[])):
 		world.hazards.restore(state.get("charges",[]))
-	if state.get("research") in [1,2,3,4,5]:
+	if state.get("research") in range(1,8):
 		world.research.level = state.research
+		world.research.restore(state.projects)
 	if state.has("combat") and world.combat.valid(state.combat):
 		world.combat.restore(state.combat)
 		world.combat.shots = state.combat.shots
@@ -495,7 +496,7 @@ func sync_objects(state: Dictionary):
 		var obj = replicas.get(record.id)
 		if not obj:
 			obj = Snapshot.SCENES[record.kind].instantiate()
-			if record.kind == "settlement":
+			if record.kind in ["settlement","factory"]:
 				obj.model = record.values.model
 			if record.kind == "transport":
 				obj.mode = record.values.mode

@@ -6,7 +6,7 @@ const Icons = preload("res://ui/plan_icons.gd")
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const CATEGORIES = {
 	"Alle": [],
-	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE],
+	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE, Plan.LABOR, Plan.ELEKTRONIK, Plan.TIEFBOHRER],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.GENERATOR, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],
@@ -24,6 +24,8 @@ var list := GridContainer.new()
 var title := Label.new()
 var hint := Label.new()
 var research_button := Button.new()
+var projects_button := Button.new()
+var projects_open := false
 var reset := Button.new()
 var back := Button.new()
 var researching := false
@@ -82,7 +84,7 @@ func _ready():
 	list.add_theme_constant_override("v_separation", 7)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
-	for b in [research_button, reset, back]:
+	for b in [research_button, projects_button, reset, back]:
 		hud.style_button(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40
@@ -91,6 +93,10 @@ func _ready():
 	research_button.pressed.connect(func():
 		close()
 		open_research()
+	)
+	projects_button.pressed.connect(func():
+		projects_open = not projects_open
+		draw_research()
 	)
 	reset.text = "Standard wiederherstellen"
 	reset.pressed.connect(apply_key.bind(0))
@@ -122,6 +128,7 @@ func begin(keys: bool):
 		list.remove_child(child)
 		child.queue_free()
 	research_button.visible = not keys and not builder.world.get_node("Coop").joining
+	projects_button.visible = researching
 	reset.visible = keys
 	fit_dialog()
 	back.text = "Zurück · Esc" if keys else "Abbrechen · Esc"
@@ -144,6 +151,7 @@ func open_research():
 	hud.update_movement()
 	get_tree().paused = true
 	researching = true
+	projects_open = false
 	draw_research()
 
 func draw_research():
@@ -151,8 +159,12 @@ func draw_research():
 	reset.hide()
 	back.text = "Schließen · Esc"
 	var tech = builder.world.research
+	projects_button.text = "Hauptstufen" if projects_open else "Forschungszweige"
+	if projects_open:
+		draw_projects(tech)
+		return
 	title.text = "Forschung   ·   %d / %d   ·   %s" % [tech.level, tech.NAMES.size(), tech.NAMES[tech.level-1]]
-	hint.text = "Nächste Stufe anklicken. Material aus Inventar und Lagern wird sofort verbraucht." if tech.level < tech.NAMES.size() else "Alle Technologien erforscht."
+	hint.text = "Pakete ab Stufe 2 im Forschungszentrum herstellen. Ein Klick verbraucht die angezeigten Waren."
 	var supply = builder.Materials.new(hud.player, hud.player.global_position)
 	for i in tech.NAMES.size():
 		var b := row(research.bind(i+1))
@@ -168,6 +180,43 @@ func draw_research():
 		if i >= tech.level:
 			b.text += "\n" + " · ".join(labels)
 		b.add_theme_color_override("font_disabled_color", hud.MINT if i < tech.level else (hud.GOLD if i == tech.level else hud.MUTED))
+
+func draw_projects(tech):
+	title.text = "Forschungszweige · %d / %d" % [tech.completed.size(),tech.PROJECTS.size()]
+	var labs := get_tree().get_nodes_in_group("labs").size()
+	hint.text = ("Forschungszentrum bauen · ab Stufe 2" if labs == 0 else "%d Labore · %s" % [labs, tech.summary()]) + "\nKlick bezahlt und plant ein. Nach dem Schließen läuft die Forschung weiter."
+	var supply = builder.Materials.new(hud.player,hud.player.global_position)
+	for id in tech.PROJECTS:
+		var p: Dictionary = tech.PROJECTS[id]
+		var b := row(order_project.bind(id))
+		b.custom_minimum_size = Vector2(328,118)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var cost := PackedStringArray()
+		for item in p.cost:
+			cost.append("%s %d/%d" % [hud.rooms.ITEMS[item],supply.count(item),p.cost[item]])
+		var action := "Einplanen · %d s" % p.seconds
+		b.disabled = true
+		if tech.has(id):
+			action = "Erforscht"
+			b.add_theme_color_override("font_disabled_color",hud.MINT)
+		elif id in tech.queue:
+			action = "Auftrag %d" % (tech.queue.find(id)+1)
+			b.add_theme_color_override("font_disabled_color",hud.GOLD)
+		elif tech.level < p.tier:
+			action = "Ab Stufe %d" % p.tier
+		elif p.has("parent") and not tech.has(p.parent):
+			action = "Zuerst " + tech.PROJECTS[p.parent].title
+		elif labs == 0 or not supply.enough(p.cost):
+			action = "Labor fehlt" if labs == 0 else "Material fehlt"
+		else:
+			b.disabled = false
+		b.text = "%s\n%s\n%s" % [p.title,p.benefit,action]
+		if not tech.has(id) and id not in tech.queue:
+			b.text += "\n" + " · ".join(cost)
+
+func order_project(id: String):
+	if researching and visible and builder.world.research.enqueue(hud.player,id):
+		draw_research()
 
 func research(target: int):
 	if researching and visible:
@@ -198,10 +247,12 @@ func open_build():
 		b.icon = Icons.texture(id)
 		b.accessibility_name = plan[0]
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.disabled = builder.required_level(id) > builder.world.research.level
+		b.disabled = not builder.unlocked(id)
 		b.add_theme_color_override("icon_disabled_color",Color(0.7,0.78,0.85,0.7))
 		var recipe: Dictionary = builder.plan_cost(id)
 		var details := PackedStringArray([plan[0],"Stufe %d · %s" % [builder.required_level(id),builder.world.research.NAMES[builder.required_level(id)-1]]])
+		if id == Plan.TIEFBOHRER:
+			details.append("Projekt Bergbau · Tiefbohrung")
 		var materials := []
 		for item in recipe:
 			var have: int = builder.stock.count(item)
@@ -241,6 +292,8 @@ func draw_plan(b: Button, id: int, materials: Array, enough: bool):
 	if b.disabled:
 		var tier: int = builder.required_level(id)
 		label = "Stufe %d · %s" % [tier,builder.world.research.NAMES[tier-1]]
+		if id == Plan.TIEFBOHRER:
+			label = "Projekt Tiefbohrung"
 		tint = hud.MUTED
 	b.draw_line(Vector2(9,73),Vector2(width+5,73),Color("#38505c"))
 	b.draw_circle(Vector2(12,84),3,tint)
@@ -263,7 +316,7 @@ func filter_plans(_value = null):
 	list.get_parent().scroll_vertical = 0
 
 func select_plan(id: int):
-	if builder.required_level(id) > builder.world.research.level:
+	if not builder.unlocked(id):
 		return
 	close()
 	builder.selected_building = id

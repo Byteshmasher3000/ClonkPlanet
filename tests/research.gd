@@ -12,9 +12,9 @@ const Goods = preload("res://gameplay/item.gd").ItemType
 # Von abbaubaren Rohstoffen ausgehend, ohne Handel oder Startvorräte.
 func check_progression(b, tech):
 	var available := [Goods.HOLZ,Goods.STEIN,Goods.ERDE,Goods.KOHLE,Goods.EISEN,
-		Goods.GOLD,Goods.SILBER,Goods.KUPFER,Goods.SCHWEFEL,Goods.SAND,Goods.SCHNEE,Goods.LEHM,Goods.KALKSTEIN,Goods.ZINNERZ,Goods.QUARZ,Goods.BAUXIT,Goods.DIAMANT]
+		Goods.GOLD,Goods.SILBER,Goods.KUPFER,Goods.SCHWEFEL,Goods.SAND,Goods.SCHNEE,Goods.LEHM,Goods.KALKSTEIN,Goods.ZINNERZ,Goods.QUARZ,Goods.BAUXIT,Goods.DIAMANT,Goods.LITHIUM]
 	var plans := {}
-	var factories := [b.BuildingType.OFEN,b.BuildingType.SAEGEWERK,b.BuildingType.SCHMIEDE,b.BuildingType.RAFFINERIE]
+	var factories := [b.BuildingType.OFEN,b.BuildingType.SAEGEWERK,b.BuildingType.SCHMIEDE,b.BuildingType.RAFFINERIE,b.BuildingType.LABOR,b.BuildingType.ELEKTRONIK]
 	for stage in range(1,tech.NAMES.size()+1):
 		for material in tech.COSTS[stage-1]:
 			assert(material in available, "Forschung %d braucht %d" % [stage,material])
@@ -173,12 +173,13 @@ func run():
 			player.position = shop.position
 	$"../HUD".update_hotbar()
 	assert($"../HUD".slots[1].get_node("Caption").text == "Bohrer")
-	for goods_id in range(Goods.LEHM, Goods.ELEKTROMOTOR+1):
+	depot.level = 2
+	for goods_id in range(Goods.LEHM, Goods.BIOPAKET+1):
 		assert(depot.change_stock(goods_id,1) and depot.get_stock(goods_id) == 1)
 		assert(world.market.BASE.has(goods_id))
 	var legacy_depot = Snapshot.capture_fields(depot,"warehouse")
 	legacy_depot.erase("industry_stock")
-	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == 22)
+	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == 35)
 	var state = Snapshot.capture(world)
 	assert(state.research == 7 and Snapshot.validate(world, state))
 	tech.level = 1

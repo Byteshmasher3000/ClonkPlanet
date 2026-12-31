@@ -279,7 +279,8 @@ var gold_buffer := 0
 var iron_buffer := 0
 var silber_buffer := 0
 var kupfer_buffer := 0
-var ore_pixels: Array[int] = [0,0,0,0,0,0]
+const VEIN_GOODS := [Goods.LEHM,Goods.KALKSTEIN,Goods.ZINNERZ,Goods.QUARZ,Goods.BAUXIT,Goods.DIAMANT,Goods.LITHIUM]
+var ore_pixels: Array[int] = [0,0,0,0,0,0,0]
 var schwefel_buffer := 0
 const ITEM_IRON = preload("res://gameplay/item.gd").ItemType.EISEN
 var coal_buffer := 0
@@ -679,6 +680,8 @@ func swing_at(delta: float, pointer: Vector2):
 		interval *= 0.8
 	if selected_slot < 2:
 		interval *= terrain.hardness_at(Vector2i(terrain.to_local(dig_target).floor()))
+	if selected_slot < 2 and world.research.has("tools"):
+		interval *= 0.8
 	interval *= 1.0 - 0.05 * streak
 	# Der Treffer liegt bei 70 Prozent, danach federt das Werkzeug zurueck.
 	var before := dig_timer
@@ -701,7 +704,7 @@ func swing_at(delta: float, pointer: Vector2):
 	else:
 		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
 			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN, terrain.MaterialType.EIS,
-			terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL,terrain.MaterialType.LEHM,terrain.MaterialType.KALKSTEIN,terrain.MaterialType.ZINNERZ,terrain.MaterialType.QUARZ,terrain.MaterialType.BAUXIT,terrain.MaterialType.DIAMANT]
+			terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL,terrain.MaterialType.LEHM,terrain.MaterialType.KALKSTEIN,terrain.MaterialType.ZINNERZ,terrain.MaterialType.QUARZ,terrain.MaterialType.BAUXIT,terrain.MaterialType.DIAMANT,terrain.MaterialType.LITHIUM]
 	var removed: Dictionary
 	if tunneling:
 		removed = terrain.cut_tunnel(cut, allowed_materials)
@@ -1124,7 +1127,7 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 
 func create_mined_items():
 	for i in ore_pixels.size():
-		while ore_pixels[i] >= PIXELS_PER_ITEM and spawn_mined_item(Goods.LEHM+i):
+		while ore_pixels[i] >= PIXELS_PER_ITEM and spawn_mined_item(VEIN_GOODS[i]):
 			ore_pixels[i] -= PIXELS_PER_ITEM
 	while sand_buffer >= EARTH_PIXELS and spawn_mined_item(Goods.SAND):
 		sand_buffer -= EARTH_PIXELS

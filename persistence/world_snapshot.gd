@@ -84,6 +84,7 @@ static func capture(world, live := false) -> Dictionary:
 		"rules": world.rules.snapshot(),
 		"charges": world.hazards.charges.duplicate(true),
 		"research": world.research.level,
+		"projects": world.research.snapshot(),
 		"research_stages": world.research.NAMES.size(),
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
@@ -146,7 +147,7 @@ static func valid_fields(node, kind, values) -> bool:
 			return false
 	if kind in ["warehouse","Player"]:
 		var field := "industry_stock" if kind == "warehouse" else "ore_pixels"
-		var count: int = node.ITEM_NAMES.size()-25 if kind == "warehouse" else 6
+		var count: int = node.ITEM_NAMES.size()-25 if kind == "warehouse" else node.VEIN_GOODS.size()
 		if not values.has(field):
 			var empty: Array[int] = []
 			empty.resize(count)
@@ -163,7 +164,7 @@ static func valid_fields(node, kind, values) -> bool:
 		if values.get("cargo") != -1 and values.get("cargo") not in preload("res://gameplay/cart.gd").CARGO_TYPES:
 			return false
 		for id in values.mine_counts:
-			if id not in [0,1,6,9,20,21,22,25,26,27,28,29,30] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
+			if id not in [0,1,6,9,20,21,22,25,26,27,28,29,30,47] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
 				return false
 	if kind == "transport" and not values.has("filter_slot"):
 		values.filter_slot = -1
@@ -254,6 +255,8 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 	if not world.hazards.valid(state.get("charges",[])):
 		return false
 	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5,6,7]:
+		return false
+	if not world.research.valid(state.get("projects")):
 		return false
 	if not world.combat.valid(state.get("combat",{})):
 		return false
@@ -462,6 +465,7 @@ static func restore(world, state: Dictionary) -> bool:
 	world.market.restore(state.get("market",{}))
 	world.hazards.restore(state.get("charges",[]))
 	world.research.level = state.get("research", 4)
+	world.research.restore(state.projects)
 	if not state.has("research_stages") and world.research.level == 5:
 		world.research.level = 7
 	world.combat.restore(state.get("combat",{}))
@@ -497,7 +501,7 @@ static func restore(world, state: Dictionary) -> bool:
 	var nodes := []
 	for record in state.objects:
 		var node = SCENES[record.kind].instantiate()
-		if record.kind == "settlement":
+		if record.kind in ["settlement","factory"]:
 			node.model = record.values.model
 		if record.kind == "transport":
 			node.mode = record.values.mode

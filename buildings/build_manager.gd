@@ -5,7 +5,7 @@ enum BuildingType {
 	WERKSTATT,
 	KOHLEKRAFTWERK,
 	RAFFINERIE, GENERATOR,
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
+	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, LABOR, ELEKTRONIK, TIEFBOHRER, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
 }
 
 const Rig = preload("res://gameplay/transport.gd")
@@ -17,6 +17,9 @@ const DEVICES = {
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
 const PLANS = {
+	BuildingType.LABOR: ["Forschungszentrum", {3:5,4:4,24:2}],
+	BuildingType.ELEKTRONIK: ["Elektronikfabrik", {34:3,36:3,35:4,46:1}],
+	BuildingType.TIEFBOHRER: ["Tiefbohrer", {34:5,46:2,49:1,52:1}],
 	BuildingType.RAFFINERIE: ["Raffinerie", {Item.ItemType.STAHL:4, Item.ItemType.BETON:3, Item.ItemType.STAHLROHR:2}],
 	BuildingType.GENERATOR: ["Treibstoffgenerator", {Item.ItemType.ELEKTROMOTOR:1, Item.ItemType.STAHL:3, Item.ItemType.KUPFERDRAHT:4}],
 	BuildingType.DYNAMIT: ["Dynamit · 5 s", {22:1, 2:1}],
@@ -67,7 +70,9 @@ func required_level(id: int) -> int:
 	match id:
 		BuildingType.DYNAMIT: return 2
 		BuildingType.SPRINKLER: return 3
-		BuildingType.GENERATOR: return 6
+		BuildingType.LABOR: return 2
+		BuildingType.TIEFBOHRER: return 7
+		BuildingType.GENERATOR, BuildingType.ELEKTRONIK: return 6
 		BuildingType.RAFFINERIE, BuildingType.BOHRER, BuildingType.UBOOT: return 5
 		BuildingType.BALLON: return 3
 		BuildingType.WINDRAD, BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
@@ -77,6 +82,9 @@ func required_level(id: int) -> int:
 		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND, BuildingType.SCHIENE, BuildingType.MOTORLORE, BuildingType.SORTIERER, BuildingType.LADESTATION:
 			return 3
 	return 4
+
+func unlocked(id: int) -> bool:
+	return world.research.level >= required_level(id) and (id != BuildingType.TIEFBOHRER or world.research.has("deep"))
 
 func device_level(id: int) -> int:
 	return 2 if id == Item.ItemType.EIMER else 4
@@ -338,6 +346,9 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	can_build = false
 	stock = Materials.new(player, player.global_position)
 
+	if selected_building == BuildingType.TIEFBOHRER and not world.research.has("deep"):
+		status_text = "Forschung · Bergbau · Tiefbohrung"
+		return
 	if world.research.level < required_level(selected_building):
 		status_text = "Forschung [Ende] · Stufe %d" % required_level(selected_building)
 		return
@@ -575,7 +586,7 @@ func check_tree_distance() -> bool:
 
 func place_building():
 
-	if world.research.level < required_level(selected_building) or not can_build:
+	if not unlocked(selected_building) or not can_build:
 		return
 
 	stock = Materials.new(player, preview_position)
@@ -630,6 +641,9 @@ func place_building():
 		BuildingType.WERKSTATT:
 			building = world.spawn_workshop(preview_x)
 
+		BuildingType.LABOR, BuildingType.ELEKTRONIK, BuildingType.TIEFBOHRER:
+			building = preload("res://buildings/factory.tscn").instantiate()
+			building.model = building.LAB + selected_building - BuildingType.LABOR
 		BuildingType.RAFFINERIE:
 			building = preload("res://buildings/factory.tscn").instantiate()
 			building.model = building.REFINERY

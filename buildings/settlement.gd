@@ -146,6 +146,8 @@ func produce(home,seconds: float,speed: float,farms: int):
 		activity = "Vorrat voll"
 	else:
 		rotating = true
+		if model == FIELD and world.research.has("field"):
+			speed *= 1.3
 		progress += seconds*speed/DURATIONS[model]
 		if progress >= 1:
 			progress = fmod(progress,1.0)

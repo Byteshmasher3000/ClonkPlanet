@@ -11,7 +11,7 @@ const TYPES := {
 }
 const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
-const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_R]
+const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_KP_0]
 const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY_F7, KEY_F8, KEY_KP_1, KEY_KP_2, KEY_KP_3]
 var gear_rows: Array[Button] = []
 var exchange := HBoxContainer.new()
@@ -756,10 +756,12 @@ func enter():
 			create_exchange(target)
 			option(KEY_F4,"Aufgabe",target.next_task)
 		"factories":
+			if target.model == target.DRILL:
+				target.survey_deposits()
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
 				var key = MAKE_KEYS[i]
-				option(key, str(recipe.amount) + " × " + ITEMS[recipe.output] + "\n" + recipe.label, target.start_production.bind(i))
+				option(key, str(target.yield_count(recipe)) + " × " + ITEMS[recipe.output] + "\n" + recipe.label, target.select_job.bind(i))
 				var row: Button = keys[key]
 				row.custom_minimum_size = Vector2(220, 58)
 				row.add_theme_font_size_override("font_size", 14)
@@ -767,7 +769,7 @@ func enter():
 				option(TAKE_KEYS[i], ITEMS[recipe.output], target.take.bind(i))
 			keys[KEY_M] = factory_auto
 			option(KEY_F4,"Kette",target.cycle_chain)
-			keys[KEY_F4].visible = target.model != target.REFINERY
+			keys[KEY_F4].visible = target.model < target.REFINERY
 		"workshops":
 			for i in 3:
 				option([KEY_U, KEY_I, KEY_O][i], ["2 Bretter · 1 Holz", "2 Ziegel · 2 Erde", "1 Goldbarren · 2 Gold"][i], target.start_production.bind(i))
@@ -1032,8 +1034,8 @@ func refresh_expansion(b):
 	if kind == "wind_turbines":
 		if not maximum:
 			lines.append("Ausbau zum Modell „%s“" % b.NAMES[next-1])
-		lines.append("Spitzenleistung    %d E" % b.OUTPUT[tier-1] + ("" if maximum else " → %d E" % b.OUTPUT[next-1]))
-		lines.append("Bei %d %% Wind    %d E" % [100*b.wind_strength,b.current_power] + ("" if maximum else " → %d E" % (b.wind_strength*b.OUTPUT[next-1])))
+		lines.append("Spitzenleistung    %d E" % b.peak(tier) + ("" if maximum else " → %d E" % b.peak(next)))
+		lines.append("Bei %d %% Wind    %d E" % [100*b.wind_strength,b.current_power] + ("" if maximum else " → %d E" % (b.wind_strength*b.peak(next))))
 		if not maximum:
 			var need: int = Expansion.required(b)
 			lines.append("Forschung %d · %s · %s" % [need,world.research.NAMES[need-1],"erforscht" if world.research.level >= need else "noch gesperrt"])
@@ -1243,16 +1245,23 @@ func refresh(b):
 		"factories":
 			keys[KEY_F4].disabled = builder.world.research.level < 4
 			keys[KEY_M].disabled = keys[KEY_F4].disabled
-			keys[KEY_F4].disabled = keys[KEY_F4].disabled or b.model == b.REFINERY
+			keys[KEY_F4].disabled = keys[KEY_F4].disabled or b.model >= b.REFINERY
 			keys[KEY_F4].text = "F4 · Kette: " + b.CHAINS[b.chain]
 			keys[KEY_M].text = Bindings.caption(KEY_M) + " · Auto: " + ("Aus" if b.auto_job < 0 else ITEMS[b.RECIPES[b.model][b.auto_job].output])
+			if b.model == b.DRILL:
+				keys[KEY_M].text = "M · Automatik stoppen"
+				keys[KEY_M].disabled = b.auto_job < 0
 			if builder.world.research.level < 4:
 				keys[KEY_M].text = "Auto · Stufe 4"
 				keys[KEY_F4].text = "Kette · Stufe 4"
 			status.text = b.status_text
 			if b.production_active:
 				var product = ITEMS[b.RECIPES[b.model][b.job].output]
-				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Handbetrieb"]
+				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else ("Strom fehlt" if b.model == b.DRILL else "Handbetrieb")]
+			elif b.model == b.LAB:
+				status.text = "Ende · Forschungszweige\n" + world.research.summary()
+			elif b.model == b.DRILL:
+				status.text += "\n90 E · Rohstoff für den Dauerbetrieb wählen"
 			elif b.model == b.REFINERY:
 				status.text += "\nÖl im Umkreis von 200 px · %d (offene Tanks)" % b.oil_available()
 			elif b.model == b.SMITHY:
@@ -1263,6 +1272,13 @@ func refresh(b):
 				var required: int = b.recipe_level(b.model,i)
 				var locked: bool = world.research.level < required
 				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0 or locked
+				if b.model == b.DRILL:
+					var available: int = b.survey.get(recipe.mineral,0)
+					keys[MAKE_KEYS[i]].text = "%s · %s\n%d förderbar" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],available]
+					if available == 0:
+						keys[MAKE_KEYS[i]].disabled = true
+				elif b.model == b.ELECTRONICS and not locked:
+					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],recipe.label]
 				if locked:
 					keys[MAKE_KEYS[i]].text = "%s · %s\nForschung Stufe %d" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],required]
 				var key = TAKE_KEYS[i]
@@ -1303,8 +1319,10 @@ func refresh(b):
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)
 			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, b.CAPACITY, state.charge_power, state.discharge_power]
+			if world.research.has("cells"):
+				status.text += "\nZelltechnik · maximal 120 E/s"
 		"wind_turbines":
-			status.text = "Wind %d %%   ·   Leistung %d / %d E" % [100 * b.wind_strength, b.current_power, b.OUTPUT[b.level-1]]
+			status.text = "Wind %d %%   ·   Leistung %d / %d E" % [100 * b.wind_strength, b.current_power, b.peak(b.level)]
 			var connected: bool = world.get_node("CableManager").cables.any(func(c): return c.a == b or c.b == b)
 			status.text += "\n" + ("Kabel angeschlossen" if connected else "Mit einem Kabel an die Werkstatt anschließen.")
 	if manager.status_timer > 0:

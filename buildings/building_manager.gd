@@ -201,6 +201,8 @@ func plan_id(node) -> int:
 			return Plan.LADESTATION
 		return Plan.AUFZUG + node.mode
 	if node.is_in_group("factories"):
+		if node.model >= node.LAB:
+			return Plan.LABOR + node.model - node.LAB
 		return Plan.RAFFINERIE if node.model == node.REFINERY else Plan.OFEN + node.model
 	if node.is_in_group("coal_power_plants") and node.generator:
 		return Plan.GENERATOR
