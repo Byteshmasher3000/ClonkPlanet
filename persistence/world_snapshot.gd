@@ -27,7 +27,7 @@ const FIELDS = {
 	"market": "",
 	"museum": "featured",
 	"fluid_station": "kind amount valves branch_a branch_b",
-	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer coal_buffer brick_mining_buffer",
+	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer ore_pixels coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
 	"BuildManager": "selected_building build_mode",
 	"BuildingManager": "check_timer",
@@ -39,12 +39,12 @@ const FIELDS = {
 	"transport": "mode depth direction filter_slot",
 	"cart": "model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars industry_stock stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "level chain model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
 	"water_pump": "fluid inlet_link outlet_link enabled irrigating pumping requested_power check_timer transfer_credit status_text rotor_angle intake_position outlet_position",
-	"coal_power_plant": "stored_coal burn_remaining current_power smoke_timer flame_time",
+	"coal_power_plant": "generator stored_coal burn_remaining current_power smoke_timer flame_time",
 	"wind_turbine": "level wind_strength target_wind wind_timer rotor_angle current_power",
 	"battery": "",
 }
@@ -84,6 +84,7 @@ static func capture(world, live := false) -> Dictionary:
 		"rules": world.rules.snapshot(),
 		"charges": world.hazards.charges.duplicate(true),
 		"research": world.research.level,
+		"research_stages": world.research.NAMES.size(),
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
@@ -143,6 +144,15 @@ static func valid_fields(node, kind, values) -> bool:
 			values.chain = 0
 		if values.chain not in [0,1,2]:
 			return false
+	if kind in ["warehouse","Player"]:
+		var field := "industry_stock" if kind == "warehouse" else "ore_pixels"
+		var count: int = node.ITEM_NAMES.size()-25 if kind == "warehouse" else 6
+		if not values.has(field):
+			var empty: Array[int] = []
+			empty.resize(count)
+			values[field] = empty
+		if not values[field] is Array or values[field].size() != count or not values[field].all(func(n): return n is int and n >= 0):
+			return false
 	if kind == "warehouse":
 		if not values.has("assignment"):
 			values.assignment = 0
@@ -153,15 +163,12 @@ static func valid_fields(node, kind, values) -> bool:
 		if values.get("cargo") != -1 and values.get("cargo") not in preload("res://gameplay/cart.gd").CARGO_TYPES:
 			return false
 		for id in values.mine_counts:
-			if id not in [0,1,6,9,20,21,22] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
+			if id not in [0,1,6,9,20,21,22,25,26,27,28,29,30] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
 				return false
 	if kind == "transport" and not values.has("filter_slot"):
 		values.filter_slot = -1
 	if kind == "factory" and not values.has("auto_job"):
 		values.auto_job = -1
-	if kind == "BuildManager" and values.get("selected_building") in [3, 4]:
-		values.selected_building = 0
-		values.build_mode = false
 	if kind == "BuildManager" and values.get("selected_building") not in node.BuildingType.values():
 		return false
 	if kind == "tree" and not values.has("burning"):
@@ -246,7 +253,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		return false
 	if not world.hazards.valid(state.get("charges",[])):
 		return false
-	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5]:
+	if typeof(state.get("research", 4)) != TYPE_INT or state.get("research", 4) not in [1,2,3,4,5,6,7]:
 		return false
 	if not world.combat.valid(state.get("combat",{})):
 		return false
@@ -312,8 +319,8 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 				return false
 			if data.auto_job < -1 or data.auto_job >= recipes[data.model].size():
 				return false
-			if data.model == 0 and data.stock.size() == 2:
-				while data.stock.size() < recipes[0].size():
+			if data.stock.size() == 2 or (data.model == 0 and data.stock.size() == 5):
+				while data.stock.size() < recipes[data.model].size():
 					data.stock.append(0)
 			if data.stock.size() != recipes[data.model].size() or not data.stock.all(func(n): return n is int and n >= 0):
 				return false
@@ -329,7 +336,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		if record.kind == "cart":
 			if record.values.model not in range(preload("res://gameplay/cart.gd").Model.size()):
 				return false
-			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16]:
+			if record.values.cargo.size() in [7, 8, 9, 10, 13, 16, 18]:
 				while record.values.cargo.size() < types:
 					record.values.cargo.append(0)
 			if record.values.cargo.size() != types or record.values.selected_cargo not in range(types):
@@ -455,6 +462,8 @@ static func restore(world, state: Dictionary) -> bool:
 	world.market.restore(state.get("market",{}))
 	world.hazards.restore(state.get("charges",[]))
 	world.research.level = state.get("research", 4)
+	if not state.has("research_stages") and world.research.level == 5:
+		world.research.level = 7
 	world.combat.restore(state.get("combat",{}))
 	world.rules.restore(state.get("rules",{}))
 	world.get_node("HUD").journal.restore(state.get("journal",{}))

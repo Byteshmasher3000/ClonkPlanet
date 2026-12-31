@@ -14,7 +14,7 @@ const INTERACTION_REACH = 36.0
 const MAX_HANDLE_DISTANCE = 42.0
 
 # Die ersten 13 Frachtplätze bleiben mit alten Spielständen kompatibel.
-const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24]
+const CARGO_TYPES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,15,43,44,45,46]
 const ITEM_NAMES = [
 	"Stein",
 	"Gold",
@@ -22,7 +22,7 @@ const ITEM_NAMES = [
 	"Brett",
 	"Ziegel",
 	"Goldbarren",
-	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren"
+	"Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Sand", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor"
 ]
 
 const ITEM_COLORS = [
@@ -33,10 +33,13 @@ const ITEM_COLORS = [
 	Color("#B75E43"),
 	Color("#FFE394"),
 	Color("#303238"), Color("#b17a50"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad"),
-	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46"), Color("#f0fbff"), Color("#cf673d")
+	Color("#d3eaff"), Color("#ef8747"), Color("#ddec46"), Color("#f0fbff"), Color("#cf673d"), Color("#b95f42"),Color("#e7d6a5"),Color("#78a19f"),Color("#d997ed"),Color("#a33c27"),Color("#36ebfa"),Color("#49424b"),Color("#abc8c8"),Color("#da963b"),Color("#7094ac"),Color("#ee7940"),Color("#87e1ec"),Color("#cab681"),Color("#999288"),Color("#dce7f1"),Color("#6965b8"),Color("#eec477"),Color("#87a1b2"), Color("#f3cc78"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc")
 ]
 
-var cargo: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var cargo: Array[int] = []
+
+func _init():
+	cargo.resize(CARGO_TYPES.size())
 
 enum Model { HAND, MOTOR, BOAT, DIGGER, LOADER, BORER, TRAIN, AIRSHIP, BALLOON, SUB }
 const MODEL_NAMES := ["Lore","Motorlore","Boot","Bagger","Radlader","Tunnelbohrer","Dampflok","Luftschiff","Heißluftballon","U-Boot"]
@@ -64,10 +67,18 @@ func powered() -> bool:
 func refuel():
 	if not powered() or fuel >= 60:
 		return
+	var product := preload("res://gameplay/item.gd").ItemType.TREIBSTOFF
+	var slot := CARGO_TYPES.find(product)
+	if cargo[slot] > 0 or player.consume_items(product,1):
+		if cargo[slot] > 0:
+			cargo[slot] -= 1
+		fuel = 60.0
+		show_status("Vollgetankt")
+		return
 	if cargo[6] > 0:
 		cargo[6] -= 1
 	elif not player.consume_items(6,1):
-		show_status("Kohle in Fracht oder Inventar fehlt")
+		show_status("Treibstoff oder Kohle fehlt")
 		return
 	fuel = minf(60, fuel + 30)
 	show_status("Kohle nachgelegt")
@@ -148,7 +159,7 @@ func operate():
 			if item.stack_count == 0:
 				item.queue_free()
 		return
-	var allowed := [ground.ERDE,ground.GRAS,ground.STEIN,ground.KOHLE,ground.EISEN,ground.GOLD,ground.SAND,ground.EIS,ground.SCHNEE,ground.KUPFER,ground.SILBER,ground.SCHWEFEL,ground.ZIEGEL]
+	var allowed := [ground.ERDE,ground.GRAS,ground.STEIN,ground.KOHLE,ground.EISEN,ground.GOLD,ground.SAND,ground.EIS,ground.SCHNEE,ground.KUPFER,ground.SILBER,ground.SCHWEFEL,ground.ZIEGEL,ground.LEHM,ground.KALKSTEIN,ground.ZINNERZ,ground.QUARZ,ground.BAUXIT,ground.DIAMANT]
 	var removed: Dictionary
 	if model == Model.BORER:
 		var cut := Rect2i(base + Vector2i(16 if heading > 0 else -35,-39),Vector2i(19,39))
@@ -644,7 +655,7 @@ func _draw():
 		if status_timer > 0:
 			draw_info_line(status_text, -32, Color.WHITE)
 		elif powered():
-			draw_info_line("%s · %d%% · Einfg Kohle" % [MODEL_NAMES[model],ceili(fuel*100/60)], -35, Color("#ffde83"))
+			draw_info_line("%s · %d%% · Einfg tanken" % [MODEL_NAMES[model],ceili(fuel*100/60)], -35, Color("#ffde83"))
 
 func draw_cart():
 	# Ladung sichtbar darstellen
@@ -848,7 +859,10 @@ func get_cargo_weight() -> float:
 		1.5,  # Kohle
 		1.0,  # Erde
 		0.5,  # Setzling
-		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5, 5.0, 4.5  # Erz, Barren, Werkzeug, Bauteil
+		4.0, 3.0, 2.0, 2.0, 4.0, 3.5, 1.5, 5.0, 4.5,  # Erz, Barren, Werkzeug, Bauteil
+		1.5, 2.5, 3.5, 2.0, 3.0, 1.0,  # Lehm bis Diamant
+		0.8, 3.0, 3.5, 4.0, 0.5, 1.5, 2.0, 4.0, 1.5, 1.0, 1.5, 2.5, 1.0,  # Produkte und Sand
+		1.0, 0.5, 0.8, 4.0  # Treibstoff, Kunststoff, Gummi, Motor
 	]
 
 	var total := 0.0

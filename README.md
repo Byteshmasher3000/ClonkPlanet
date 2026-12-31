@@ -113,8 +113,9 @@ schaltet die automatische Übergabe ein oder aus.
 | 5 | U-Boot | Im Wasser bauen. ↑/↓ regelt die Tiefe. Die Kabine versorgt den Fahrer mit Luft |
 
 Bagger und Bohrer liefern Rohstoffe wie beim Abbau von Hand. Alle sieben
-Fahrzeuge und die Motorlore starten mit vollem Tank. **Einfg** verbraucht eine
-Kohle aus der Fracht oder dem Inventar für bis zu 30 weitere Betriebssekunden.
+Fahrzeuge und die Motorlore starten mit vollem Tank. **Einfg** füllt den Tank mit einem Kanister Treibstoff komplett.
+Fehlt Treibstoff, bringt eine Kohle bis zu 30 weitere Betriebssekunden.
+Für beide Brennstoffe wird zuerst die Fracht und dann das Inventar geprüft.
 Ein voller Tank reicht für 60 Sekunden Fahrt oder 30 Sekunden Werkzeugbetrieb.
 Flug und Tauchbetrieb verbrauchen auch beim Schweben Energie. Ohne Treibstoff
 sinken Fluggeräte und das U-Boot steigt auf.
@@ -131,11 +132,62 @@ ohne Forschungsdaten beginnen auf Stufe 4.
 
 | Stufe | Kosten | Freischaltungen |
 | --- | --- | --- |
-| 1 Grundlagen | Start | Windrad, Kabel, Holzwerkzeuge, Fackeln, Werkstatt, Schmelzofen, Sägewerk, Wohnhaus, Lager, Mauern und Fallen |
-| 2 Handwerk | 4 Holz, 4 Stein | Metallwerkzeuge mit 25 % höherem Arbeitstempo, Schmiede, Landwirtschaft und Handel |
-| 3 Mechanik | 4 Eisenerz, 2 Kohle | Zahnräder (Bauteile), Aufzug mit Handkurbel, Winde, Förderbänder |
-| 4 Industrie | 6 Eisenerz, 5 Kohle, 3 Ziegel | Kohlekraftwerk mit Dampfmaschine, Wasserkraft, Strommasten, Fabrikautomatik, Pumpen |
-| 5 Hochtechnologie | 4 Eisenbarren, 2 Bauteile | Bohrmaschine auf Platz 2, Roboterarme in Fabriken mit Strom, 50 % mehr Leistung aus Kohle und Wasser |
+| 1 Grundlagen | Start | Windrad, Kabel, Werkstatt, Schmelzofen, Sägewerk, Holzkohle |
+| 2 Handwerk | 6 Holz, 6 Stein, 3 Ziegel | Metallwerkzeuge, Schmiede, Landwirtschaft, Handel, Zinn und Bronze |
+| 3 Metallurgie | 4 Kupferbarren, 2 Bronze, 4 Kohle | Glas, Zement, Zahnräder, Bauteile, Windrad II, Aufzug und Förderbänder |
+| 4 Mechanik | 6 Eisenbarren, 4 Zahnräder, 4 Bretter | Stahl, Beton, Kraftwerke, Fabrikautomatik, Pumpen |
+| 5 Industrie | 6 Stahl, 4 Glas, 4 Beton | Aluminium, Stahlrohre, Kupferdraht, Windrad III, Tunnelbohrer, U-Boot, Raffinerie und Elektromotor |
+| 6 Elektrotechnik | 4 Kupferdraht, 3 Stahlrohre, 2 Aluminium, 2 Elektromotoren | Treibstoffgenerator, Silizium und 50 % mehr Strom aus Kohle und Wasser |
+| 7 Hochtechnologie | 4 Silizium, 2 Diamanten, 1 Goldbarren | Bohrmaschine auf Platz 2, Roboterarme in Fabriken mit Strom |
+
+Neue Karten enthalten Lehm nahe der Oberfläche, Kalkstein und Zinnerz in mittleren
+Schichten, darunter Bauxit und Quarz. Diamanten liegen besonders tief. Lehm lässt
+sich auch mit der Schaufel abbauen. Gespeicherte Karten behalten ihr Gelände.
+Dort kannst du die neuen Waren am Handelsposten kaufen. Die bisherige höchste
+Forschungsstufe 5 wird beim Laden auf 7 übertragen.
+
+### Öl und Energie
+
+1. Suche unterirdisch nach Öl (etwa bei y = 1150). Stelle die Pumpe mit **U**
+   auf Öl, wähle mit **F2** die Quelle und mit **F3** den Öltank. Mit **F10**
+   startest du die Pumpe. Sie benötigt 40 E.
+2. Baue ab Stufe 5 unter **B → Produktion** eine Raffinerie für 4 Stahl,
+   3 Beton und 2 Stahlrohre. Sie entnimmt das Öl direkt aus offenen Öltanks
+   in bis zu 200 Pixeln Entfernung. Ein weiteres Rohr ist nicht nötig.
+3. Betritt die Raffinerie mit **W**. **U** produziert Treibstoff, **I**
+   Kunststoff und **O** Gummi. **J**, **N** und **P** entnehmen die Produkte.
+   **M** schaltet die automatische Produktion mit Lageranbindung durch.
+4. Stelle in der Schmiede Elektromotoren her. Zwei davon benötigst du für
+   Elektrotechnik. Ab Stufe 6 kannst du unter **B → Energie** einen
+   Treibstoffgenerator aus 1 Elektromotor, 3 Stahl und 4 Kupferdraht bauen.
+   Verbinde ihn per Kabel mit dem Netz. Im Gebäude lädt **F** jeweils einen
+   Kanister aus dem Inventar. Jeder liefert 45 Sekunden lang 300 E.
+   Der Generator verbrennt den Vorrat auch ohne angeschlossene Verbraucher.
+
+### Neue Rezepte
+
+Im Produktionsfenster nach unten scrollen, um weitere Aufträge auszuwählen.
+Die Zahl vor dem Produkt zeigt die Ausbeute. Neue Waren im Lager per Klick entnehmen.
+
+| Stufe | Betrieb | Zutaten | Ausbeute |
+|---|---|---|---|
+| 1 | Schmelzofen | 2 Holz | 2 Holzkohle |
+| 1 | Schmelzofen | 1 Lehm | 2 Ziegel |
+| 2 | Schmelzofen | 2 Zinnerz + 1 Kohle | 1 Zinnbarren |
+| 2 | Schmiede | 1 Kupferbarren + 1 Zinnbarren | 2 Bronze |
+| 3 | Schmelzofen | 2 Sand + 1 Holzkohle | 2 Glas |
+| 3 | Schmelzofen | 2 Kalkstein + 1 Kohle | 2 Zement |
+| 3 | Schmiede | 1 Eisenbarren | 2 Zahnräder |
+| 4 | Schmelzofen | 1 Eisenbarren + 1 Holzkohle | 1 Stahl |
+| 4 | Schmiede | 1 Zement + 1 Sand + 1 Stein | 2 Beton |
+| 5 | Schmelzofen | 2 Bauxit + 1 Kohle | 1 Aluminium |
+| 5 | Schmiede | 1 Kupferbarren | 4 Kupferdraht |
+| 5 | Schmiede | 1 Stahl | 2 Stahlrohre |
+| 5 | Raffinerie | 30 Öl | 2 Treibstoff |
+| 5 | Raffinerie | 20 Öl | 2 Kunststoff |
+| 5 | Raffinerie | 1 Kunststoff + 1 Schwefel | 2 Gummi |
+| 5 | Schmiede | 1 Stahl + 2 Kupferdraht + 1 Gummi | 1 Elektromotor |
+| 6 | Schmelzofen | 2 Quarz + 1 Holzkohle | 1 Silizium |
 
 Bleib für den Handbetrieb in der Werkstatt oder Fabrik. Ohne Strom dauert
 die Arbeit doppelt so lange. Ziegel entstehen in der Werkstatt aus Erde.
@@ -664,11 +716,11 @@ brauchen keinen Strom. Für den Transport sorgt die elektrische Pumpe.
 3. Baue den Schmelzofen aus 4 Stein und 5 Ziegeln. **U** schmilzt 2 Eisenerz und 1 Kohle
    zu einem Eisenbarren. Hole ihn mit **J** ab. Das Sägewerk liefert 4 Bretter pro Holz.
 4. Erforsche Handwerk. Baue die Schmiede mit 4 Ziegeln, 3 Brettern und 2 Eisenbarren.
-   Ab Mechanik stellt sie auch die Bauteile für die weitere Forschung her.
+   Ab Metallurgie stellt sie Bauteile und Zahnräder als getrennte Waren her.
 
 Das Windrad liefert je nach Wind 0 bis 100 E. Die Werkstatt benötigt während der Arbeit
 20 E für Bretter, 30 E für Ziegel, 50 E für Goldbarren und 60 E für eine Lore.
-Schmelzofen, Sägewerk und Schmiede brauchen je nach Rezept 25 bis 45 E.
+Schmelzofen, Sägewerk und Schmiede brauchen je nach Rezept 25 bis 55 E.
 Bei Windstille kannst du in diesen Betrieben von Hand weiterarbeiten.
 
 ## Werkstattausgabe
@@ -698,7 +750,7 @@ Zutaten aus deinem Inventar, dann aus den nächstgelegenen Lagern.
 Mit **F** legst du im Kraftwerk Kohle aus dem Inventar nach.
 Starte im Betrieb mit **U** oder **I**. Ohne Strom läuft der Auftrag nur weiter, solange du im Betrieb bleibst.
 In der Schmiede stellt **U** ein Werkzeug (Hammer) her und **I** ein Bauteil
-(Zahnrad). Beide kommen direkt ins Inventar. Bei Platzmangel oder für
+für Maschinen. Beide kommen direkt ins Inventar. Bei Platzmangel oder für
 ältere Aufträge holst du Werkzeuge mit **J** und Bauteile mit **N** ab.
 Im Schmelzofen und Sägewerk holst du das erste Produkt mit **J** und das zweite mit **N** ab.
 

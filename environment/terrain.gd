@@ -18,10 +18,10 @@ const MID_START := 600
 const MID_END := 1250
 const DEEP_START := 1400
 
-enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS, SILBER, KUPFER, SCHWEFEL }
+enum MaterialType { LUFT, ERDE, GRAS, STEIN, GOLD, ZIEGEL, KOHLE, EISEN, SAND, SCHNEE, EIS, SILBER, KUPFER, SCHWEFEL, LEHM,KALKSTEIN,ZINNERZ,QUARZ,BAUXIT,DIAMANT }
 
 # Relative Abbauzeit je Material, in der Reihenfolge von MaterialType.
-const HARDNESS := [1.0,0.85,0.8,1.3,1.6,1.15,1.0,1.8,0.7,0.55,0.9,1.55,1.4,0.95]
+const HARDNESS := [1.0,0.85,0.8,1.3,1.6,1.15,1.0,1.8,0.7,0.55,0.9,1.55,1.4,0.95,0.8,1.25,1.35,1.6,1.5,2.2]
 
 func hardness_at(point: Vector2i) -> float:
 	return HARDNESS[get_terrain_material(point.x,point.y)]
@@ -235,6 +235,10 @@ func generate_terrain(screen = null):
 		if screen and i % 24 == 0:
 			await screen.advance(59 + int(i*0.03), "Tiefe Schichten formen")
 		place_deposit(MaterialType.STEIN, false, true)
+	deposits = Worlds.generator(map_seed, profile, 47)
+	for ore in range(MaterialType.LEHM, MaterialType.DIAMANT+1):
+		for i in [24,32,28,22,22,12][ore-MaterialType.LEHM]:
+			place_deposit(ore)
 	if profile == Worlds.KNIGHTS:
 		for x in landmarks:
 			build_keep(x)
@@ -295,7 +299,7 @@ func place_deposit(material: int, shallow := false, extension := false):
 	var arms := deposits.randi_range(0,3) if not stone else 0
 	var padding := Vector2i(rx+1,ry+ceili(absf(slope)*rx)+14)
 	var partner := Rect2i()
-	if not stone and deposits.randf() < 0.4:
+	if material < MaterialType.LEHM and not stone and deposits.randf() < 0.4:
 		partner = contact_partner(material,extension)
 	for attempt in 300:
 		var x := deposits.randi_range(60, WIDTH - 60)
@@ -319,6 +323,10 @@ func place_deposit(material: int, shallow := false, extension := false):
 				high = surface + MID_END - 90
 			MaterialType.GOLD, MaterialType.SILBER, MaterialType.SCHWEFEL:
 				low = surface + DEEP_START + 90
+		if material >= MaterialType.LEHM:
+			var band: Vector2i = [Vector2i(90,400),Vector2i(350,1100),Vector2i(510,1120),Vector2i(1450,2450),Vector2i(820,1750),Vector2i(2750,3600)][material-MaterialType.LEHM]
+			low = surface + band.x
+			high = mini(surface + band.y, HEIGHT-110)
 		if extension:
 			low = PREVIOUS_HEIGHT + 60
 			high = HEIGHT - 110
@@ -400,7 +408,10 @@ func fits_stratum(material: int, bounds: Rect2i) -> bool:
 		var surface := surface_height(x)
 		var top := bounds.position.y - surface
 		var bottom := bounds.end.y - surface
-		if material == MaterialType.KOHLE:
+		if material >= MaterialType.LEHM:
+			if top < 35:
+				return false
+		elif material == MaterialType.KOHLE:
 			if top < 65 or bottom > MID_START:
 				return false
 		elif material in [MaterialType.EISEN, MaterialType.KUPFER]:
@@ -528,6 +539,12 @@ func material_base_color(material: int, x: int, y: int) -> Color:
 			color = Color("#d3eaff")
 		MaterialType.KUPFER:
 			color = Color("#ef8747")
+		MaterialType.LEHM: color = Color("#b95f42")
+		MaterialType.KALKSTEIN: color = Color("#e7d6a5")
+		MaterialType.ZINNERZ: color = Color("#78a19f")
+		MaterialType.QUARZ: color = Color("#d997ed")
+		MaterialType.BAUXIT: color = Color("#a33c27")
+		MaterialType.DIAMANT: color = Color("#36ebfa")
 		MaterialType.SCHWEFEL:
 			color = Color("#ddec46")
 		MaterialType.GOLD:

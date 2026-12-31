@@ -14,7 +14,7 @@ func run():
 	assert(r.mode == r.FREE)
 	r.start(r.SANDBOX)
 	var supply = b.Materials.new(p,p.position)
-	assert(world.research.level == 5 and supply.consume({10:8000}) and supply.consume({10:8000}))
+	assert(world.research.level == 7 and supply.consume({10:8000}) and supply.consume({10:8000}))
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	depot.withdraw_item(10)
 	assert(p.count_items(10) == 1 and depot.ingots == 0)

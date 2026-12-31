@@ -5,7 +5,7 @@ func _ready():
 
 
 func run():
-	get_parent().research.level = 4
+	get_parent().research.level = 6
 	var world = get_parent()
 	var depot = get_tree().get_first_node_in_group("warehouses")
 	var manager = world.get_node("BuildingManager")
@@ -34,12 +34,16 @@ func run():
 			power.update_power_networks()
 			plant._process(10.0)
 			if model == plant.SMITHY:
-				assert(plant.stock[index] == 0)
+				assert(plant.stock[index] == recipe.amount - 1)
 				assert(world.get_node("Player").count_items(recipe.output) == 1)
 			else:
 				assert(plant.stock[index] == recipe.amount)
 				assert(plant.take(index))
 				assert(world.get_node("Player").carried_item.item_type == recipe.output)
+			if recipe.has("tier"):
+				assert(world.get_node("Player").consume_items(recipe.output,1))
+	# Bronze und Draht verbrauchen zuerst den Kupferbarren im Inventar.
+	depot.withdraw_item(world.get_node("Player").Goods.KUPFERBARREN)
 	var workshop = get_tree().get_first_node_in_group("workshops")
 	var player = world.get_node("Player")
 	var hand = player.hand

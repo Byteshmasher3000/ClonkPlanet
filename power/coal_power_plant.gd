@@ -7,6 +7,11 @@ const ITEM_COAL = 6
 const WIDTH = 80
 const HEIGHT = 68
 
+var generator := false
+
+func fuel_item() -> int:
+	return preload("res://gameplay/item.gd").ItemType.TREIBSTOFF if generator else ITEM_COAL
+
 var stored_coal := 0
 var burn_remaining := 0.0
 var current_power := 0.0
@@ -33,7 +38,7 @@ func _exit_tree():
 		power_manager.unregister_object(self)
 
 func supply_coal():
-	if stored_coal < CAPACITY and player.consume_items(ITEM_COAL, 1):
+	if stored_coal < CAPACITY and player.consume_items(fuel_item(), 1):
 		stored_coal += 1
 
 
@@ -42,10 +47,12 @@ func _physics_process(delta):
 		burn_remaining -= delta
 	while burn_remaining <= 0.0 and stored_coal > 0:
 		stored_coal -= 1
-		burn_remaining += BURN_DURATION
+		burn_remaining += 45.0 if generator else BURN_DURATION
 	burn_remaining = maxf(0.0, burn_remaining)
 	current_power = MAX_POWER if burn_remaining > 0.0 else 0.0
-	if get_parent().research.level >= 5:
+	if generator:
+		current_power = 300.0 if burn_remaining > 0 else 0.0
+	elif get_parent().research.level >= 6:
 		current_power *= 1.5
 	if is_instance_valid(power_manager):
 		power_manager.set_production(self, current_power)
@@ -108,6 +115,17 @@ func _draw():
 	draw_rect(Rect2(21 + crank.x - 10,-19,10,6), Color("#d99254"))
 	draw_line(crank, Vector2(23 + crank.x - 10,-16), Color.SILVER, 2)
 	draw_circle(crank, 2, Color("#253042"))
+	if generator:
+		draw_rect(Rect2(-39,-35,78,33),Color("#213541"))
+		draw_rect(Rect2(-37,-34,74,5),Color("#e6a637"))
+		for x in range(-33,-9,4):
+			draw_rect(Rect2(x,-25,2,18),Color("#708897"))
+		draw_circle(Vector2(5,-16),12,Color("#527182"))
+		draw_colored_polygon([Vector2(6,-26),Vector2(-2,-14),Vector2(5,-14),Vector2(3,-6),Vector2(13,-19),Vector2(6,-19)],Color("#ffd56b"))
+		draw_circle(Vector2(29,-19),3,Color("#65ffc2") if current_power > 0 else Color("#dc7144"))
+		for i in stored_coal:
+			draw_rect(Rect2(-35+i*7,-4,5,3),Color.ORANGE)
+		return
 	# Kohlevorrat
 	for i in range(stored_coal):
 		draw_rect(Rect2(23 + (i % 3) * 5, -6 - floori(float(i)/3.0)*4, 5, 4), Color("#303238"))

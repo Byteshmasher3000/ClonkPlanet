@@ -3,8 +3,9 @@ extends RefCounted
 const Materials = preload("res://gameplay/materials.gd")
 const NAMES = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const BASE := {2:6,0:4,6:9,7:2,15:3,8:5,3:3,4:7,9:13,21:15,22:18,20:24,1:32,
-	10:40,24:44,23:66,5:75,11:54,12:87}
-const POOLS := [[2,0,6,3,4,15],[9,21,22,20,1],[10,24,23,5,11,12]]
+	10:40,24:44,23:66,5:75,11:54,12:87,
+	25:3,26:5,27:12,28:17,29:14,30:145,31:8,32:35,33:44,34:74,35:14,36:12,37:17,38:25,39:48,40:54,41:30,42:44,43:24,44:18,45:26,46:152}
+const POOLS := [[2,0,6,3,4,15,25,26,31],[9,21,22,20,1,27,28,29,30],[10,24,23,5,11,12,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46]]
 const CLIENTS := ["Dorfverwaltung","Bergwerksgilde","Hafenmeisterei"]
 const START := 40
 var coins := START

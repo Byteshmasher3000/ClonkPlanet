@@ -26,7 +26,7 @@ const ITEM_EARTH = 7
 const ITEM_COAL = 6
 const ITEM_SAPLING = 8
 const ITEM_IRON = 9
-const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren"]
+const ITEM_NAMES = ["Stein", "Gold", "Holz", "Brett", "Ziegel", "Goldbarren", "Kohle", "Erde", "Setzling", "Eisenerz", "Eisenbarren", "Werkzeug", "Bauteil", "Batterie", "Wasserpumpe", "Sand", "Schnee", "Metalleimer", "Wassereimer", "Lavaeimer", "Silber", "Kupfer", "Schwefel", "Silberbarren", "Kupferbarren", "Lehm", "Kalkstein", "Zinnerz", "Quarz", "Bauxit", "Diamant", "Holzkohle", "Zinnbarren", "Bronze", "Stahl", "Kupferdraht", "Glas", "Zement", "Beton", "Aluminium", "Silizium", "Zahnrad", "Stahlrohr", "Treibstoff", "Kunststoff", "Gummi", "Elektromotor"]
 const ITEM_KEYS = ["Z", "X", "C", "V", "T", "G", "Y", "J", "U", "I", "O", "N", "M", "B", "P"]
 const ITEM_COLORS = [Color("#BFC3C9"), Color("#EAC65B"), Color("#D6A579"), Color("#D6A579"), Color("#D68A6B"), Color("#FFE394"), Color("#A0A4AC"), Color("#cd905e"), Color("#afe869"), Color("#d28b6a"), Color("#a5c4db"), Color("#ecad56"), Color("#88a1ad")]
 
@@ -41,6 +41,11 @@ var silver := 0
 var copper := 0
 var sulfur := 0
 var silver_bars := 0
+var industry_stock: Array[int] = []
+
+func _init():
+	industry_stock.resize(ITEM_NAMES.size()-25)
+
 var copper_bars := 0
 var stored_stone := 0
 var stored_gold := 0
@@ -68,9 +73,14 @@ func _ready():
 	queue_redraw()
 
 func get_total_stock() -> int:
-	return silver_bars + copper_bars + silver + copper + sulfur + sand + snow + buckets + water_buckets + lava_buckets + charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
+	var extra := 0
+	for count in industry_stock:
+		extra += count
+	return extra + silver_bars + copper_bars + silver + copper + sulfur + sand + snow + buckets + water_buckets + lava_buckets + charges.size() + pumps + stored_stone + stored_gold + stored_wood + stored_planks + stored_bricks + stored_bars + stored_coal + stored_earth + ingots + tools + parts + stored_iron + stored_saplings
 
 func get_stock(type: int) -> int:
+	if type >= 25 and type < ITEM_NAMES.size():
+		return industry_stock[type-25]
 	match type:
 		ITEM_STONE: return stored_stone
 		ITEM_GOLD: return stored_gold
@@ -105,6 +115,8 @@ func change_stock(type: int, amount: int) -> bool:
 	var next_stock := get_stock(type) + amount
 	if next_stock < 0 or (amount > 0 and get_total_stock() + amount > CAPACITY):
 		return false
+	if type >= 25:
+		industry_stock[type-25] = next_stock
 	match type:
 		ITEM_STONE: stored_stone = next_stock
 		ITEM_GOLD: stored_gold = next_stock

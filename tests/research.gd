@@ -12,9 +12,9 @@ const Goods = preload("res://gameplay/item.gd").ItemType
 # Von abbaubaren Rohstoffen ausgehend, ohne Handel oder Startvorräte.
 func check_progression(b, tech):
 	var available := [Goods.HOLZ,Goods.STEIN,Goods.ERDE,Goods.KOHLE,Goods.EISEN,
-		Goods.GOLD,Goods.SILBER,Goods.KUPFER,Goods.SCHWEFEL,Goods.SAND,Goods.SCHNEE]
+		Goods.GOLD,Goods.SILBER,Goods.KUPFER,Goods.SCHWEFEL,Goods.SAND,Goods.SCHNEE,Goods.LEHM,Goods.KALKSTEIN,Goods.ZINNERZ,Goods.QUARZ,Goods.BAUXIT,Goods.DIAMANT]
 	var plans := {}
-	var factories := [b.BuildingType.OFEN,b.BuildingType.SAEGEWERK,b.BuildingType.SCHMIEDE]
+	var factories := [b.BuildingType.OFEN,b.BuildingType.SAEGEWERK,b.BuildingType.SCHMIEDE,b.BuildingType.RAFFINERIE]
 	for stage in range(1,tech.NAMES.size()+1):
 		for material in tech.COSTS[stage-1]:
 			assert(material in available, "Forschung %d braucht %d" % [stage,material])
@@ -33,6 +33,8 @@ func check_progression(b, tech):
 					continue
 				for i in Factory.RECIPES[model].size():
 					var recipe = Factory.RECIPES[model][i]
+					if recipe.has("oil") and (b.BuildingType.OELTANK not in plans or Goods.WASSERPUMPE not in available):
+						continue
 					if Factory.recipe_level(model,i) <= stage and recipe.output not in available and recipe.inputs.keys().all(func(id): return id in available):
 						available.append(recipe.output)
 		for plan in b.BuildingType.values():
@@ -129,7 +131,7 @@ func run():
 	builder.selected_building = id
 	builder.update_preview(player.position)
 	assert(not builder.can_build and builder.status_text.contains("Stufe 3"))
-	for target in range(2, 6):
+	for target in range(2, 8):
 		if target in [3,5]:
 			for item in wind.COST[wind.level-1]:
 				assert(depot.change_stock(item,wind.COST[wind.level-1][item]))
@@ -171,12 +173,19 @@ func run():
 			player.position = shop.position
 	$"../HUD".update_hotbar()
 	assert($"../HUD".slots[1].get_node("Caption").text == "Bohrer")
+	for goods_id in range(Goods.LEHM, Goods.ELEKTROMOTOR+1):
+		assert(depot.change_stock(goods_id,1) and depot.get_stock(goods_id) == 1)
+		assert(world.market.BASE.has(goods_id))
+	var legacy_depot = Snapshot.capture_fields(depot,"warehouse")
+	legacy_depot.erase("industry_stock")
+	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == 22)
 	var state = Snapshot.capture(world)
-	assert(state.research == 5 and Snapshot.validate(world, state))
+	assert(state.research == 7 and Snapshot.validate(world, state))
 	tech.level = 1
-	assert(Snapshot.restore(world,state) and tech.level == 5)
+	assert(Snapshot.restore(world,state) and tech.level == 7)
+	assert(get_tree().get_first_node_in_group("warehouses").get_stock(Goods.STAHLROHR) == 1)
 	assert(get_tree().get_first_node_in_group("wind_turbines").level == 3)
-	state.research = 6
+	state.research = 8
 	assert(not Snapshot.validate(world, state))
 	state.erase("research")
 	assert(Snapshot.restore(world,state) and tech.level == 4)

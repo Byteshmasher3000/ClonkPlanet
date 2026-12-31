@@ -6,8 +6,8 @@ const Icons = preload("res://ui/plan_icons.gd")
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const CATEGORIES = {
 	"Alle": [],
-	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE],
-	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.STROMMAST],
+	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE],
+	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.GENERATOR, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],
 	"Siedlung": [Plan.WOHNHAUS,Plan.HOF,Plan.FELD,Plan.MUEHLE,Plan.BACKSTUBE],
@@ -151,8 +151,8 @@ func draw_research():
 	reset.hide()
 	back.text = "Schließen · Esc"
 	var tech = builder.world.research
-	title.text = "Forschung   ·   %d / 5   ·   %s" % [tech.level, tech.NAMES[tech.level-1]]
-	hint.text = "Nächste Stufe anklicken. Material aus Inventar und Lagern wird sofort verbraucht." if tech.level < 5 else "Alle Technologien erforscht."
+	title.text = "Forschung   ·   %d / %d   ·   %s" % [tech.level, tech.NAMES.size(), tech.NAMES[tech.level-1]]
+	hint.text = "Nächste Stufe anklicken. Material aus Inventar und Lagern wird sofort verbraucht." if tech.level < tech.NAMES.size() else "Alle Technologien erforscht."
 	var supply = builder.Materials.new(hud.player, hud.player.global_position)
 	for i in tech.NAMES.size():
 		var b := row(research.bind(i+1))

@@ -45,7 +45,7 @@ func start(id: int):
 	restore({})
 	mode = id
 	if mode == SANDBOX:
-		world.research.level = 5
+		world.research.level = 7
 		world.market.coins = 999999
 	elif mode == DEFENSE:
 		world.research.level = 2

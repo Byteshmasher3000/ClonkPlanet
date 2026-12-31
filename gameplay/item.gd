@@ -12,9 +12,11 @@ enum ItemType {
 	ERDE,
 	SETZLING,
 	EISEN, EISENBARREN, WERKZEUG, BAUTEIL, BATTERIE, WASSERPUMPE,
-	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL, SILBERBARREN, KUPFERBARREN
+	SAND, SCHNEE, EIMER, WASSEREIMER, LAVAEIMER, SILBER, KUPFER, SCHWEFEL, SILBERBARREN, KUPFERBARREN,
+	LEHM, KALKSTEIN, ZINNERZ, QUARZ, BAUXIT, DIAMANT, HOLZKOHLE, ZINNBARREN, BRONZE, STAHL, KUPFERDRAHT, GLAS, ZEMENT, BETON, ALUMINIUM, SILIZIUM, ZAHNRAD, STAHLROHR, TREIBSTOFF, KUNSTSTOFF, GUMMI, ELEKTROMOTOR
 }
 
+const INDUSTRY_COLORS := [Color("#b95f42"), Color("#e7d6a5"), Color("#78a19f"), Color("#d997ed"), Color("#a33c27"), Color("#36ebfa"), Color("#49424b"), Color("#abc8c8"), Color("#da963b"), Color("#7094ac"), Color("#ee7940"), Color("#87e1ec"), Color("#cab681"), Color("#999288"), Color("#dce7f1"), Color("#6965b8"), Color("#eec477"), Color("#87a1b2"), Color("#faab36"), Color("#56d7bd"), Color("#6a7080"), Color("#56b9dc")]
 const GRAVITY = 600.0
 const MAX_FALL_SPEED = 500.0
 const RADIUS = 5
@@ -194,6 +196,52 @@ func _draw():
 
 
 static func draw_icon(canvas: CanvasItem, kind: int):
+	if kind >= ItemType.LEHM and kind <= ItemType.ELEKTROMOTOR:
+		var col: Color = INDUSTRY_COLORS[kind-ItemType.LEHM]
+		var dark := col.darkened(0.48)
+		match kind:
+			ItemType.TREIBSTOFF:
+				canvas.draw_rect(Rect2(-4,-4,8,10),dark)
+				canvas.draw_rect(Rect2(-3,-3,6,8),col)
+				canvas.draw_rect(Rect2(-3,-6,3,2),Color.SILVER)
+				canvas.draw_line(Vector2(-2,3),Vector2(2,-1),dark,2)
+			ItemType.KUNSTSTOFF:
+				for x in [-3,0,3]:
+					canvas.draw_rect(Rect2(x-2,x-3,5,6),dark)
+					canvas.draw_rect(Rect2(x-2,x-3,4,4),col)
+			ItemType.GUMMI:
+				canvas.draw_arc(Vector2.ZERO,4,0,TAU,16,Color("#202734"),5)
+				canvas.draw_arc(Vector2.ZERO,4,0,TAU,16,col,2)
+			ItemType.ELEKTROMOTOR:
+				canvas.draw_rect(Rect2(-5,-4,9,9),dark)
+				for x in [-4,-1,2]:
+					canvas.draw_rect(Rect2(x,-4,2,7),col)
+				canvas.draw_rect(Rect2(4,-1,3,3),Color.SILVER)
+				canvas.draw_rect(Rect2(-4,-6,5,2),Color.ORANGE)
+			ItemType.QUARZ, ItemType.DIAMANT:
+				canvas.draw_colored_polygon([Vector2(-6,-1),Vector2(-3,-5),Vector2(3,-5),Vector2(6,-1),Vector2(0,6)],col)
+				canvas.draw_line(Vector2(-5,-1),Vector2(5,-1),Color.WHITE,1.4)
+				canvas.draw_line(Vector2(3,-4),Vector2(0,5),dark,1.5)
+			ItemType.KUPFERDRAHT, ItemType.STAHLROHR:
+				for x in range(-4,5,2):
+					canvas.draw_line(Vector2(x,-4),Vector2(x,4),col if x%4 else dark,2)
+				canvas.draw_circle(Vector2(4,0),4,col)
+				canvas.draw_circle(Vector2(4,0),2,dark)
+			ItemType.ZAHNRAD:
+				for i in 4:
+					var v := Vector2.RIGHT.rotated(i*PI/4)*6
+					canvas.draw_line(-v,v,col,2.5)
+				canvas.draw_circle(Vector2.ZERO,4,col)
+				canvas.draw_circle(Vector2.ZERO,2,dark)
+			ItemType.GLAS, ItemType.SILIZIUM:
+				canvas.draw_rect(Rect2(-5,-5,10,10),col)
+				canvas.draw_line(Vector2(-4,2),Vector2(2,-4),Color.WHITE,1.5)
+			_:
+				var h := 5 if kind <= ItemType.HOLZKOHLE else 3
+				canvas.draw_colored_polygon([Vector2(-6,1),Vector2(-3,-h),Vector2(3,-h),Vector2(6,1),Vector2(4,4),Vector2(-5,4)],dark)
+				canvas.draw_colored_polygon([Vector2(-6,1),Vector2(-3,-h),Vector2(3,-h),Vector2(6,1)],col)
+				canvas.draw_line(Vector2(-3,-h),Vector2(2,-h),col.lightened(0.6),1.5)
+		return
 	match kind:
 		ItemType.SAND, ItemType.SCHNEE:
 			var tint := Color("#f3cc78") if kind == ItemType.SAND else Color("#e0f4ff")

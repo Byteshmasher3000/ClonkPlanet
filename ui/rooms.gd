@@ -11,8 +11,8 @@ const TYPES := {
 }
 const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
-const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y]
-const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C]
+const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_R]
+const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY_F7, KEY_F8, KEY_KP_1, KEY_KP_2, KEY_KP_3]
 var gear_rows: Array[Button] = []
 var exchange := HBoxContainer.new()
 var deposits := []
@@ -132,7 +132,13 @@ func _ready():
 	plan.add_theme_constant_override("separation",12)
 	expansion_panel.add_child(plan)
 	for line in [expansion_title,effects,price]:
-		plan.add_child(line)
+		if line == effects:
+			var details_scroll := ScrollContainer.new()
+			details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			plan.add_child(details_scroll)
+			details_scroll.add_child(effects)
+		else:
+			plan.add_child(line)
 		line.add_theme_font_size_override("font_size",19 if line == expansion_title else 15)
 	expansion_title.add_theme_color_override("font_color",hud.GOLD)
 	effects.add_theme_constant_override("line_spacing",6)
@@ -702,6 +708,8 @@ func enter():
 	interior.visible = target.is_in_group("town_houses")
 	interior.queue_redraw()
 	title.text = target.caption() if interior.visible or target.is_in_group("locals") else (target.NAMES[target.model] if kind == "factories" else TYPES[kind])
+	if kind == "coal_power_plants" and target.generator:
+		title.text = "Treibstoffgenerator"
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if kind == "council" else Control.SIZE_SHRINK_BEGIN
@@ -751,7 +759,7 @@ func enter():
 			for i in target.RECIPES[target.model].size():
 				var recipe = target.RECIPES[target.model][i]
 				var key = MAKE_KEYS[i]
-				option(key, ITEMS[recipe.output] + "\n" + recipe.label, target.start_production.bind(i))
+				option(key, str(recipe.amount) + " × " + ITEMS[recipe.output] + "\n" + recipe.label, target.start_production.bind(i))
 				var row: Button = keys[key]
 				row.custom_minimum_size = Vector2(220, 58)
 				row.add_theme_font_size_override("font_size", 14)
@@ -759,6 +767,7 @@ func enter():
 				option(TAKE_KEYS[i], ITEMS[recipe.output], target.take.bind(i))
 			keys[KEY_M] = factory_auto
 			option(KEY_F4,"Kette",target.cycle_chain)
+			keys[KEY_F4].visible = target.model != target.REFINERY
 		"workshops":
 			for i in 3:
 				option([KEY_U, KEY_I, KEY_O][i], ["2 Bretter · 1 Holz", "2 Ziegel · 2 Erde", "1 Goldbarren · 2 Gold"][i], target.start_production.bind(i))
@@ -781,7 +790,7 @@ func enter():
 			option(KEY_F4, "Modus", target.switch_mode)
 			option(KEY_F10, "Pumpe", target.toggle_pump)
 		"coal_power_plants":
-			option(KEY_F, "Kohle nachlegen", target.supply_coal)
+			option(KEY_F, ITEMS[target.fuel_item()] + " nachlegen", target.supply_coal)
 	if target.is_in_group("devices"):
 		option(KEY_E, "Einpacken", pack_device)
 	if manager.building_states.has(target):
@@ -962,7 +971,7 @@ func create_exchange(depot):
 			if side == 0:
 				deposits.append(row)
 			else:
-				keys[STOCK_KEYS[i]] = row
+				keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i] = row
 	option(KEY_F, "Einlagern", deposit_first.bind(depot))
 
 
@@ -1048,10 +1057,11 @@ func refresh_expansion(b):
 					text += " → %.2f" % (b.job_duration(i,next)/boost)
 				text = text.replace(".",",") + " s   ·   %d E" % recipe.demand
 			lines.append(text)
-		lines.append("Forschung %d   ·   %s" % [tech.level, "Automatik ab Stufe 4" if tech.level < 4 else ("Automatik aktivierbar" if tech.level == 4 else "Automatik und +50 % mit Strom")])
+		lines.append("Forschung %d   ·   %s" % [tech.level, "Automatik ab Stufe 4" if tech.level < 4 else ("Automatik aktivierbar" if tech.level < 7 else "Automatik und +50 % mit Strom")])
 		if b.production_active and not maximum:
 			lines.append("Das neue Tempo gilt ab dem nächsten Auftrag.")
 	effects.text = "\n".join(lines)
+	effects.get_parent().custom_minimum_size.y = minf(effects.get_minimum_size().y, maxf(110,get_viewport().get_visible_rect().size.y-245))
 	confirm_upgrade.visible = not maximum
 	price.visible = not maximum
 	if maximum:
@@ -1147,7 +1157,7 @@ func _process(_delta):
 		elif target and target.is_in_group("locals"):
 			door.text = Bindings.caption(KEY_W)+" · "+target.caption()
 		elif target:
-			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind in ["factories","settlements"] else TYPES[kind]) + (" bedienen" if target.is_in_group("devices") else " betreten")
+			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind in ["factories","settlements"] else ("Treibstoffgenerator" if kind == "coal_power_plants" and target.generator else TYPES[kind])) + (" bedienen" if target.is_in_group("devices") else " betreten")
 		return
 	var b = player.inside
 	if not is_instance_valid(b) or b.is_queued_for_deletion() or player.is_dead:
@@ -1220,19 +1230,20 @@ func refresh(b):
 				row.visible = amount > 0
 				row.text = "    %s  × %d" % [ITEMS[i], amount]
 				row.disabled = count >= b.CAPACITY
-				var stock = keys[STOCK_KEYS[i]]
+				var stock = keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i]
 				var available = supply.count(i)
 				stock.visible = available > 0
 				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), available]
-				stock.tooltip_text = Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen"
+				stock.tooltip_text = (Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen") if i < STOCK_KEYS.size() else "Entnehmen"
 				if supply.unlimited:
 					stock.text = "    %s  ∞" % ITEMS[i]
 				stock.disabled = (b.get_stock(i) == 0 and not supply.unlimited) or player.slot_for(i) < 0
 		"hydro":
-			status.text = "%d / %d E · Wasser am Rad rechts erforderlich" % [b.current_power, 120 if builder.world.research.level >= 5 else 80]
+			status.text = "%d / %d E · Wasser am Rad rechts erforderlich" % [b.current_power, 120 if builder.world.research.level >= 6 else 80]
 		"factories":
 			keys[KEY_F4].disabled = builder.world.research.level < 4
 			keys[KEY_M].disabled = keys[KEY_F4].disabled
+			keys[KEY_F4].disabled = keys[KEY_F4].disabled or b.model == b.REFINERY
 			keys[KEY_F4].text = "F4 · Kette: " + b.CHAINS[b.chain]
 			keys[KEY_M].text = Bindings.caption(KEY_M) + " · Auto: " + ("Aus" if b.auto_job < 0 else ITEMS[b.RECIPES[b.model][b.auto_job].output])
 			if builder.world.research.level < 4:
@@ -1242,8 +1253,10 @@ func refresh(b):
 			if b.production_active:
 				var product = ITEMS[b.RECIPES[b.model][b.job].output]
 				status.text = "%s · %d %% · %d E · %s" % [product, 100 * b.get_progress(), b.get_power_demand(), "In Arbeit" if b.production_powered else "Handbetrieb"]
+			elif b.model == b.REFINERY:
+				status.text += "\nÖl im Umkreis von 200 px · %d (offene Tanks)" % b.oil_available()
 			elif b.model == b.SMITHY:
-				status.text += "\nWerkzeug = Hammer   ·   Bauteil = Zahnrad (Stufe 3)"
+				status.text += "\nWerkzeug = Hammer   ·   Zahnräder ab Stufe 3"
 			status.text = "Tempo %d %% · " % (100*b.speed(b.level)) + status.text
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
@@ -1284,9 +1297,9 @@ func refresh(b):
 			status.text = "%s   ·   %d E   ·   max. %d px" % [b.message_text if b.message_timer > 0 else b.status_text, b.requested_power, b.MAX_HOSE_LENGTH]
 			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else Bindings.caption(KEY_U) + " wechselt die Flüssigkeit · F4 bewässert")
 		"coal_power_plants":
-			status.text = "%d E   ·   Kohle %d / %d   ·   %d s Restzeit" % [b.current_power, b.stored_coal, b.CAPACITY, b.burn_remaining]
-			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(6)
-			keys[KEY_F].disabled = player.count_items(6) == 0 or b.stored_coal >= b.CAPACITY
+			status.text = "%d E   ·   %s %d / %d   ·   %d s Restzeit" % [b.current_power, ITEMS[b.fuel_item()], b.stored_coal, b.CAPACITY, b.burn_remaining]
+			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(b.fuel_item())
+			keys[KEY_F].disabled = player.count_items(b.fuel_item()) == 0 or b.stored_coal >= b.CAPACITY
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)
 			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, b.CAPACITY, state.charge_power, state.discharge_power]

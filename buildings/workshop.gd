@@ -91,7 +91,7 @@ func _process(delta):
 			finish_production()
 	# Ruhende Betriebe nur bei Zustandswechseln neu zeichnen.
 	var running := production_powered or hand_operation()
-	var visual_state := int(production_active) + 2*int(running) + 4*int(world.research.level >= 5)
+	var visual_state := int(production_active) + 2*int(running) + 4*int(world.research.level >= 7)
 	refresh_visuals(running, visual_state != last_visual_state)
 	last_visual_state = visual_state
 

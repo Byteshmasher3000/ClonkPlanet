@@ -4,7 +4,7 @@ enum BuildingType {
 	LAGERHAUS,
 	WERKSTATT,
 	KOHLEKRAFTWERK,
-	# 3 und 4 waren in alten Spielständen Batterie und Pumpe.
+	RAFFINERIE, GENERATOR,
 	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
 }
 
@@ -17,16 +17,18 @@ const DEVICES = {
 	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
 }
 const PLANS = {
+	BuildingType.RAFFINERIE: ["Raffinerie", {Item.ItemType.STAHL:4, Item.ItemType.BETON:3, Item.ItemType.STAHLROHR:2}],
+	BuildingType.GENERATOR: ["Treibstoffgenerator", {Item.ItemType.ELEKTROMOTOR:1, Item.ItemType.STAHL:3, Item.ItemType.KUPFERDRAHT:4}],
 	BuildingType.DYNAMIT: ["Dynamit · 5 s", {22:1, 2:1}],
 	BuildingType.FERNLADUNG: ["Fernladung · Punkt", {22:1, 12:1}],
 	BuildingType.SPRINKLER: ["Sprinkler", {10:2, 12:1}],
 	BuildingType.BAGGER: ["Bagger", {10:4, 12:2, 6:1}],
 	BuildingType.RADLADER: ["Radlader", {10:3, 12:1, 6:1}],
-	BuildingType.BOHRER: ["Tunnelbohrer", {10:6, 12:3, 6:1}],
+	BuildingType.BOHRER: ["Tunnelbohrer", {Item.ItemType.STAHL:4, Item.ItemType.ZAHNRAD:3, 6:1}],
 	BuildingType.DAMPFLOK: ["Dampflok + 2 Wagen", {10:6, 3:6, 6:1}],
 	BuildingType.LUFTSCHIFF: ["Luftschiff", {3:5, 12:3, 6:1}],
 	BuildingType.BALLON: ["Heißluftballon", {3:3, 2:4, 6:1}],
-	BuildingType.UBOOT: ["U-Boot", {10:5, 12:2, 6:1}],
+	BuildingType.UBOOT: ["U-Boot", {Item.ItemType.STAHL:3, Item.ItemType.GLAS:2, Item.ItemType.STAHLROHR:2, 6:1}],
 	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
 	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
 	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
@@ -65,7 +67,8 @@ func required_level(id: int) -> int:
 	match id:
 		BuildingType.DYNAMIT: return 2
 		BuildingType.SPRINKLER: return 3
-		BuildingType.BOHRER, BuildingType.UBOOT: return 5
+		BuildingType.GENERATOR: return 6
+		BuildingType.RAFFINERIE, BuildingType.BOHRER, BuildingType.UBOOT: return 5
 		BuildingType.BALLON: return 3
 		BuildingType.WINDRAD, BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
 			return 1
@@ -262,7 +265,7 @@ func get_half_width() -> int:
 		BuildingType.WERKSTATT:
 			return 45
 
-		BuildingType.KOHLEKRAFTWERK:
+		BuildingType.KOHLEKRAFTWERK, BuildingType.GENERATOR:
 			# Entspricht world.spawn_coal_power_plant().
 			return 48
 
@@ -627,6 +630,13 @@ func place_building():
 		BuildingType.WERKSTATT:
 			building = world.spawn_workshop(preview_x)
 
+		BuildingType.RAFFINERIE:
+			building = preload("res://buildings/factory.tscn").instantiate()
+			building.model = building.REFINERY
+		BuildingType.GENERATOR:
+			building = world.spawn_coal_power_plant(preview_x)
+			if building:
+				building.generator = true
 		BuildingType.KOHLEKRAFTWERK:
 			building = world.spawn_coal_power_plant(preview_x)
 
@@ -689,7 +699,7 @@ func _draw():
 		var area := Rect2(pos-Vector2(half_width,h),Vector2(2*half_width,h))
 		draw_rect(area,preview_color)
 		draw_rect(area,outline_color,false)
-	elif selected_building == BuildingType.KOHLEKRAFTWERK:
+	elif selected_building in [BuildingType.KOHLEKRAFTWERK, BuildingType.GENERATOR]:
 		draw_coal_preview(pos, preview_color, outline_color)
 	elif selected_building == BuildingType.WINDRAD:
 		draw_colored_polygon(PackedVector2Array([pos+Vector2(-15,0),pos+Vector2(-9,-60),pos+Vector2(0,-76),pos+Vector2(9,-60),pos+Vector2(15,0)]),preview_color)
@@ -767,7 +777,7 @@ func _draw():
 	if selected_building == BuildingType.WASSERKRAFT:
 		draw_arc(pos + Vector2(49, 0), 17, 0, TAU, 32, outline_color)
 
-	if selected_building == BuildingType.KOHLEKRAFTWERK:
+	if selected_building in [BuildingType.KOHLEKRAFTWERK, BuildingType.GENERATOR]:
 		info_pos.y -= 9.0
 
 	if not preload("res://ui/building_display.gd").place(self, Rect2(info_pos + Vector2(-panel_half_width, -123), Vector2(panel_half_width * 2, 55)), pos):

@@ -2,6 +2,12 @@ extends VBoxContainer
 
 const G = preload("res://gameplay/item.gd").ItemType
 const INFO = {
+	G.LEHM: "Im Schmelzofen wird daraus die doppelte Menge Ziegel.",
+	G.KALKSTEIN: "Mit Kohle zu Zement brennen und in der Schmiede Beton mischen.",
+	G.ZINNERZ: "Zinnbarren und Kupferbarren ergeben in der Schmiede Bronze.",
+	G.QUARZ: "Ab Stufe 6 mit Holzkohle zu Silizium schmelzen.",
+	G.BAUXIT: "Ab Stufe 5 im Schmelzofen zu Aluminium verarbeiten.",
+	G.DIAMANT: "Für Hochtechnologie brauchst du zwei Diamanten.",
 	G.STEIN: "Baustoff für die ersten Gebäude.",
 	G.HOLZ: "Im Sägewerk entstehen daraus Bretter.",
 	G.ERDE: "Damit kannst du Lücken im Gelände füllen.",

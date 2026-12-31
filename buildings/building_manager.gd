@@ -201,7 +201,9 @@ func plan_id(node) -> int:
 			return Plan.LADESTATION
 		return Plan.AUFZUG + node.mode
 	if node.is_in_group("factories"):
-		return Plan.OFEN + node.model
+		return Plan.RAFFINERIE if node.model == node.REFINERY else Plan.OFEN + node.model
+	if node.is_in_group("coal_power_plants") and node.generator:
+		return Plan.GENERATOR
 	for group in GROUP_PLAN:
 		if node.is_in_group(group):
 			return GROUP_PLAN[group]
@@ -503,15 +505,12 @@ func destroy_building(building: Node2D, manual := false):
 	elif is_coal_plant:
 
 		for i in range(building.stored_coal):
-			spawn_salvage(6, origin)
+			spawn_salvage(building.fuel_item(), origin)
 
-		# Baukosten: 6 Stein, 6 Ziegel, 2 Goldbarren.
-		# Die Haelfte davon wird als Bergungsmaterial zurueckgegeben.
-		for i in range(3):
-			spawn_salvage(0, origin)
-			spawn_salvage(4, origin)
-
-		spawn_salvage(5, origin)
+		var cost: Dictionary = build_manager.PLANS[plan_id(building)][1]
+		for id in cost:
+			for i in range(int(cost[id]/2)):
+				spawn_salvage(id,origin)
 
 	# Batterie: ein Teil der Baumaterialien bleibt erhalten.
 	# Gespeicherte Energie geht beim Einsturz verloren.

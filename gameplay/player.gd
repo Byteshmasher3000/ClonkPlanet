@@ -279,6 +279,7 @@ var gold_buffer := 0
 var iron_buffer := 0
 var silber_buffer := 0
 var kupfer_buffer := 0
+var ore_pixels: Array[int] = [0,0,0,0,0,0]
 var schwefel_buffer := 0
 const ITEM_IRON = preload("res://gameplay/item.gd").ItemType.EISEN
 var coal_buffer := 0
@@ -672,7 +673,7 @@ func swing_at(delta: float, pointer: Vector2):
 	if precise:
 		active_radius = PRECISION_RADIUS
 	var interval: float = [SHOVEL_INTERVAL, PICKAXE_INTERVAL, 0.45][selected_slot]
-	if world.research.level >= 5 and selected_slot == 1:
+	if world.research.level >= 7 and selected_slot == 1:
 		interval *= 0.4
 	elif world.research.level >= 2:
 		interval *= 0.8
@@ -696,11 +697,11 @@ func swing_at(delta: float, pointer: Vector2):
 
 	var allowed_materials: Array = []
 	if selected_slot == 0:
-		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE]
+		allowed_materials = [terrain.MaterialType.ERDE, terrain.MaterialType.GRAS, terrain.MaterialType.SAND, terrain.MaterialType.SCHNEE, terrain.MaterialType.LEHM]
 	else:
 		allowed_materials = [terrain.MaterialType.STEIN, terrain.MaterialType.GOLD,
 			terrain.MaterialType.ZIEGEL, terrain.MaterialType.KOHLE, terrain.MaterialType.EISEN, terrain.MaterialType.EIS,
-			terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL]
+			terrain.MaterialType.SILBER, terrain.MaterialType.KUPFER, terrain.MaterialType.SCHWEFEL,terrain.MaterialType.LEHM,terrain.MaterialType.KALKSTEIN,terrain.MaterialType.ZINNERZ,terrain.MaterialType.QUARZ,terrain.MaterialType.BAUXIT,terrain.MaterialType.DIAMANT]
 	var removed: Dictionary
 	if tunneling:
 		removed = terrain.cut_tunnel(cut, allowed_materials)
@@ -733,7 +734,7 @@ func swing_at(delta: float, pointer: Vector2):
 		terrain.MaterialType.ZIEGEL: Color("#d37551"), terrain.MaterialType.KOHLE: Color("#454353")
 	}
 	var soil := int(removed.get(terrain.MaterialType.ERDE, 0)) + int(removed.get(terrain.MaterialType.GRAS, 0))
-	impact_effect(colors[material_id], material_id == terrain.MaterialType.GOLD,
+	impact_effect(colors.get(material_id, terrain.material_base_color(material_id,0,0)), material_id == terrain.MaterialType.GOLD,
 		removed.has(terrain.MaterialType.GRAS), soil)
 	var team = world.get_node("Player") if partner else self
 	team.credit_mining(soil,removed,self)
@@ -744,6 +745,8 @@ func credit_mining(soil: int, removed: Dictionary, miner):
 	sand_buffer += int(removed.get(terrain.MaterialType.SAND, 0))
 	snow_buffer += int(removed.get(terrain.MaterialType.SCHNEE, 0)) + int(removed.get(terrain.MaterialType.EIS, 0))
 
+	for i in ore_pixels.size():
+		ore_pixels[i] += int(removed.get(terrain.MaterialType.LEHM+i,0))
 	# Rohstoffe zwischenspeichern
 	silber_buffer += int(removed.get(terrain.MaterialType.SILBER, 0))
 	kupfer_buffer += int(removed.get(terrain.MaterialType.KUPFER, 0))
@@ -949,7 +952,7 @@ func _draw():
 func draw_tool(hand: Vector2):
 	var head := Color("#efb479") if world.research.level == 1 else Color("#BFC3C9")
 	var tool_end = hand + Vector2(9, -9)
-	if selected_slot == 1 and world.research.level == 5:
+	if selected_slot == 1 and world.research.level == 7:
 		draw_line(hand, tool_end, Color("#374757"), 6)
 		draw_line(hand + Vector2(1,-1), tool_end, Color("#efb542"), 4)
 		draw_line(tool_end, tool_end + Vector2(5,-5), head, 2)
@@ -1120,6 +1123,9 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 
 
 func create_mined_items():
+	for i in ore_pixels.size():
+		while ore_pixels[i] >= PIXELS_PER_ITEM and spawn_mined_item(Goods.LEHM+i):
+			ore_pixels[i] -= PIXELS_PER_ITEM
 	while sand_buffer >= EARTH_PIXELS and spawn_mined_item(Goods.SAND):
 		sand_buffer -= EARTH_PIXELS
 	while snow_buffer >= EARTH_PIXELS and spawn_mined_item(Goods.SCHNEE):

@@ -2,17 +2,36 @@ extends "res://buildings/workshop.gd"
 
 const Goods = preload("res://gameplay/item.gd").ItemType
 const SMITHY := 2
-const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede"]
+const REFINERY := 3
+const OIL_RANGE := 200.0
+const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie"]
 const RECIPES = [
 	[{label="2 Eisen + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0},
 	 {label="1 Eisenbarren + 1 Kohle", inputs={10:1, 6:1}, output=17, amount=1, seconds=5.0, demand=40.0},
 	 {label="2 Kupfer + 1 Kohle", inputs={21:2,6:1}, output=Goods.KUPFERBARREN, amount=1, seconds=5.0, demand=35.0},
 	 {label="2 Silber + 1 Kohle", inputs={20:2,6:1}, output=Goods.SILBERBARREN, amount=1, seconds=7.0, demand=45.0},
-	 {label="2 Gold + 1 Kohle", inputs={1:2,6:1}, output=Goods.GOLDBARREN, amount=1, seconds=6.0, demand=40.0}],
+	 {label="2 Gold + 1 Kohle", inputs={1:2,6:1}, output=Goods.GOLDBARREN, amount=1, seconds=6.0, demand=40.0},
+	 {label="2 Holz", inputs={2:2}, output=Goods.HOLZKOHLE, amount=2, seconds=3.0, demand=25.0, tier=1},
+	 {label="1 Lehm", inputs={25:1}, output=Goods.ZIEGEL, amount=2, seconds=3.0, demand=25.0, tier=1},
+	 {label="2 Zinn + 1 Kohle", inputs={6:1,27:2}, output=Goods.ZINNBARREN, amount=1, seconds=4.0, demand=30.0, tier=2},
+	 {label="2 Sand + 1 Holzkohle", inputs={15:2,31:1}, output=Goods.GLAS, amount=2, seconds=5.0, demand=35.0, tier=3},
+	 {label="2 Kalkstein + 1 Kohle", inputs={6:1,26:2}, output=Goods.ZEMENT, amount=2, seconds=5.0, demand=35.0, tier=3},
+	 {label="1 Eisenbarren + 1 Holzkohle", inputs={10:1,31:1}, output=Goods.STAHL, amount=1, seconds=6.0, demand=40.0, tier=4},
+	 {label="2 Bauxit + 1 Kohle", inputs={6:1,29:2}, output=Goods.ALUMINIUM, amount=1, seconds=7.0, demand=45.0, tier=5},
+	 {label="2 Quarz + 1 Holzkohle", inputs={28:2,31:1}, output=Goods.SILIZIUM, amount=1, seconds=8.0, demand=50.0, tier=6}],
 	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0},
 	 {label="2 Bretter + 1 Bauteil", inputs={3:2, 12:1}, output=14, amount=1, seconds=5.0, demand=40.0}],
 	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
-	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0}]
+	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0},
+	 {label="1 Kupfer- + 1 Zinnbarren", inputs={24:1,32:1}, output=Goods.BRONZE, amount=2, seconds=4.0, demand=30.0, tier=2},
+	 {label="1 Eisenbarren", inputs={10:1}, output=Goods.ZAHNRAD, amount=2, seconds=5.0, demand=35.0, tier=3},
+	 {label="1 Zement + 1 Sand + 1 Stein", inputs={0:1,15:1,37:1}, output=Goods.BETON, amount=2, seconds=6.0, demand=40.0, tier=4},
+	 {label="1 Kupferbarren", inputs={24:1}, output=Goods.KUPFERDRAHT, amount=4, seconds=7.0, demand=45.0, tier=5},
+	 {label="1 Stahl", inputs={34:1}, output=Goods.STAHLROHR, amount=2, seconds=7.0, demand=45.0, tier=5},
+	 {label="1 Stahl, 2 Draht, 1 Gummi", inputs={Goods.STAHL:1,Goods.KUPFERDRAHT:2,Goods.GUMMI:1}, output=Goods.ELEKTROMOTOR, amount=1, seconds=8.0, demand=55.0, tier=5}],
+	[{label="30 Öl aus Tank", inputs={}, oil=30, output=Goods.TREIBSTOFF, amount=2, seconds=5.0, demand=45.0, tier=5},
+	 {label="20 Öl aus Tank", inputs={}, oil=20, output=Goods.KUNSTSTOFF, amount=2, seconds=6.0, demand=50.0, tier=5},
+	 {label="1 Kunststoff, 1 Schwefel", inputs={Goods.KUNSTSTOFF:1,Goods.SCHWEFEL:1}, output=Goods.GUMMI, amount=2, seconds=5.0, demand=40.0, tier=5}]
 ]
 @onready var facade := Node2D.new()
 @onready var blade := Node2D.new()
@@ -42,7 +61,42 @@ var retry := 0.0
 var stock := [0, 0]
 
 
+func oil_tanks() -> Array:
+	var tanks := []
+	for tank in get_tree().get_nodes_in_group("fluid_stations"):
+		if not tank.is_queued_for_deletion() and tank.kind == 2 and tank.valves & 1 and global_position.distance_to(tank.global_position) <= OIL_RANGE:
+			tanks.append(tank)
+	return tanks
+
+func oil_available() -> int:
+	var total := 0
+	for tank in oil_tanks():
+		total += tank.amount
+	return total
+
+# Erst beide Vorräte prüfen, dann genau einmal pro Produktionsstart abbuchen.
+func try_job(index: int, supply):
+	var recipe: Dictionary = RECIPES[model][index]
+	var oil: int = 0 if supply.unlimited else recipe.get("oil",0)
+	if oil > 0 and oil_available() < oil:
+		status_text = "Öl fehlt · Tank öffnen oder befüllen"
+		return
+	if not supply.consume(recipe.inputs):
+		status_text = "Material fehlt" if supply.use_inventory else "Zutaten im Lager fehlen"
+		return
+	if oil > 0:
+		for tank in oil_tanks():
+			var used := mini(oil,tank.amount)
+			tank.amount -= used
+			tank.queue_redraw()
+			oil -= used
+			if oil == 0:
+				break
+	begin_job(index)
+
 func cycle_chain():
+	if model == REFINERY:
+		return
 	if world.research.level < 4:
 		return
 	chain = (chain + 1) % CHAINS.size()
@@ -73,22 +127,24 @@ func cycle_auto():
 		return
 	chain = 0
 	auto_job = (auto_job + 2) % (RECIPES[model].size() + 1) - 1
+	while auto_job >= 0 and recipe_level(model,auto_job) > world.research.level:
+		auto_job = (auto_job + 2) % (RECIPES[model].size() + 1) - 1
 	retry = 0.0
 	if not production_active:
 		status_text = "Bereit"
 
 
 func powered_speed() -> float:
-	return 1.5 if world.research.level >= 5 else 1.0
+	return 1.5 if world.research.level >= 7 else 1.0
 
 func _process(delta):
-	super(delta * (powered_speed() if world.research.level >= 5 and power_manager.has_power(self) else 1.0))
+	super(delta * (powered_speed() if world.research.level >= 7 and power_manager.has_power(self) else 1.0))
 	if (auto_job < 0 and chain == 0) or production_active:
 		return
 	retry -= delta
 	if retry > 0:
 		return
-	retry = 0.15 if world.research.level >= 5 else 0.5
+	retry = 0.15 if world.research.level >= 7 else 0.5
 	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false)
 	for i in RECIPES[model].size():
 		for depot in supply.depots:
@@ -101,10 +157,10 @@ func _process(delta):
 	var next := chain_job(supply) if chain > 0 else auto_job
 	if next < 0:
 		status_text = "Vorrat erreicht"
-	elif supply.consume(RECIPES[model][next].inputs):
-		begin_job(next)
+	elif recipe_level(model,next) > world.research.level:
+		status_text = "Forschung fehlt"
 	else:
-		status_text = "Zutaten im Lager fehlen"
+		try_job(next,supply)
 
 
 func refresh_visuals(running: bool, changed: bool):
@@ -148,6 +204,8 @@ func get_power_demand() -> float:
 
 
 static func recipe_level(model_id: int, index: int) -> int:
+	if RECIPES[model_id][index].has("tier"):
+		return RECIPES[model_id][index].tier
 	match RECIPES[model_id][index].output:
 		Goods.EIMER: return 2
 		Goods.BAUTEIL: return 3
@@ -162,11 +220,7 @@ func start_production(index: int):
 		return
 	if production_active:
 		return
-	var recipe = RECIPES[model][index]
-	if not consume_recipe(recipe.inputs):
-		status_text = "Material fehlt"
-		return
-	begin_job(index)
+	try_job(index,preload("res://gameplay/materials.gd").new(player,global_position))
 
 
 static func speed(tier: int) -> float:
@@ -228,9 +282,16 @@ func _draw():
 		0: furnace(t,working)
 		1: sawmill(t,working)
 		2: forge(t,working)
+		REFINERY:
+			for x in [-22,0,22]:
+				box(x-4,-28,8,17,INK)
+				var h := 5.0 + 4.0*sin(t*3+x) if working else 2.0
+				box(x-2,-13-h,4,h,Color("#ffc354") if working else IRON)
+			if working:
+				smoke(-22,-71,t,true)
 	if level >= 2:
 		draw_machinery(t,working)
-	if world.research.level >= 5 and not overview:
+	if world.research.level >= 7 and not overview:
 		var arm := Vector2(26,-29)
 		var claw := arm + Vector2(-10,6+sin(t*5)*5)
 		draw_line(arm,claw,Color("#f4bc50"),3)
@@ -286,6 +347,21 @@ func wall_box(x: float,y: float,w: float,h: float,c: Color):
 	facade.draw_rect(Rect2(x,y,w,h),c)
 
 func draw_facade():
+	if model == REFINERY:
+		wall_box(-39,-6,78,6,INK)
+		for x in [-22,0,22]:
+			var h := 70 if x == -22 else (53 if x == 0 else 41)
+			wall_box(x-10,-h,20,h-6,INK)
+			wall_box(x-8,-h+2,16,h-9,IRON)
+			wall_box(x-6,-h+3,4,h-11,EDGE)
+			for y in range(-h+5,-6,14):
+				wall_box(x-10,y,20,3,Color("#e79b38"))
+			wall_box(x-5,-h-3,10,4,INK)
+		wall_box(-24,-40,49,5,INK)
+		wall_box(-24,-39,49,2,CUT)
+		wall_box(-37,-6,74,3,IRON)
+		draw_upgrades()
+		return
 	# Bei einer halben Bildschirmgröße verschwinden einzelne Nieten und Fugen.
 	if overview:
 		wall_box(-39,-6,78,6,IRON)

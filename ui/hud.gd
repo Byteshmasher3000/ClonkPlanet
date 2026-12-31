@@ -735,7 +735,7 @@ func draw_tool(panel: Panel, index: int) -> void:
 				Vector2(0,-18), Vector2(7,-14), Vector2(8,-5)]), steel)
 			panel.draw_circle(Vector2(0,14), 4, wood, false, 2, true)
 		1:
-			if tool_level == 5:
+			if tool_level >= 7:
 				panel.draw_rect(Rect2(-10,-9,20,13), GOLD)
 				panel.draw_rect(Rect2(-6,-6,9,4), SURFACE)
 				panel.draw_line(Vector2(10,-2), Vector2(20,-2), steel, 4)
@@ -761,7 +761,7 @@ func draw_tool(panel: Panel, index: int) -> void:
 
 func update_hotbar():
 	tool_level = get_parent().research.level
-	slots[1].get_node("Caption").text = "Bohrer" if tool_level == 5 else "Hacke"
+	slots[1].get_node("Caption").text = "Bohrer" if tool_level >= 7 else "Hacke"
 	selected_slot = player.selected_slot
 	for i in slots.size():
 		var active := i == selected_slot
