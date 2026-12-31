@@ -182,7 +182,7 @@ func _draw():
 
 
 static func draw_icon(canvas: CanvasItem, kind: int):
-	if kind >= ItemType.LEHM and kind <= ItemType.FROSTBLUME:
+	if kind >= ItemType.LEHM and kind <= ItemType.ENERGIEKRISTALL:
 		var col: Color = Catalog.DATA[kind].color
 		var dark := col.darkened(0.48)
 		match kind:

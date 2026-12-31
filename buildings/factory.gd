@@ -217,6 +217,10 @@ func _process(delta):
 		staff_job = -1
 		research_bonus = 0.0
 	if model == LAB:
+		var output: float = world.industry.lab_power(self)
+		if output > 0 and not power_manager.producers.has(self):
+			power_manager.register_producer(self,output,power_manager.consumers[self].network)
+		power_manager.set_production(self,output)
 		var active: bool = not world.research.queue.is_empty() and not production_active
 		if active != researching:
 			researching = active
@@ -311,6 +315,8 @@ static func speed(tier: int) -> float:
 
 func job_duration(index: int, tier: int) -> float:
 	var seconds: float = RECIPES[model][index].seconds / speed(tier)
+	if model == DRILL and world.research.has("miners"):
+		seconds /= 3.0 if world.research.has("hub") else 2.0
 	var home = preload("res://buildings/settlement.gd").nearest(self)
 	if home:
 		seconds /= 1.0 + 0.25 * minf(1.0,home.workforce[home.ENGINEER])
@@ -325,12 +331,31 @@ func begin_job(index: int):
 	refresh_power()
 
 
+# Nach Erschöpfung wählt der Roboter den knappsten verfügbaren Rohstoff.
+func next_deposit() -> int:
+	if not world.research.has("miners"):
+		return -1
+	survey_deposits()
+	var supply = preload("res://gameplay/materials.gd").new(player,global_position,false)
+	var choice := -1
+	var lowest := 2147483647
+	for index in RECIPES[DRILL].size():
+		var recipe: Dictionary = RECIPES[DRILL][index]
+		if recipe.tier > world.research.level or survey.get(recipe.mineral,0) < 1:
+			continue
+		var amount: int = supply.count(recipe.output)
+		if amount < lowest:
+			lowest = amount
+			choice = index
+	return choice
+
 func finish_production():
 	var recipe = RECIPES[model][job]
 	var product = preload("res://buildings/warehouse.gd").ITEM_NAMES[recipe.output]
 	if model == DRILL and not extract_ore(recipe.mineral):
 		production_active = false
-		auto_job = -1
+		if auto_job >= 0:
+			auto_job = next_deposit()
 		status_text = product + " · Vorkommen erschöpft"
 		refresh_power()
 		return

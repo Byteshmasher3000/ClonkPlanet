@@ -409,6 +409,8 @@ func update_light():
 	var conditions: String = ("Schneesturm" if weather == 2 else "Schnee") if snowing(x) else WEATHER[weather]
 	var event_name: String = events.EVENTS[events.hazard] if events.hazard else conditions
 	var text := "%02d:%02d · %s · %d °C\n%s · %s" % [int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
+	if get_parent().research.has("forecast"):
+		text += " · %d s" % ceili(remaining)
 	if caption.text != text:
 		caption.text = text
 

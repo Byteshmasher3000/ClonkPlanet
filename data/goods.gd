@@ -16,7 +16,8 @@ enum ItemType {
 	LEHM, KALKSTEIN, ZINNERZ, QUARZ, BAUXIT, DIAMANT, HOLZKOHLE, ZINNBARREN, BRONZE, STAHL, KUPFERDRAHT, GLAS, ZEMENT, BETON, ALUMINIUM, SILIZIUM, ZAHNRAD, STAHLROHR, TREIBSTOFF, KUNSTSTOFF, GUMMI, ELEKTROMOTOR,
 	LITHIUM, LITHIUMZELLE, LITHIUMAKKU, PLATINE, STEUERCHIP, COMPUTER, PAPIER, BASISPAKET, MECHANIKPAKET, INDUSTRIEPAKET, ELEKTROPAKET, TECHNIKPAKET, BIOPAKET,
 	BEEREN, GETREIDE, HEILKRAUT, LEUCHTPILZ, MEHL, BROT, PILZEINTOPF, MEDIZIN, LICHTKRISTALL, STERNKRISTALL, ELIXIER,
-	WOLLE, STOFF, WINTERKLEID, MILCH, KAESE, EI, OMELETT, HONIG, FISCH, RAEUCHERFISCH, PROVIANT, HAUT, LEDER, FLEISCH, BRATEN, FROSTBLUME
+	WOLLE, STOFF, WINTERKLEID, MILCH, KAESE, EI, OMELETT, HONIG, FISCH, RAEUCHERFISCH, PROVIANT, HAUT, LEDER, FLEISCH, BRATEN, FROSTBLUME,
+	TITAN, NICKEL, KOBALT, WOLFRAM, URAN, SELTENE_ERDEN, GRAPHIT, PLATIN, METEORITENERZ, ENERGIEKRISTALL
 }
 
 const GROUPS := ["Baustoffe","Erze","Metalle","Technik","Forschung","Natur","Nahrung","Ausrüstung"]
@@ -109,11 +110,21 @@ const DATA := {
 	ItemType.FLEISCH: {name="Wildfleisch", group="Nahrung", price=12, weight=0.5, color=Color("#e88672")},
 	ItemType.BRATEN: {name="Wildbraten", group="Nahrung", price=25, weight=0.5, color=Color("#b35737")},
 	ItemType.FROSTBLUME: {name="Frostblume", group="Natur", price=38, weight=0.5, color=Color("#9cecff")},
+	ItemType.TITAN: {name="Titan", group="Erze", price=46, weight=1.0, color=Color("#9edbeb")},
+	ItemType.NICKEL: {name="Nickel", group="Erze", price=32, weight=1.0, color=Color("#a8c199")},
+	ItemType.KOBALT: {name="Kobalt", group="Erze", price=40, weight=1.0, color=Color("#4172ed")},
+	ItemType.WOLFRAM: {name="Wolfram", group="Erze", price=58, weight=1.0, color=Color("#8991ac")},
+	ItemType.URAN: {name="Uran", group="Erze", price=98, weight=1.0, color=Color("#b7f03e")},
+	ItemType.SELTENE_ERDEN: {name="Seltene Erden", group="Erze", price=72, weight=1.0, color=Color("#ff9ec9")},
+	ItemType.GRAPHIT: {name="Graphit", group="Erze", price=25, weight=1.0, color=Color("#697078")},
+	ItemType.PLATIN: {name="Platin", group="Erze", price=120, weight=1.0, color=Color("#e4e4ff")},
+	ItemType.METEORITENERZ: {name="Meteoritenerz", group="Erze", price=195, weight=1.0, color=Color("#f38452")},
+	ItemType.ENERGIEKRISTALL: {name="Energiekristall", group="Erze", price=235, weight=1.0, color=Color("#52ffec")},
 }
-const CARGO_TYPES := [0,1,2,3,4,5,6,7,8,9,10,11,12,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,15,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86]
+const CARGO_TYPES := [0,1,2,3,4,5,6,7,8,9,10,11,12,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,15,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96]
 const POOLS := [[2,0,6,3,4,15,25,26,31,60,61,62,64,65,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86],[9,21,22,20,1,27,28,29,30,47],[10,24,23,5,11,12,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,48,49,50,51,52,53,54,55,56,57,58,59,63,66,67,68,69,70]]
 # Die Reihenfolge erhält die Tagespreise bei identischem Welt-Seed.
-const TRADE_ORDER := [2,0,6,7,15,8,3,4,9,21,22,20,1,10,24,23,5,11,12,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86]
+const TRADE_ORDER := [2,0,6,7,15,8,3,4,9,21,22,20,1,10,24,23,5,11,12,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96]
 
 static func names(ids: Array) -> Array:
 	var result := []

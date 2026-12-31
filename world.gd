@@ -22,6 +22,7 @@ var rules = preload("res://gameplay/game_modes.gd").new()
 var research = preload("res://gameplay/research.gd").new()
 var hazards = preload("res://gameplay/hazards.gd").new()
 var combat = preload("res://gameplay/combat.gd").new()
+var industry = preload("res://gameplay/future.gd").new()
 var reserve_worker
 
 
@@ -75,6 +76,7 @@ func _process(delta):
 
 func _ready():
 	research.configure(terrain.profile)
+	add_child(industry)
 	add_child(rules)
 	add_child(combat)
 	add_child(hazards)

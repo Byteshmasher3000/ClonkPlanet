@@ -11,8 +11,8 @@ const TYPES := {
 }
 static var ITEMS = preload("res://data/goods.gd").NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
-const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_KP_0]
-const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY_F7, KEY_F8, KEY_KP_1, KEY_KP_2, KEY_KP_3]
+const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_KP_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY_F7, KEY_F8, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_ADD, KEY_KP_SUBTRACT, KEY_KP_MULTIPLY, KEY_KP_DIVIDE]
 var gear_rows: Array[Button] = []
 const Catalog = preload("res://data/goods.gd")
 var room_search := LineEdit.new()
@@ -1390,7 +1390,7 @@ func refresh(b):
 			keys[KEY_F].disabled = player.count_items(b.fuel_item()) == 0 or b.stored_coal >= b.CAPACITY
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)
-			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, b.CAPACITY, state.charge_power, state.discharge_power]
+			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, state.capacity, state.charge_power, state.discharge_power]
 			if world.research.has("cells"):
 				status.text += "\nZelltechnik · maximal 120 E/s"
 		"wind_turbines":

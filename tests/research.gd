@@ -131,7 +131,7 @@ func run():
 	builder.selected_building = id
 	builder.update_preview(player.position)
 	assert(not builder.can_build and builder.status_text.contains("Stufe 3"))
-	for target in range(2, 8):
+	for target in range(2, 11):
 		if target in [3,5]:
 			for item in wind.COST[wind.level-1]:
 				assert(depot.change_stock(item,wind.COST[wind.level-1][item]))
@@ -181,12 +181,12 @@ func run():
 	legacy_depot.erase("industry_stock")
 	assert(Snapshot.valid_fields(depot,"warehouse",legacy_depot) and legacy_depot.industry_stock.size() == Goods.size()-Goods.LEHM)
 	var state = Snapshot.capture(world)
-	assert(state.research == 7 and Snapshot.validate(world, state))
+	assert(state.research == 10 and Snapshot.validate(world, state))
 	tech.level = 1
-	assert(Snapshot.restore(world,state) and tech.level == 7)
+	assert(Snapshot.restore(world,state) and tech.level == 10)
 	assert(get_tree().get_first_node_in_group("warehouses").get_stock(Goods.STAHLROHR) == 1)
 	assert(get_tree().get_first_node_in_group("wind_turbines").level == 3)
-	state.research = 8
+	state.research = 11
 	assert(not Snapshot.validate(world, state))
 	state.erase("research")
 	assert(Snapshot.restore(world,state) and tech.level == 4)

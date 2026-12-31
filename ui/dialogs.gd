@@ -213,7 +213,7 @@ func draw_research():
 func draw_projects(tech):
 	title.text = "Forschungszweige · %d / %d" % [tech.completed.size(),tech.PROJECTS.size()]
 	var labs := get_tree().get_nodes_in_group("labs").size()
-	hint.text = ("Forschungszentrum bauen · ab Stufe 2" if labs == 0 else "%d Labore · %s" % [labs, tech.summary()]) + "\nKlick bezahlt und plant ein. Nach dem Schließen läuft die Forschung weiter."
+	hint.text = ("Forschungszentrum bauen · ab Stufe 2" if labs == 0 and not tech.has("sat") else "%d Labore · %s" % [labs, tech.summary()]) + "\nGroßprojekte entstehen am Standort der Figur. Fertige Anlagen anklicken."
 	var supply = builder.Materials.new(hud.player,hud.player.global_position)
 	for id in tech.PROJECTS:
 		var p: Dictionary = tech.PROJECTS[id]
@@ -223,10 +223,13 @@ func draw_projects(tech):
 		var cost := PackedStringArray()
 		for item in p.cost:
 			cost.append("%s %d/%d" % [hud.rooms.ITEMS[item],supply.count(item),p.cost[item]])
-		var action := "Einplanen · %d s" % p.seconds
+		var action := ("Hier bauen · %d s" if p.has("site") else "Einplanen · %d s") % p.seconds
 		b.disabled = true
 		if tech.has(id):
-			action = "Erforscht"
+			action = "Gebaut" if p.has("site") else "Erforscht"
+			if builder.world.industry.ACTIONS.has(id):
+				action = builder.world.industry.ACTIONS[id]
+				b.disabled = false
 			b.add_theme_color_override("font_disabled_color",hud.MINT)
 		elif id in tech.queue:
 			action = "Auftrag %d" % (tech.queue.find(id)+1)
@@ -235,10 +238,12 @@ func draw_projects(tech):
 			action = "Ab Stufe %d" % p.tier
 		elif p.has("parent") and not tech.has(p.parent):
 			action = "Zuerst " + tech.PROJECTS[p.parent].title
+		elif not tech.site_requirement(hud.player,id).is_empty():
+			action = tech.site_requirement(hud.player,id)
 		elif not tech.exhibit_requirement(get_tree(),id).is_empty():
 			action = tech.exhibit_requirement(get_tree(),id)
-		elif labs == 0 or not supply.enough(p.cost):
-			action = "Labor fehlt" if labs == 0 else "Material fehlt"
+		elif (labs == 0 and not tech.has("sat")) or not supply.enough(p.cost):
+			action = "Labor fehlt" if labs == 0 and not tech.has("sat") else "Material fehlt"
 		else:
 			b.disabled = false
 		b.text = "%s\n%s\n%s" % [p.title,p.benefit,action]
@@ -246,7 +251,11 @@ func draw_projects(tech):
 			b.text += "\n" + " · ".join(cost)
 
 func order_project(id: String):
-	if researching and visible and builder.world.research.enqueue(hud.player,id):
+	if researching and visible and builder.world.research.has(id):
+		close()
+		hud.notification.text = builder.world.industry.activate(id)
+		hud.notification_time = 5.0
+	elif researching and visible and builder.world.research.enqueue(hud.player,id):
 		draw_research()
 
 func research(target: int):

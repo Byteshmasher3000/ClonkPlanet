@@ -37,7 +37,10 @@ func _exit_tree():
 func _process(_delta):
 	if is_instance_valid(power_manager) and power_manager.storages.has(self):
 		var boost := 2.0 if get_parent().research.has("cells") else 1.0
+		if get_parent().research.has("storage"):
+			boost *= 3.0
 		var data: Dictionary = power_manager.storages[self]
+		data.capacity = CAPACITY * (3.0 if get_parent().research.has("storage") else 1.0)
 		data.max_charge = MAX_CHARGE_POWER * boost
 		data.max_discharge = MAX_DISCHARGE_POWER * boost
 	queue_redraw()
@@ -52,7 +55,7 @@ func _draw():
 		if not state.is_empty():
 			stored = state["energy"]
 
-	var ratio := clampf(stored / CAPACITY, 0.0, 1.0)
+	var ratio := clampf(stored / (CAPACITY * (3.0 if get_parent().research.has("storage") else 1.0)), 0.0, 1.0)
 	var charge_color := Color("#4CAF50")
 
 	if ratio <= 0.15:

@@ -5,7 +5,7 @@ mit dem Renderer GL Compatibility.
 
 ## Forschung und Warensuche
 
-- **Ende → Baum** öffnet die sieben Forschungsstufen mit ihren Zweigen.
+- **Ende → Baum** öffnet die zehn Forschungsstufen mit ihren Zweigen.
   Folgeprojekte stehen rechts neben ihrem Vorgänger. Die Karte nennt auch
   die erforderliche Stufe. Der Mauszeiger zeigt Kosten und Wirkung.
   Ein Klick auf eine aktive Karte bezahlt die Stufe oder reiht das Projekt
@@ -168,6 +168,9 @@ Lagerhäusern. Die Forschung gilt für die ganze Welt. Für diese Version bitte 
 | 5 Industrie | 6 Stahl, 4 Glas, 4 Beton, 2 Industriepakete | Aluminium, Stahlrohre, Kupferdraht, Windrad III, Tunnelbohrer, U-Boot, Raffinerie und Elektromotor |
 | 6 Elektrotechnik | 4 Kupferdraht, 3 Stahlrohre, 2 Aluminium, 2 Elektromotoren, 2 Elektropakete | Elektronikfabrik, Treibstoffgenerator, Silizium und 50 % mehr Strom aus Kohle und Wasser |
 | 7 Hochtechnologie | 1 Computer, 2 Lithiumakkus, 2 Diamanten, 1 Technikpaket | Bohrmaschine auf Platz 2, Roboterarme und Projekt Tiefbohrung |
+| 8 Robotik | 3 Titan, 2 Nickel, 2 Kobalt, 2 Computer | Roboter, Drohnen, Solarenergie, Geothermie, erste Großprojekte |
+| 9 Zukunftstechnologie | 4 Wolfram, 3 Seltene Erden, 2 Platin, 2 Technikpakete | Kernkraft, Teleporter, Energiebarrieren, Wetterkontrolle |
+| 10 Raumfahrt | 5 Meteoritenerz, 3 Energiekristalle, 3 Computer, 3 Technikpakete | Fusion, Satelliten, Weltraumbahnhof, Weltkernbohrer und Terraforming |
 
 Neue Karten enthalten Lehm nahe der Oberfläche, Kalkstein und Zinnerz in mittleren
 Schichten, darunter Bauxit und Quarz. Diamanten liegen besonders tief. Lehm lässt
@@ -329,6 +332,41 @@ dem Fundament bis zum Kartenboden. Wähle eine verfügbare Rohstoffart, um den
 Dauerbetrieb zu starten. **M** beendet ihn nach dem laufenden Auftrag.
 Pro Einheit verschwinden 100 Pixel der gewählten Art. Die Ausgabe geht ins Lager.
 Fehlt Lagerplatz, wartet der Bohrer. Bei erschöpfter Ader stoppt er.
+Mit autonomen Bergbaurobotern wechselt er selbstständig zum förderbaren
+Rohstoff mit dem niedrigsten Lagerbestand.
+
+### Zukunftsindustrie und Großprojekte
+
+Die Spezialrezepte des Tiefbohrers brauchen **120 E** und jeweils 100 Pixel
+des Ausgangsmaterials. Der Vorrat wird zwischen allen Rezepten derselben Ader geteilt.
+
+| Ab Stufe | Ausgangsmaterial → Produkt |
+|---|---|
+| 7 | Stein → Titan, Eisen → Nickel, Kupfer → Kobalt, Kohle → Graphit |
+| 8 | Stein → Wolfram oder Uran, Quarz → Seltene Erden, Silber → Platin |
+| 9 | Stein → Meteoritenerz, Diamant → Energiekristall |
+
+Unter **Ende → Forschungszweige** bezahlst du die Baukosten und legst den
+Standort an der Figur fest. Halte mindestens 72 Pixel Abstand zu anderen
+Großprojekten. Jedes Projekt kann einmal pro Welt gebaut werden. Die Bauzeit
+beträgt 160 bis 200 Sekunden bei einfacher Laborleistung. Schließe das Menü,
+damit der Bau fortschreitet. Aktive Funktionen rufst du über dieselbe Karte auf.
+
+| Großprojekt | Bedienung und Wirkung |
+|---|---|
+| Staudamm | Speist 300 E am ersten Labor ein. Die Schleuse leitet Wasser von links nach rechts. |
+| Tiefenaufzug | Fährt von der Anlage bis y = 1150 und zurück. |
+| Unterwasserstadt | Unter Wasser bauen. Im Umkreis von 180 Pixeln regeneriert sich die Atemluft. |
+| Forschungsuniversität | Verdoppelt das Tempo der Projektwarteschlange. |
+| Robotikzentrum | Beschleunigt Bergbau, Warentransport und Reparaturen durch Roboter. |
+| Weltraumbahnhof | Nach Satellitenkommunikation. Eine Mission kostet 3 Treibstoff und liefert am Bahnhof 3 Meteoritenerz und 1 Energiekristall. |
+| Wetterkontrollstation | Nach Wetterstationen. Wechselt zwischen klarem Himmel, Regen und Gewitter. |
+| Weltkernbohrer | Nach Laserschneider. Öffnet eine Diamantkammer bei y = 6070 mit Rückfahrt. |
+
+Solarenergie, Geothermie, Kernkraft und Fusion speisen Strom über die Anschlüsse
+der Forschungszentren ein. Geothermie wirkt ab y = 750. Satellitenkommunikation
+hält die Warteschlange auch ohne Labor in Gang. Der Teleporter bringt dich zum
+Startpunkt. Terraforming legt in Blickrichtung eine Erdplattform an.
 
 ### Öl und Energie
 

@@ -563,6 +563,8 @@ func take_damage(amount: int):
 	if amount <= 0:
 		return
 
+	if world.research.has("barrier"):
+		amount = maxi(1,amount/2)
 	if world.research.regional(Worlds.KNIGHTS):
 		amount = maxi(1,roundi(amount*0.75))
 	health = maxi(0, health - amount)
@@ -719,7 +721,7 @@ func swing_at(delta: float, pointer: Vector2):
 		active_radius = PRECISION_RADIUS
 	var interval: float = [SHOVEL_INTERVAL, PICKAXE_INTERVAL, 0.45][selected_slot]
 	if world.research.level >= 7 and selected_slot == 1:
-		interval *= 0.4
+		interval *= 0.2 if world.research.has("laser") else 0.4
 	elif world.research.level >= 2:
 		interval *= 0.8
 	if selected_slot < 2:
@@ -999,7 +1001,7 @@ func _draw():
 func draw_tool(hand: Vector2):
 	var head := Color("#efb479") if world.research.level == 1 else Color("#BFC3C9")
 	var tool_end = hand + Vector2(9, -9)
-	if selected_slot == 1 and world.research.level == 7:
+	if selected_slot == 1 and world.research.level >= 7:
 		draw_line(hand, tool_end, Color("#374757"), 6)
 		draw_line(hand + Vector2(1,-1), tool_end, Color("#efb542"), 4)
 		draw_line(tool_end, tool_end + Vector2(5,-5), head, 2)
@@ -1307,7 +1309,7 @@ func update_water_state(delta: float, sealed_cabin := false):
 	if swimming != was_swimming and absf(velocity.y) > 25.0:
 		world.get_node("Water").splash(global_position + Vector2(0, -10), absf(velocity.y))
 	head_underwater = water_at_height(-21)
-	if head_underwater and not sealed_cabin:
+	if head_underwater and not sealed_cabin and not world.research.in_dome(global_position):
 		oxygen = maxf(0.0, oxygen - delta * (0.25 if world.combat.gear[4] else 1.0) * (0.5 if world.research.regional(Worlds.OCEAN) else 1.0))
 		if oxygen <= 0.0:
 			drowning_timer += delta

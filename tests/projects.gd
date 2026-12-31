@@ -107,7 +107,57 @@ func run():
 	world.add_child(battery)
 	battery._process(0.1)
 	assert(power.get_storage_state(battery).max_discharge == 120)
-	assert(Snapshot.restore(world,Snapshot.capture(world)))
+	var legacy = Snapshot.capture(world)
+	legacy.projects.erase("sites")
+	for record in legacy.objects:
+		match record.kind:
+			"warehouse": record.values.industry_stock.resize(62)
+			"cart": record.values.cargo.resize(81)
+			"factory":
+				if record.values.model == drill.DRILL:
+					record.values.stock.resize(13)
+	assert(Snapshot.restore(world,legacy))
 	assert(tech.has("deep") and get_tree().has_group("labs"))
+	depot = get_tree().get_first_node_in_group("warehouses")
+	assert(depot.get_stock(G.LITHIUM) == 1 and depot.get_stock(G.TITAN) == 0)
+	depot.level = 3
+	tech.level = 10
+	for id in ["solar","storage","miners","laser","sat","forecast","nuclear","fusion","haul","repair","tele","barrier","terra","geo","city","dam","lift","hub","port","climate","uni","core"]:
+		player.position = Vector2(700+tech.sites.size()*100,120)
+		if id == "city":
+			assert(not tech.enqueue(player,id))
+			assert($"../Water".add_water(int(player.position.x),108))
+		supply_project(id)
+		assert(tech.enqueue(player,id))
+		assert(not tech.enqueue(player,id))
+		tech.work(70,world)
+		if tech.PROJECTS[id].has("site"):
+			assert(not tech.has(id) and tech.valid(tech.snapshot()))
+			tech.work(200,world)
+		assert(tech.has(id))
+	assert(tech.sites.size() == 8 and tech.in_dome(tech.sites.city))
+	battery = get_tree().get_first_node_in_group("batteries")
+	battery._process(0.1)
+	assert(power.get_storage_state(battery).capacity == 3000)
+	lab = get_tree().get_first_node_in_group("labs")
+	lab._process(0.1)
+	assert(power.producers[lab].output >= 1140)
+	assert(depot.change_stock(G.TREIBSTOFF,3))
+	assert(world.industry.activate("port").contains("Orbitalmission"))
+	assert(depot.get_stock(G.TREIBSTOFF) == 0)
+	var weather = $"../Nature".weather
+	world.industry.activate("climate")
+	assert(weather != $"../Nature".weather)
+	assert(world.industry.activate("core").contains("Ankunft"))
+	assert(player.position.y > 6000)
+	assert(world.industry.activate("core").contains("Ankunft"))
+	assert(player.position == tech.sites.core)
+	for plant in get_tree().get_nodes_in_group("factories"):
+		if plant.model == plant.DRILL:
+			assert(plant.next_deposit() >= 0)
+	world.industry.queue_redraw()
+	var future = Snapshot.capture(world)
+	assert(Snapshot.restore(world,future))
+	assert(tech.sites.size() == 8 and tech.has("fusion"))
 	print("PASS projects")
 	get_tree().quit()

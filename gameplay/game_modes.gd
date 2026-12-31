@@ -45,9 +45,10 @@ func start(id: int):
 	restore({})
 	mode = id
 	if mode == SANDBOX:
-		world.research.level = 7
+		world.research.level = world.research.NAMES.size()
 		for project in world.research.PROJECTS:
-			world.research.completed[project] = true
+			if not world.research.PROJECTS[project].has("site"):
+				world.research.completed[project] = true
 		world.market.coins = 999999
 	elif mode == DEFENSE:
 		world.research.level = 2
