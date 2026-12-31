@@ -740,9 +740,9 @@ func enter():
 	market_tab.visible = kind == "markets"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if kind == "council" else Control.SIZE_SHRINK_BEGIN
 	grid.columns = 1 if kind in ["museums","markets","council"] else 2
-	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model == 0)
+	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model in [target.HOME,target.BLOCK,target.HALL])
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	town_hint.visible = kind == "settlements" and target.model == 0
+	town_hint.visible = kind == "settlements" and target.model in [target.HOME,target.BLOCK,target.HALL]
 	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else (212 if kind == "factories" else 252))
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
 	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else (296 if room_search.visible else 256)),125,max_height)) if scrollable else Vector2.ZERO

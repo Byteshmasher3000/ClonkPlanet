@@ -187,7 +187,7 @@ func plan_id(node) -> int:
 	if node.is_in_group("defenses"):
 		return Plan.WACHTURM + node.model
 	if node.is_in_group("settlements"):
-		return Plan.WOHNHAUS + node.model
+		return Plan.RATHAUS + node.model - node.HALL if node.model >= node.HALL else Plan.WOHNHAUS + node.model
 	if node.is_in_group("fluid_stations"):
 		return Plan.WASSERTANK + node.kind
 	if node.is_in_group("transport"):

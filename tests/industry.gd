@@ -40,7 +40,8 @@ func run():
 				assert(plant.stock[index] == recipe.amount)
 				assert(plant.take(index))
 				assert(world.get_node("Player").carried_item.item_type == recipe.output)
-			if recipe.has("tier"):
+			# Die beiden Barren werden für Sortierer und Belader benötigt.
+			if recipe.has("tier") and recipe.output not in [plant.Goods.KUPFERBARREN,plant.Goods.SILBERBARREN]:
 				assert(world.get_node("Player").consume_items(recipe.output,1))
 	# Bronze und Draht verbrauchen zuerst den Kupferbarren im Inventar.
 	depot.withdraw_item(world.get_node("Player").Goods.KUPFERBARREN)

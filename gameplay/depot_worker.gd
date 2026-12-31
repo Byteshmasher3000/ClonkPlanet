@@ -9,6 +9,11 @@ const ATLAS = preload("res://gameplay/miner.png")
 const REACH := 260
 @onready var depot = get_parent()
 @onready var ground = depot.get_parent().get_node("Terrain")
+var shift_task := 0
+var shift_until := 0.0
+var task: int:
+	get: return depot.assignment if depot.assignment or shift_until<=0 else shift_task
+var previous_task := 0
 var target
 var delay := 0.0
 var action := ""
@@ -31,15 +36,15 @@ func available(node) -> bool:
 	if not is_instance_valid(node) or node.is_queued_for_deletion():
 		return false
 	if node.is_in_group("trees"):
-		return depot.assignment == 1 and node.can_chop_at(node.global_position) and not node.burning
+		return task == 1 and node.can_chop_at(node.global_position) and not node.burning
 	if is_instance_valid(node.carrier) or node.pickup_timer > 0 or not node.grounded:
 		return false
-	if depot.assignment == 1:
+	if task == 1:
 		return node.item_type == 2
-	return depot.assignment == 3 and node.item_type in GOODS
+	return task == 3 and node.item_type in GOODS
 
 func find_job():
-	for group in (["items","trees"] if depot.assignment == 1 else ["items"]):
+	for group in (["items","trees"] if task == 1 else ["items"]):
 		var best := INF
 		for node in get_tree().get_nodes_in_group(group):
 			if blocked.has(node.get_instance_id()) or not available(node):
@@ -107,7 +112,11 @@ func mine_face() -> bool:
 	return false
 
 func _physics_process(delta):
-	visible = depot.assignment != 0 or depot.cargo >= 0
+	shift_until -= delta
+	if previous_task != task:
+		reset_target()
+		previous_task = task
+	visible = task != 0 or depot.cargo >= 0
 	if not visible or depot.is_queued_for_deletion() or depot.world.get_node("Coop").joining:
 		return
 	delay -= delta
@@ -131,13 +140,13 @@ func _physics_process(delta):
 				depot.cargo = -1
 				break
 		return
-	if depot.assignment != 2 and is_instance_valid(target) and absf(target.global_position.x - depot.global_position.x) > REACH:
+	if task != 2 and is_instance_valid(target) and absf(target.global_position.x - depot.global_position.x) > REACH:
 		target = null
 	if depot.get_total_stock() >= depot.CAPACITY:
 		action = "Lager voll"
 		delay = 1.0
 		return
-	if depot.assignment == 2:
+	if task == 2:
 		if absf(position.x) >= REACH:
 			scan_side = -signi(roundi(position.x))
 		if mine_face():
@@ -187,6 +196,6 @@ func _draw():
 	if depot.cargo >= 0:
 		draw_set_transform(Vector2(9*facing,-9))
 		preload("res://gameplay/item.gd").draw_icon(self,depot.cargo)
-	elif depot.assignment in [1,2]:
+	elif task in [1,2]:
 		draw_line(Vector2(5,-9),Vector2(12,-18),Color("#915632"),3)
 		draw_line(Vector2(8,-21),Vector2(16,-15),Color("#bcd8e4"),4)

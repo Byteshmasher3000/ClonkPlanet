@@ -207,7 +207,15 @@ func extract_ore(material: int) -> bool:
 	survey[material] = 0
 	return false
 
+var staff_job := -1
+var staff_time := 0.0
+var research_bonus := 0.0
+
 func _process(delta):
+	staff_time -= delta
+	if staff_time<=0:
+		staff_job = -1
+		research_bonus = 0.0
 	if model == LAB:
 		var active: bool = not world.research.queue.is_empty() and not production_active
 		if active != researching:
@@ -215,9 +223,9 @@ func _process(delta):
 			queue_redraw()
 			refresh_power()
 		if researching and not world.get_node("Coop").joining:
-			world.research.work(delta * (2.0 if power_manager.has_power(self) else 1.0),world)
+			world.research.work(delta * (1.0+research_bonus) * (2.0 if power_manager.has_power(self) else 1.0),world)
 	super(delta * (powered_speed() if power_manager.has_power(self) else 1.0))
-	if (auto_job < 0 and chain == 0) or production_active:
+	if (auto_job < 0 and chain == 0 and staff_job < 0) or production_active:
 		return
 	retry -= delta
 	if retry > 0:
@@ -232,7 +240,7 @@ func _process(delta):
 		if stock[i] > 0:
 			status_text = "Kein Lagerplatz"
 			return
-	var next := chain_job(supply) if chain > 0 else auto_job
+	var next := chain_job(supply) if chain > 0 else (auto_job if auto_job>=0 else staff_job)
 	if next < 0:
 		status_text = "Vorrat erreicht"
 	elif recipe_level(model,next) > world.research.level:

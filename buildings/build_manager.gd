@@ -20,7 +20,18 @@ func device_level(id: int) -> int:
 var side := 0
 
 func plan_cost(plan: int) -> Dictionary:
-	return {} if world.rules.free_plan(plan,side) else PLANS[plan][1]
+	if world.rules.free_plan(plan,side):
+		return {}
+	var cost: Dictionary = PLANS[plan][1]
+	if is_inside_tree():
+		var h = preload("res://buildings/settlement.gd").nearest(player)
+		if h and h.workforce[h.BUILDER]>0:
+			for material in [Item.ItemType.HOLZ,Item.ItemType.BRETT,Item.ItemType.STEIN]:
+				if cost.get(material,0)>=4:
+					cost = cost.duplicate()
+					cost[material] -= 1
+					break
+	return cost
 
 func costs() -> Dictionary:
 	return plan_cost(selected_building)
@@ -536,6 +547,9 @@ func place_building():
 		BuildingType.WACHTURM, BuildingType.MAUER, BuildingType.FALLE:
 			building = preload("res://buildings/defense.tscn").instantiate()
 			building.model = selected_building - BuildingType.WACHTURM
+		_ when selected_building >= BuildingType.RATHAUS:
+			building = preload("res://buildings/settlement.tscn").instantiate()
+			building.model = building.HALL + selected_building - BuildingType.RATHAUS
 		BuildingType.WOHNHAUS, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE:
 			building = preload("res://buildings/settlement.tscn").instantiate()
 			building.model = selected_building - BuildingType.WOHNHAUS

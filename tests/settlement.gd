@@ -65,7 +65,7 @@ func run():
 	assert(home.staff[0].job == 1)
 	home.staff[0].job = 0
 	home.advance(1.0)
-	assert(home.stage == 3)
+	assert(home.stage == 0) # Vier Bewohner, noch kein Brot.
 	var before = sites[2].progress
 	n.clock = 3*n.DAY
 	home.advance(1)
@@ -73,9 +73,11 @@ func run():
 	n.clock = 0.0
 	factory.begin_job(0)
 	assert(factory.production_duration < 6.0)
+	var harvested := false
 	for i in 120:
 		home.advance(1.0)
-	assert(home.bread > 0 and home.grain > 0)
+		harvested = harvested or home.grain>0
+	assert(harvested and home.bread>0 and home.flour>0)
 	home.staff[0].food = 15.0
 	home.advance(1.0)
 	assert(home.staff[0].food > 60)

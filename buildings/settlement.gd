@@ -1,11 +1,13 @@
 extends Node2D
 
-enum { HOME, FARM, FIELD, MILL, BAKERY }
-enum { FARMER, MILLER, BAKER, ENGINEER, FIREFIGHTER }
-const NAMES := ["Wohnhaus","Bauernhof","Getreidefeld","Getreidemühle","Bäckerei"]
-const JOBS := ["Landwirt","Müller","Bäcker","Mechaniker","Feuerwehr"]
+const City = preload("res://buildings/city.gd")
+const Office = preload("res://ui/town_hall.gd")
+enum { HOME, FARM, FIELD, MILL, BAKERY, HALL, SCHOOL, HOSPITAL, INN, BLOCK, FIRE, POLICE, UNIVERSITY, WATER, SEWAGE, MARKET, PARK }
+enum { FARMER, MILLER, BAKER, ENGINEER, FIREFIGHTER, LOGGER, FORESTER, MINER, BUILDER, SMITH, KEEPER, FISHER, COOK, DOCTOR, SCIENTIST, TRADER, SOLDIER, PORTER }
+const NAMES := ["Wohnhaus","Bauernhof","Getreidefeld","Getreidemühle","Bäckerei","Rathaus","Schule","Krankenhaus","Gasthaus","Wohnblock","Feuerwehr","Polizeistation","Universität","Wasserwerk","Abwasseranlage","Marktplatz","Freizeitanlagen"]
+const JOBS := ["Bauer","Müller","Bäcker","Ingenieur","Feuerwehrmann","Holzfäller","Förster","Bergarbeiter","Bauarbeiter","Schmied","Tierpfleger","Fischer","Koch","Arzt","Wissenschaftler","Händler","Soldat","Transportarbeiter"]
 const PEOPLE := ["Ida","Finn","Lina","Mats","Nora","Juri","Ella","Theo"]
-const STAGES := ["Lager","Weiler","Dorf","Industriestandort"]
+const STAGES := ["Lager","Weiler","Dorf","Gemeinde","Kleinstadt","Stadt","Metropole"]
 const RANGE := 640.0
 const LIMIT := 48
 const HIRE := 6
@@ -22,6 +24,15 @@ var trade_note := ""
 var elapsed := 0.0
 var activity := "Wartet"
 var stage := 0
+var office
+var services := {}
+# Wohngebäude nutzen den gespeicherten Fortschritt für den nächsten Einzug.
+var arrival: float:
+	get: return progress*90.0
+	set(value): progress = value/90.0
+var shift := 0
+var capacity: int:
+	get: return 12 if model == BLOCK else (4 if model == HOME else 0)
 var workforce := [0.0,0.0,0.0,0.0,0.0]
 var rotating := false
 var milestone := "Weiler · Erste Arbeitskraft anwerben"
@@ -35,16 +46,20 @@ var mill_phase := 0.0
 func _ready():
 	add_to_group("buildings")
 	add_to_group("settlements")
-	if model == HOME:
+	if capacity > 0:
 		add_to_group("homes")
 		residents = Node2D.new()
 		residents.z_index = 2
 		add_child(residents)
 		residents.draw.connect(draw_residents)
+	workforce.resize(JOBS.size())
+	workforce.fill(0.0)
+	while workplaces.size() < JOBS.size():
+		workplaces.append([])
 	activity = "Bereit"
 
 func town_name() -> String:
-	return "Hof %d" % roundi(position.x)
+	return ("Block " if model == BLOCK else "Hof ")+str(roundi(position.x))
 
 static func nearest(node):
 	var best = null
@@ -59,10 +74,10 @@ static func nearest(node):
 	return best
 
 func hire():
-	if model != HOME or staff.size() >= 4 or world.market.coins < HIRE:
+	if staff.size() >= capacity or world.market.coins < HIRE:
 		return
 	world.market.coins -= HIRE
-	staff.append({job=staff.size(),food=100.0,rest=100.0,mood=80.0})
+	City.join(self)
 	queue_redraw()
 
 func reassign(index: int):
@@ -70,55 +85,16 @@ func reassign(index: int):
 		staff[index].job = (staff[index].job+1) % JOBS.size()
 
 func sleeping(person) -> bool:
-	return nature.hour >= 22 or nature.hour < 6 or person.rest < 10
-
-func needs(seconds: float):
-	workforce.fill(0.0)
-	for person in staff:
-		var asleep := sleeping(person)
-		person.food = maxf(0,person.food - seconds*(0.11 if asleep else 0.32))
-		if person.food <= 45 and bread > 0:
-			bread -= 1
-			person.food = minf(100,person.food+55)
-		person.rest = clampf(person.rest + seconds*(0.7 if asleep else -0.24),0,100)
-		var comfort := clampf(0.6*person.food+0.4*person.rest+5*stage,0,100)
-		person.mood = move_toward(person.mood,comfort,seconds*0.35)
-		if not asleep and person.food > 0:
-			workforce[person.job] += 0.5 + person.mood/200.0
+	return nature.hour >= 22 or nature.hour < 6 or person.rest < 10 or (person.rest < 45 and person.get("recovering",false))
 
 func advance(seconds: float):
 	cooldown = maxf(0,cooldown-seconds)
-	needs(seconds)
 	var sites := [[],[],[],[],[]]
 	for site in get_tree().get_nodes_in_group("settlements"):
-		if site != self and site.model != HOME and not site.is_queued_for_deletion() and nearest(site) == self:
+		if site.model in [FARM,FIELD,MILL,BAKERY] and not site.is_queued_for_deletion() and nearest(site) == self:
 			sites[site.model].append(site)
-	workplaces = [sites[FIELD],sites[MILL],sites[BAKERY],[],workplaces[FIREFIGHTER]]
-	var industrial := false
-	for factory in get_tree().get_nodes_in_group("factories"):
-		if not factory.is_queued_for_deletion() and nearest(factory) == self:
-			industrial = true
-			workplaces[ENGINEER].append(factory)
 	var farms: int = sites[FARM].size()
-	stage = 1 if not staff.is_empty() else 0
-	if staff.size() >= 2 and farms > 0 and not sites[FIELD].is_empty():
-		stage = 2
-		if staff.size() == 4 and industrial and not sites[MILL].is_empty() and not sites[BAKERY].is_empty() and staff.any(func(p): return p.job == ENGINEER):
-			stage = 3
-	var missing := PackedStringArray()
-	if stage == 0:
-		missing.append("erste Arbeitskraft")
-	elif stage == 1:
-		if staff.size() < 2: missing.append("2 Personen")
-		if not farms: missing.append("Bauernhof")
-		if sites[FIELD].is_empty(): missing.append("Feld")
-	elif stage == 2:
-		if staff.size() < 4: missing.append("4 Personen")
-		if not staff.any(func(p): return p.job == ENGINEER): missing.append("Mechaniker")
-		if sites[MILL].is_empty(): missing.append("Mühle")
-		if sites[BAKERY].is_empty(): missing.append("Bäckerei")
-		if not industrial: missing.append("Fabrik")
-	milestone = ("Für " + STAGES[stage+1] + " fehlen " + ", ".join(missing)) if stage < 3 else "Fabriktempo +%d %%" % roundi(25*minf(1.0,workforce[ENGINEER]))
+	City.tick(self,sites,seconds)
 	for site in sites[FARM]:
 		site.activity = "%d Felder · %d Landwirte" % [sites[FIELD].size(),staff.filter(func(p): return p.job == FARMER).size()]
 	for kind in [FIELD,MILL,BAKERY]:
@@ -221,7 +197,7 @@ func redraw_visible(target: Node2D):
 func _process(delta):
 	if world.get_node("Coop").joining:
 		return
-	if model == HOME:
+	if capacity > 0:
 		animation_delay -= delta
 		if animation_delay <= 0 and not staff.is_empty():
 			redraw_visible(residents)
@@ -240,7 +216,7 @@ func _process(delta):
 			redraw_visible(self)
 
 static func valid(data) -> bool:
-	if data.model not in range(5) or data.staff.size() > 4 or (data.model != HOME and not data.staff.is_empty()):
+	if data.model not in range(NAMES.size()) or data.staff.size() > (12 if data.model == BLOCK else 4) or (data.model not in [HOME,BLOCK] and not data.staff.is_empty()):
 		return false
 	if data.grain not in range(LIMIT+1) or data.flour not in range(LIMIT+1) or data.bread not in range(LIMIT+1):
 		return false
@@ -248,6 +224,8 @@ static func valid(data) -> bool:
 		return false
 	for person in data.staff:
 		if not person is Dictionary or not person.get("job") is int or person.job not in range(JOBS.size()):
+			return false
+		if not City.valid(person):
 			return false
 		for key in ["food","rest","mood"]:
 			if not person.get(key) is float or not (person[key] >= 0 and person[key] <= 100):
@@ -271,6 +249,10 @@ func transfer_food(kind: int, deposit: bool):
 			item.queue_free()
 
 func configure(rooms):
+	if model == HALL or model == BLOCK:
+		office = Office.new()
+		office.setup(self,rooms)
+		return
 	if model != HOME:
 		return
 	rooms.option(KEY_U,"Anwerben · 6 Münzen",hire)
@@ -289,6 +271,13 @@ func configure(rooms):
 		rooms.option([KEY_8,KEY_9,KEY_0][i],rooms.ITEMS[kind]+" geben",transfer_food.bind(kind,true))
 
 func panel(rooms):
+	if model == HALL or model == BLOCK:
+		office.refresh(self,rooms)
+		return
+	if model > BAKERY:
+		rooms.title.text = NAMES[model]
+		rooms.status.text = City.INFO[model-HALL]
+		return
 	var home = self if model == HOME else nearest(self)
 	rooms.title.text = NAMES[model] + (" · "+home.town_name() if home else "")
 	if not home:
@@ -314,9 +303,9 @@ func panel(rooms):
 			row.text = "Bett %d · frei" % (i+1)
 			continue
 		var person = staff[i]
-		var name_id := (absi(roundi(position.x))+i)%PEOPLE.size()
+		City.identify(self,person,i)
 		var state := " · schläft" if sleeping(person) else (" · Hunger" if person.food <= 0 else "")
-		row.text = "%s · %s · %s%s\nSatt %d  Schlaf %d  Laune %d" % [Bindings.caption(KEY_1+i),PEOPLE[name_id],JOBS[person.job],state,person.food,person.rest,person.mood]
+		row.text = "%s · %s · %s%s\nSatt %d  Schlaf %d  Laune %d" % [Bindings.caption(KEY_1+i),person.full_name.get_slice(" ",0),JOBS[person.job],state,person.food,person.rest,person.mood]
 		row.tooltip_text = "Klicken zum Berufswechsel · Werte von 0 bis 100"
 	var other = partner()
 	rooms.town_hint.text = milestone
@@ -326,6 +315,9 @@ func panel(rooms):
 	keys[KEY_O].disabled = other == null or cooldown > 0 or bread < 2
 
 func _draw():
+	if model >= HALL:
+		City.draw_site(self)
+		return
 	var wood := Color("#683d2b")
 	var trim := Color("#f0ba70")
 	var colors := [Color("#ba4c38"),Color("#7f4131"),Color("#a3ae50"),Color("#4b8297"),Color("#dc7834")]
@@ -388,17 +380,22 @@ func draw_residents():
 	var time: float = nature.clock
 	for i in staff.size():
 		var person = staff[i]
-		var x := -24+i*16
+		City.identify(self,person,i)
+		var x := -24+i%4*16
+		if model == BLOCK:
+			x = -33+i*6
 		if sleeping(person):
 			residents.draw_string(ThemeDB.fallback_font,Vector2(x,-54),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color.WHITE)
 			continue
-		var point := Vector2(x,0)
+		var point := Vector2(x,0 if model == HOME else -6*(i%2))
 		var jobs: Array = workplaces[person.job]
-		if not jobs.is_empty() and person.food > 0:
+		if not jobs.is_empty() and person.food > 0 and person.health >= 20:
 			var site = jobs[i%jobs.size()]
 			if is_instance_valid(site) and not site.is_queued_for_deletion():
 				point = site.position-position + Vector2(x+roundf(5*sin(time*1.2+i)),0)
-		var cloth: Color = palette[person.job]
+		var cloth: Color = palette[person.job] if person.job < palette.size() else Color.from_hsv(person.job*0.137,0.64,0.88)
+		cloth = cloth.lightened((person.look%7)*0.042)
+		skin = [Color("#ffca93"),Color("#bd8157"),Color("#895034"),Color("#f5b191")][person.look%4]
 		var swing := roundf(sin(time*3+i)*2)
 		residents.draw_set_transform(point,0,Vector2.ONE*0.77)
 		for side in [-1,1]:
@@ -407,6 +404,7 @@ func draw_residents():
 		residents.draw_rect(Rect2(-5,-9,11,2),dark)
 		residents.draw_rect(Rect2(-6,-24,13,10),dark)
 		residents.draw_rect(Rect2(-3,-22,10,8),skin)
+		residents.draw_rect(Rect2(-6,-23,4+person.look%5,4+person.look%3),Color.from_hsv(0.07,0.65,0.22+person.look%6*0.11))
 		residents.draw_rect(Rect2(4,-20,2,2),dark)
 		residents.draw_rect(Rect2(-7,-25,16,3),cloth.lightened(0.15))
 		residents.draw_rect(Rect2(-4,-28,10,4),Color.WHITE if person.job == BAKER else cloth)

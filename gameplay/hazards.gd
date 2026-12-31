@@ -186,12 +186,12 @@ func fire_step():
 		var crew: Array = home.workplaces[home.FIREFIGHTER]
 		crew.clear()
 		for person in home.staff:
-			if person.job != home.FIREFIGHTER or home.sleeping(person) or person.food <= 0:
+			if person.job != home.FIREFIGHTER or home.sleeping(person) or person.get("health",100)<20 or person.food <= 0:
 				continue
 			for b in burning:
 				if states[b].heat > 0 and home.position.distance_to(b.position) <= home.RANGE:
 					crew.append(b)
-					states[b].heat = maxf(0,states[b].heat-2.5)
+					states[b].heat = maxf(0,states[b].heat-(5.0 if home.services.has(home.FIRE) else 2.5))
 					jets.append([b.position-Vector2(24,12),b.position-Vector2(0,28)])
 					break
 	if nature.weather != 0:

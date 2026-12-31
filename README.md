@@ -122,7 +122,7 @@ wassergefüllten Querverbindungen lokal. Eine Wasserpumpe hilft beim Entwässern
 Lava und Explosionen entzünden Gebäude. Flammen können auf Bäume und
 Nachbargebäude übergreifen. Wasser und Niederschlag helfen beim Löschen.
 Weise im Wohnhaus über die Tasten **1–4** einer Arbeitskraft den Beruf
-**Feuerwehr** zu. Wache, versorgte Feuerwehrleute löschen automatisch
+**Feuerwehrmann** zu. Wache, versorgte Feuerwehrleute löschen automatisch
 Gebäudebrände im Umkreis von 640 Pixeln. Sprinkler arbeiten auch nachts.
 Spielstände enthalten laufende Zündschnüre, Fernladungen, Brände und Sprinkler.
 
@@ -412,8 +412,7 @@ Die beiden Bosse bringen 34 bzw. 55 Münzen.
 ## Eine eigene Siedlung gründen
 
 Öffne **B → Siedlung**. Baue zuerst ein Wohnhaus, dann einen Bauernhof,
-ein Getreidefeld, eine Getreidemühle und eine Bäckerei. Jedes Haus ist
-ein eigener Ort mit vier Betten. Die Betriebe arbeiten für das nächste
+ein Getreidefeld, eine Getreidemühle und eine Bäckerei. Ein Wohnhaus bietet vier Betten. Die Betriebe arbeiten für das nächste
 Wohnhaus in weniger als 640 Pixeln Entfernung. Getreide, Mehl und Brot kannst du zwischen Wohnhaus und Inventar übertragen.
 
 Betritt das Wohnhaus mit **W**. Alle Aktionen sind auch anklickbar.
@@ -438,12 +437,50 @@ Die ersten vier Angeworbenen übernehmen nacheinander folgende Berufe.
 - Landwirte ernten mit Hof und Feld sechs Getreide pro Durchlauf. Im Winter ruht die Aussaat.
 - Müller verarbeiten zwei Getreide zu zwei Mehl.
 - Bäcker backen aus einem Mehl zwei Brote.
-- Mechaniker erhöhen das Tempo neuer Fabrikaufträge in der Nähe um bis zu 25 %.
+- Ingenieure erhöhen das Tempo neuer Fabrikaufträge in der Nähe um bis zu 25 %.
 
-Das Wohnhaus zeigt die nächste Entwicklungsstufe und welche Voraussetzungen fehlen.
-Aus dem Lager wird mit der ersten Person ein Weiler. Für ein Dorf brauchst du
-zwei Personen, einen Hof und ein Feld. Mit vier Bewohnern, darunter einem Mechaniker,
-einer Mühle, einer Bäckerei und einer Fabrik wird daraus ein Industriestandort.
+### Verwaltung im Rathaus
+
+Baue das Rathaus unter **B → Stadt** und betrete es mit **W**. Im Reiter
+**Haushalte** wählst du den Wohnort, wirbst Bewohner an, kaufst Brot und
+änderst Berufe direkt in der Personenliste. **Berufe** zeigt die Besetzung
+und den Arbeitsplatz jedes Berufs. **Versorgung** zeigt die vorhandenen
+Einrichtungen, ihre Wirkung und die Stromproduktion. Wohnblöcke haben zwölf
+Betten und eine eigene Haushaltsansicht.
+
+Alle Unterkünfte auf der Karte entwickeln sich gemeinsam. Die Voraussetzungen
+bauen aufeinander auf. Die Anzeige folgt dem aktuellen Versorgungsstand.
+
+| Stufe | Zusätzliche Bedingung |
+| --- | --- |
+| Lager | Erste Unterkunft |
+| Weiler | 3 Personen und Brot |
+| Dorf | 8 Personen und 3 verschiedene Berufe |
+| Gemeinde | 15 Personen und laufende Stromversorgung |
+| Kleinstadt | 25 Personen und ein Industriebetrieb |
+| Stadt | 40 Personen, Wasserwerk und Abwasseranlage |
+| Metropole | 60 Personen, Universität und Technikstufe 6 |
+
+Mit Rathaus, freien Betten, mindestens 65 % mittlerer Zufriedenheit und
+einem Brot je Bewohner im Haus (mindestens zwei) zieht nach 90 Sekunden
+eine Person ein. Auch leere Siedlungen können so starten. Wer 120 Sekunden
+unter 25 % Zufriedenheit bleibt, wandert ab. Beschäftigte schlafen von
+22 bis 6 Uhr und ruhen bei Erschöpfung zusätzlich. Hunger schadet der Gesundheit.
+Unter 20 Gesundheit ruht die Arbeit. Talente und Berufserfahrung erhöhen
+die Arbeitsleistung. Schule und Universität beschleunigen das Lernen.
+
+- Holzfäller und Bergarbeiter teilen sich den automatischen Lagerarbeiter
+  in wechselnden Schichten. Manuelle Lageraufträge haben Vorrang. Förster
+  pflanzen an freien Stellen im Umfeld eines Lagers nach.
+- Schmiede, Tierpfleger, Fischer und Köche starten das erste Rezept ihres
+  Betriebs mit Lagerzutaten. Köche backen bei vorhandenem Mehl Brot. Manuell festgelegte Automatik hat Vorrang.
+- Bauarbeiter sparen bei größeren Bauplänen eine Einheit Holz, Brett oder
+  Stein und reparieren Schäden. Wissenschaftler erhöhen das Labortempo.
+- Ärzte behandeln Kranke in der Umgebung. Soldaten greifen Gegner an.
+  Feuerwehrleute bekämpfen Brände. Die jeweiligen Gebäude verstärken sie.
+- Transportarbeiter verteilen Brot und gleichen Holzbestände aus.
+  Händler kaufen bei Knappheit Brot und handeln mit Überschüssen.
+
 Beim Abriss eines Wohnhauses gehen seine Vorräte und die Belegschaft verloren.
 
 ## Siedlungen und Begegnungen
