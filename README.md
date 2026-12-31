@@ -3,6 +3,36 @@
 Das Godot-Projekt heißt im Editor **ClonkWorld**. Es verwendet Godot 4.8
 mit dem Renderer GL Compatibility.
 
+## Forschung und Warensuche
+
+- **Ende → Baum** öffnet die sieben Forschungsstufen mit ihren Zweigen.
+  Folgeprojekte stehen rechts neben ihrem Vorgänger. Die Karte nennt auch
+  die erforderliche Stufe. Der Mauszeiger zeigt Kosten und Wirkung.
+  Ein Klick auf eine aktive Karte bezahlt die Stufe oder reiht das Projekt
+  ein. Laboraufträge laufen nach dem Schließen des Menüs weiter.
+- **Tab** öffnet das Inventar. Die Suche nach Waren und Gruppen wie
+  „Metalle“ blendet unpassende Stapel ab und lässt die Plätze unverändert.
+- Im Lager filtert die Suche beide Spalten. Fabriken finden zusätzlich
+  Zutaten, etwa „Kohle“ für passende Schmelzrezepte. **Enter** oder **Esc**
+  gibt die Tastatur wieder für die Spielsteuerung frei.
+
+### Daten und Tests für Phase 4.5
+
+Waren mit stabilen IDs, Handelswerten und Frachtgewichten stehen in
+`data/goods.gd`. Baukosten und Stufen stehen in `data/blueprints.gd`,
+die Zuordnung von Fabriken und Rezepten in `data/production.gd`.
+Neue IDs am Ende ergänzen. Die Reihenfolge der Frachtplätze und der
+Rezepte bestimmt die Zuordnung gespeicherter Bestände.
+
+`environment/spatial_index.gd` gruppiert Standorte in 128 × 128 Pixel
+großen Zellen. Bei der Welterzeugung und nach dem Laden baut die
+Pflanzensuche den Index neu auf. Für weitere Arten von Standorten
+kann eine eigene Instanz mit lokalen Weltkoordinaten verwendet werden.
+
+`godot --headless res://tests/scaling.tscn` prüft die Kataloge und
+Zellgrenzen und misst mit Seed 4185 die Pflanzensuche und das Frachtgewicht.
+Die Tests vergleichen Ergebnisse, die Laufzeiten dienen zur Orientierung.
+
 ## Projekt starten
 
 1. Im Godot-Projektmanager [project.godot](project.godot) importieren.

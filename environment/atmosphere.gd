@@ -99,7 +99,7 @@ func beam(origin: Vector2, axis: Vector2, reach: int, spread: float, tint: Color
 				length = d
 				break
 		var end := origin + ray*length
-		if i > 0:
+		if i > 0 and absf((previous-origin).cross(end-origin)) > 0.25:
 			var fade := sin((i-0.5)*PI/16.0)
 			var intensity := fade*(0.25+0.07*sin(i*3.4+nature.clock*0.7))
 			draw_polygon([origin,previous,end],[Color(tint,intensity),Color(tint,0),Color(tint,0)])

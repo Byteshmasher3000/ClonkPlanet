@@ -116,6 +116,14 @@ func run() -> void:
 		if group == "factories":
 			assert(rooms.keys[KEY_I].text.contains("Bauteil"))
 			assert(rooms.keys[KEY_U].text.contains("Werkzeug"))
+			rooms.room_search.text = "bauteil"
+			rooms.refresh(target)
+			assert(rooms.keys[KEY_I].visible and not rooms.keys[KEY_U].visible)
+			rooms.room_search.text = "xyz123"
+			rooms.refresh(target)
+			assert(rooms.no_results.visible)
+			rooms.room_search.clear()
+			rooms.refresh(target)
 			var depot = get_tree().get_first_node_in_group("warehouses")
 			depot.ingots = 4
 			depot.stored_planks = 3

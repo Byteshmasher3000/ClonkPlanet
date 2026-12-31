@@ -339,6 +339,8 @@ func held(key: int) -> bool:
 
 
 func _input(event):
+	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	if partner:
 		return
 	if is_instance_valid(inside):

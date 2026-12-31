@@ -510,8 +510,7 @@ func remove_water_circle(
 
 # Teststeuerung
 func _input(event):
-
-	if not event is InputEventKey:
+	if not event is InputEventKey or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 
 	if not event.pressed or event.echo:

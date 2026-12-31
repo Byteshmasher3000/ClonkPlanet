@@ -213,13 +213,18 @@ func buy_food():
 		world.market.coins -= 6
 		bread += 2
 
+func redraw_visible(target: Node2D):
+	var transform := get_global_transform_with_canvas()
+	if get_viewport_rect().grow(160 * transform.get_scale().abs().x).has_point(transform.origin):
+		target.queue_redraw()
+
 func _process(delta):
 	if world.get_node("Coop").joining:
 		return
 	if model == HOME:
 		animation_delay -= delta
 		if animation_delay <= 0 and not staff.is_empty():
-			residents.queue_redraw()
+			redraw_visible(residents)
 			animation_delay = 0.12
 		elapsed += delta
 		if elapsed >= 1.0:
@@ -227,12 +232,12 @@ func _process(delta):
 			elapsed -= 1.0
 	elif model == MILL and rotating:
 		mill_phase = fposmod(mill_phase + delta*1.35,TAU)
-		queue_redraw()
+		redraw_visible(self)
 	elif model != HOME:
 		elapsed += delta
 		if elapsed >= 1:
 			elapsed = 0
-			queue_redraw()
+			redraw_visible(self)
 
 static func valid(data) -> bool:
 	if data.model not in range(5) or data.staff.size() > 4 or (data.model != HOME and not data.staff.is_empty()):

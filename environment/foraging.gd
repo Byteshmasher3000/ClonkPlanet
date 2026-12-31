@@ -3,6 +3,7 @@ extends RefCounted
 const G = preload("res://gameplay/item.gd").ItemType
 const CROPS := [G.BEEREN,G.GETREIDE,G.HEILKRAUT]
 const REGROW := {G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAUT:150.0, G.LEUCHTPILZ:180.0}
+var sites := preload("res://environment/spatial_index.gd").new()
 var roots := {}
 var picked := {}
 
@@ -17,6 +18,13 @@ func seed_surface(nature):
 			continue
 		roots[Vector2i(x,y)] = CROPS[index%3]
 		index += 1
+
+func rebuild(caves):
+	hint_frame = -1
+	sites.cells.clear()
+	for points in [roots,caves.plants]:
+		for p in points:
+			sites.add(p)
 
 func ready_at(p: Vector2i, clock: float) -> bool:
 	return not picked.has(p) or (picked[p] >= 0 and clock >= picked[p])
@@ -43,19 +51,18 @@ func nearest(player) -> Dictionary:
 	var distance := 25.0
 	var point := Vector2i.ZERO
 	var kind := -1
-	for sites in [roots,nature.caves.plants]:
-		for p: Vector2i in sites:
-			var d := origin.distance_to(Vector2(p))
-			if d >= distance or not ready_at(p,nature.clock) or not open_site(nature,p):
-				continue
-			if roots.has(p):
-				kind = roots[p]
-			elif nature.caves.region_at(p.x,p.y) == 1:
-				kind = G.LEUCHTPILZ
-			else:
-				kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) else G.LICHTKRISTALL
-			distance = d
-			point = p
+	for p: Vector2i in sites.query(Rect2(origin-Vector2(25,25),Vector2(50,50))):
+		var d := origin.distance_to(Vector2(p))
+		if d >= distance or not ready_at(p,nature.clock) or not open_site(nature,p):
+			continue
+		if roots.has(p):
+			kind = roots[p]
+		elif nature.caves.region_at(p.x,p.y) == 1:
+			kind = G.LEUCHTPILZ
+		else:
+			kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) else G.LICHTKRISTALL
+		distance = d
+		point = p
 	return {kind=kind, point=point}
 
 func gather(player) -> String:

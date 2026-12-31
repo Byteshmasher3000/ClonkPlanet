@@ -9,11 +9,15 @@ const TYPES := {
 	"factories": "Produktion", "hydro": "Wasserkraftwerk", "warehouses": "Lager", "workshops": "Werkstatt", "water_pumps": "Wasserpumpe",
 	"coal_power_plants": "Kohlekraftwerk · Dampfmaschine", "batteries": "Batterie", "wind_turbines": "Windkraftanlage"
 }
-const ITEMS = preload("res://buildings/warehouse.gd").ITEM_NAMES
+static var ITEMS = preload("res://data/goods.gd").NAMES
 const STOCK_KEYS = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_T, KEY_G, KEY_Y, KEY_J, KEY_U, KEY_I, KEY_O, KEY_N, KEY_M, KEY_B, KEY_P, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 const MAKE_KEYS := [KEY_U, KEY_I, KEY_O, KEY_T, KEY_Y, KEY_A, KEY_B, KEY_D, KEY_H, KEY_K, KEY_L, KEY_Q, KEY_KP_0]
 const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY_F7, KEY_F8, KEY_KP_1, KEY_KP_2, KEY_KP_3]
 var gear_rows: Array[Button] = []
+const Catalog = preload("res://data/goods.gd")
+var room_search := LineEdit.new()
+var bag_search := LineEdit.new()
+var no_results := Label.new()
 var exchange := HBoxContainer.new()
 var deposits := []
 var empty_labels := []
@@ -187,6 +191,11 @@ func _ready():
 	town_hint.hide()
 	column.add_child(town_hint)
 	grid.columns = 2
+	column.add_child(room_search)
+	room_search.clear_button_enabled = true
+	no_results.text = "Keine passenden Rezepte"
+	no_results.hide()
+	column.add_child(no_results)
 	column.add_child(exchange)
 	column.add_child(recipe_scroll)
 	recipe_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -245,12 +254,10 @@ func create_pack():
 	sort_button.custom_minimum_size = Vector2(102, 36)
 	sort_button.tooltip_text = "Nach Namen ordnen · Stapel bleiben erhalten"
 	slots.visibility_changed.connect(func(): sort_button.visible = slots.visible)
-	var tip := Label.new()
-	tip.text = "Klick zum Ausrüsten  ·  Ziehen zum Sortieren oder Stapeln"
-	tip.add_theme_font_size_override("font_size",13)
-	tip.add_theme_color_override("font_color",hud.MUTED)
-	column.add_child(tip)
-	slots.visibility_changed.connect(func(): tip.visible = slots.visible)
+	bag_search.placeholder_text = "Ware oder Gruppe suchen · Ziehen zum Sortieren"
+	bag_search.clear_button_enabled = true
+	column.add_child(bag_search)
+	slots.visibility_changed.connect(func(): bag_search.visible = slots.visible)
 	slots.columns = 5
 	column.add_child(slots)
 	for i in player.INVENTORY_SIZE:
@@ -464,7 +471,11 @@ func refresh_cargo():
 		rows.get_child(-1).visible = empty
 
 
+func matches_item(id: int, query: String) -> bool:
+	return query.is_empty() or ITEMS[id].containsn(query) or Catalog.DATA[id].group.containsn(query)
+
 func show_inventory():
+	bag_search.clear()
 	clear_details()
 	crafting.hide()
 	slots.show()
@@ -652,6 +663,7 @@ func refresh_pack():
 	for i in cells.size():
 		var stack = player.inventory[i]
 		var cell := cells[i]
+		cell.modulate.a = 1.0 if not stack or matches_item(stack.item_type,bag_search.text.strip_edges()) else 0.28
 		var signature := Vector3i(stack.item_type if stack else -1,stack.stack_count if stack else 0,int(player.hand == i))
 		if cell.get_meta("stack",Vector3i(-2,0,0)) == signature:
 			continue
@@ -716,6 +728,10 @@ func enter():
 	title.text = target.caption() if interior.visible or target.is_in_group("locals") else (target.NAMES[target.model] if kind == "factories" else TYPES[kind])
 	if kind == "coal_power_plants" and target.generator:
 		title.text = "Treibstoffgenerator"
+	room_search.clear()
+	room_search.visible = kind in ["warehouses","factories"]
+	room_search.placeholder_text = "Ware oder Gruppe" if kind == "warehouses" else "Produkt, Zutat oder Gruppe"
+	no_results.hide()
 	factory_auto.visible = kind == "factories"
 	market_tab.visible = kind == "markets"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if kind == "council" else Control.SIZE_SHRINK_BEGIN
@@ -723,11 +739,12 @@ func enter():
 	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model == 0)
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	town_hint.visible = kind == "settlements" and target.model == 0
-	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else 252)
+	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else (212 if kind == "factories" else 252))
 	var width := 420 if kind == "museums" else (438 if kind == "markets" else 464)
-	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else 256),125,max_height)) if scrollable else Vector2.ZERO
+	recipe_scroll.custom_minimum_size = Vector2(width,clampf(bounds.size.y-(320 if town_hint.visible else (296 if room_search.visible else 256)),125,max_height)) if scrollable else Vector2.ZERO
 	if interior.visible:
 		recipe_scroll.custom_minimum_size = Vector2(438,clampf(bounds.size.y-358,100,158) if target.shop else 96)
+	recipe_scroll.show()
 	recipe_scroll.scroll_vertical = 0
 	exchange.visible = kind == "warehouses"
 	room_pack.visible = not exchange.visible and not target.is_in_group("devices")
@@ -959,7 +976,7 @@ func create_exchange(depot):
 		heading.add_theme_color_override("font_color", hud.GOLD)
 		column.add_child(heading)
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size.y = clampf(bounds.size.y - 340, 90, 200)
+		scroll.custom_minimum_size.y = clampf(bounds.size.y - 380, 90, 160)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		column.add_child(scroll)
 		var rows := VBoxContainer.new()
@@ -1098,6 +1115,12 @@ func leave():
 
 
 func _input(event):
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus == room_search or focus == bag_search:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]:
+			focus.release_focus()
+			get_viewport().set_input_as_handled()
+		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key = Bindings.logical(event)
@@ -1135,7 +1158,7 @@ func _input(event):
 			stop_hose()
 		else:
 			leave()
-	elif hose < 0 and keys.has(key) and not keys[key].disabled:
+	elif hose < 0 and keys.has(key) and keys[key].visible and not keys[key].disabled:
 		keys[key].pressed.emit()
 		if active and hose < 0:
 			refresh(player.inside)
@@ -1229,18 +1252,34 @@ func refresh(b):
 			keys[KEY_F4].text = "F4 · " + b.worker.JOBS[b.assignment]
 			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\n%s" % [count,b.CAPACITY,total,capacity,b.worker.action,"Maximalstufe" if b.level == 3 else "Ausbau auf %d Plätze" % ((b.level+1)*b.SPACE_PER_LEVEL)]
 			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
-			empty_labels[0].visible = empty
-			empty_labels[1].visible = total == 0 and not supply.unlimited
-			keys[KEY_F].disabled = empty or count >= b.CAPACITY
+			var query := room_search.text.strip_edges()
+			var amounts := {}
+			for stack in player.inventory:
+				if stack:
+					amounts[stack.item_type] = amounts.get(stack.item_type,0) + stack.stack_count
+			for label in empty_labels:
+				label.text = "Leer" if query.is_empty() else "Keine Treffer"
+				label.show()
+			keys[KEY_F].disabled = empty or count >= b.CAPACITY or not query.is_empty()
 			for i in ITEMS.size():
-				var amount = player.count_items(i)
+				var amount: int = amounts.get(i,0)
 				var row = deposits[i]
+				var stock = keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i]
+				if not matches_item(i,query):
+					row.hide()
+					stock.hide()
+					continue
 				row.visible = amount > 0
+				if row.visible:
+					empty_labels[0].hide()
 				row.text = "    %s  × %d" % [ITEMS[i], amount]
 				row.disabled = count >= b.CAPACITY
-				var stock = keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i]
 				var available = supply.count(i)
 				stock.visible = available > 0
+				if stock.visible:
+					empty_labels[1].hide()
+				else:
+					continue
 				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), available]
 				stock.tooltip_text = (Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen") if i < STOCK_KEYS.size() else "Entnehmen"
 				if supply.unlimited:
@@ -1273,8 +1312,21 @@ func refresh(b):
 			elif b.model == b.SMITHY:
 				status.text += "\nWerkzeug = Hammer   ·   Zahnräder ab Stufe 3"
 			status.text = "Tempo %d %% · " % (100*b.speed(b.level)) + status.text
+			var query := room_search.text.strip_edges()
+			var found := false
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
+				var show_row: bool = matches_item(recipe.output,query) or recipe.label.containsn(query)
+				for ingredient in recipe.inputs:
+					if matches_item(ingredient,query):
+						show_row = true
+						break
+				keys[MAKE_KEYS[i]].visible = show_row
+				keys[TAKE_KEYS[i]].visible = show_row
+				if not show_row:
+					continue
+				found = true
+				keys[MAKE_KEYS[i]].tooltip_text = "%s · %.1f s · %d E" % [b.recipe_label(recipe),recipe.seconds,recipe.demand]
 				var required: int = b.recipe_level(b.model,i)
 				var locked: bool = world.research.level < required
 				keys[MAKE_KEYS[i]].disabled = b.production_active or b.auto_job >= 0 or b.chain > 0 or locked
@@ -1290,6 +1342,8 @@ func refresh(b):
 				var key = TAKE_KEYS[i]
 				keys[key].text = "%s · %s nehmen (%d)" % [Bindings.caption(key), ITEMS[recipe.output], b.stock[i]]
 				keys[key].disabled = b.stock[i] == 0 or player.slot_for(recipe.output) < 0
+			no_results.visible = not found
+			recipe_scroll.visible = found
 		"workshops":
 			status.text = b.status_text + " · Ohne Strom im Gebäude bleiben.\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:

@@ -158,6 +158,7 @@ func populate():
 				loose[p] = true
 			index = ground.find(material, index + 1)
 	forage.seed_surface(self)
+	forage.rebuild(caves)
 	flowers.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
@@ -261,7 +262,8 @@ func on_terrain(p: Vector2i, solid: bool):
 		shadow_dirty = true
 	wake_fluids(p)
 	if not solid:
-		caves.plants.erase(p)
+		if caves.plants.erase(p) and not forage.roots.has(p):
+			forage.sites.erase(p)
 	if solid:
 		erase_fluid(p)
 		var material: int = terrain.get_terrain_material(p.x,p.y)

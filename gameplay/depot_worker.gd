@@ -114,7 +114,9 @@ func _physics_process(delta):
 	if delay > 0:
 		return
 	delay = 0.05
-	queue_redraw()
+	var canvas := get_global_transform_with_canvas()
+	if get_viewport_rect().grow(36 * canvas.get_scale().abs().x).has_point(canvas.origin):
+		queue_redraw()
 	if depot.cargo >= 0:
 		action = "Rückweg"
 		if absf(position.x) <= 6:

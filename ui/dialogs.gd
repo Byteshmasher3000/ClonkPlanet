@@ -24,6 +24,9 @@ var list := GridContainer.new()
 var title := Label.new()
 var hint := Label.new()
 var research_button := Button.new()
+var graph := preload("res://ui/research_tree.gd").new()
+var tree_button := Button.new()
+var tree_open := false
 var projects_button := Button.new()
 var projects_open := false
 var reset := Button.new()
@@ -80,11 +83,13 @@ func _ready():
 	scroll.custom_minimum_size = Vector2(692, 318)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(list)
+	scroll.add_child(graph)
+	graph.hide()
 	list.add_theme_constant_override("h_separation", 8)
 	list.add_theme_constant_override("v_separation", 7)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
-	for b in [research_button, projects_button, reset, back]:
+	for b in [research_button, projects_button, tree_button, reset, back]:
 		hud.style_button(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40
@@ -94,7 +99,13 @@ func _ready():
 		close()
 		open_research()
 	)
+	tree_button.pressed.connect(func():
+		tree_open = not tree_open
+		projects_open = false
+		draw_research()
+	)
 	projects_button.pressed.connect(func():
+		tree_open = false
 		projects_open = not projects_open
 		draw_research()
 	)
@@ -117,6 +128,12 @@ func fit_dialog():
 
 func begin(keys: bool):
 	editing = keys
+	graph.reset()
+	graph.visible = researching and tree_open
+	list.visible = not graph.visible
+	tree_button.visible = researching
+	tree_button.text = "Stufen" if tree_open else "Baum"
+	list.get_parent().horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if graph.visible else ScrollContainer.SCROLL_MODE_DISABLED
 	filters.visible = not keys
 	category.select(0)
 	search.clear()
@@ -151,10 +168,12 @@ func open_research():
 	hud.update_movement()
 	get_tree().paused = true
 	researching = true
+	tree_open = false
 	projects_open = false
 	draw_research()
 
 func draw_research():
+	var offset: int = list.get_parent().scroll_vertical if graph.visible else 0
 	begin(true)
 	reset.hide()
 	back.text = "Schließen · Esc"
@@ -180,6 +199,13 @@ func draw_research():
 		if i >= tech.level:
 			b.text += "\n" + " · ".join(labels)
 		b.add_theme_color_override("font_disabled_color", hud.MINT if i < tech.level else (hud.GOLD if i == tech.level else hud.MUTED))
+
+	if tree_open:
+		draw_projects(tech)
+		graph.populate(tech,list.get_children())
+		title.text = "Forschungsbaum · Stufe %d / %d" % [tech.level,tech.NAMES.size()]
+		hint.text = "Maus über Karte für Kosten und Wirkung · Klick bezahlt und startet den Auftrag."
+		list.get_parent().scroll_vertical = offset
 
 func draw_projects(tech):
 	title.text = "Forschungszweige · %d / %d" % [tech.completed.size(),tech.PROJECTS.size()]
@@ -365,6 +391,8 @@ func close():
 		get_tree().paused = false
 
 func _input(event):
+	if not visible and event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_END and not search.has_focus() and (not editing or researching or not visible):
 		get_viewport().set_input_as_handled()
 		if researching:

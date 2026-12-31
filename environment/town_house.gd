@@ -1,7 +1,7 @@
 extends Node2D
 
 const Materials = preload("res://gameplay/materials.gd")
-const GOODS = preload("res://buildings/warehouse.gd").ITEM_NAMES
+static var GOODS = preload("res://data/goods.gd").NAMES
 const TYPES := ["Holzfällerdorf","Bergstadt","Handelsstadt","Bergfestung"]
 const SPECIALS := [[2,3],[6,9],[21,24],[0,4]]
 const DEMAND := [[9,11],[2,3,4],[1,20,5,23],[6,10,24,11]]

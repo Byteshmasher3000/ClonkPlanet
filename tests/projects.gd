@@ -36,6 +36,11 @@ func run():
 	var lab = build(builder.BuildingType.LABOR,1200)
 	var dialog = $"../HUD".dialogs
 	dialog.open_research()
+	dialog.tree_button.pressed.emit()
+	assert(dialog.graph.visible and not dialog.list.visible)
+	assert(dialog.graph.get_child_count() == tech.PROJECTS.size()+tech.NAMES.size())
+	assert(dialog.graph.links.size() == dialog.graph.get_child_count()-1)
+	dialog.tree_button.pressed.emit()
 	dialog.projects_button.pressed.emit()
 	assert(dialog.projects_open and dialog.list.get_child_count() == tech.PROJECTS.size())
 	dialog.list.get_child(tech.PROJECTS.keys().find("tools")).pressed.emit()

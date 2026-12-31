@@ -84,7 +84,7 @@ func run():
 	dialog.category.select(1)
 	dialog.filter_plans()
 	await capture("build_production")
-	assert(dialog.list.get_child_count()==42)
+	assert(dialog.list.get_child_count() == dialog.builder.PLANS.size())
 	if DisplayServer.get_name() != "headless":
 		get_window().size = Vector2i(640,640)
 		await capture("build_compact")

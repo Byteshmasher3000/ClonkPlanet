@@ -43,6 +43,12 @@ func run():
 	journal._process(0.1)
 	assert(journal.step == 2)
 	await capture("pack")
+	rooms.bag_search.text = "holz"
+	rooms.refresh_pack()
+	assert(rooms.cells[0].modulate.a == 1 and rooms.cells[1].modulate.a < 1)
+	rooms.bag_search.clear()
+	rooms.refresh_pack()
+	assert(rooms.cells[1].modulate.a == 1)
 	var old = p.inventory[0]
 	var from: Vector2 = rooms.cells[0].get_global_rect().get_center()
 	var to: Vector2 = rooms.cells[12].get_global_rect().get_center()

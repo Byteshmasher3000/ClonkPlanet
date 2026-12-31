@@ -291,7 +291,9 @@ func _draw():
 						dripstone(p, -1, h, value)
 
 func draw_distant_plants(view: Rect2, detail: Rect2, built: Array[Rect2]):
-	for cell: Vector2i in plants:
+	for cell: Vector2i in nature.forage.sites.query(view):
+		if not plants.has(cell):
+			continue
 		if not nature.forage.ready_at(cell,nature.clock):
 			continue
 		var p := Vector2(cell)

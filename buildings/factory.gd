@@ -10,65 +10,9 @@ const KITCHEN := 7
 var researching := false
 var survey := {}
 const OIL_RANGE := 200.0
-const NAMES = ["Schmelzofen", "Sägewerk", "Schmiede", "Raffinerie", "Forschungszentrum", "Elektronikfabrik", "Tiefbohrer", "Küche & Apotheke"]
-const RECIPES = [
-	[{label="2 Eisen + 1 Kohle", inputs={9:2, 6:1}, output=10, amount=1, seconds=6.0, demand=45.0},
-	 {label="1 Eisenbarren + 1 Kohle", inputs={10:1, 6:1}, output=17, amount=1, seconds=5.0, demand=40.0},
-	 {label="2 Kupfer + 1 Kohle", inputs={21:2,6:1}, output=Goods.KUPFERBARREN, amount=1, seconds=5.0, demand=35.0},
-	 {label="2 Silber + 1 Kohle", inputs={20:2,6:1}, output=Goods.SILBERBARREN, amount=1, seconds=7.0, demand=45.0},
-	 {label="2 Gold + 1 Kohle", inputs={1:2,6:1}, output=Goods.GOLDBARREN, amount=1, seconds=6.0, demand=40.0},
-	 {label="2 Holz", inputs={2:2}, output=Goods.HOLZKOHLE, amount=2, seconds=3.0, demand=25.0, tier=1},
-	 {label="1 Lehm", inputs={25:1}, output=Goods.ZIEGEL, amount=2, seconds=3.0, demand=25.0, tier=1},
-	 {label="2 Zinn + 1 Kohle", inputs={6:1,27:2}, output=Goods.ZINNBARREN, amount=1, seconds=4.0, demand=30.0, tier=2},
-	 {label="2 Sand + 1 Holzkohle", inputs={15:2,31:1}, output=Goods.GLAS, amount=2, seconds=5.0, demand=35.0, tier=3},
-	 {label="2 Kalkstein + 1 Kohle", inputs={6:1,26:2}, output=Goods.ZEMENT, amount=2, seconds=5.0, demand=35.0, tier=3},
-	 {label="1 Eisenbarren + 1 Holzkohle", inputs={10:1,31:1}, output=Goods.STAHL, amount=1, seconds=6.0, demand=40.0, tier=4},
-	 {label="2 Bauxit + 1 Kohle", inputs={6:1,29:2}, output=Goods.ALUMINIUM, amount=1, seconds=7.0, demand=45.0, tier=5},
-	 {label="2 Quarz + 1 Holzkohle", inputs={28:2,31:1}, output=Goods.SILIZIUM, amount=1, seconds=8.0, demand=50.0, tier=6}],
-	[{label="1 Holz", inputs={2:1}, output=3, amount=4, seconds=3.0, demand=25.0},
-	 {label="2 Bretter + 1 Bauteil", inputs={3:2, 12:1}, output=14, amount=1, seconds=5.0, demand=40.0},
-	 {label="1 Holz", inputs={2:1}, output=Goods.PAPIER, amount=4, seconds=3.0, demand=20.0, tier=2}],
-	[{label="1 Eisenbarren + 1 Brett", inputs={10:1, 3:1}, output=Goods.WERKZEUG, amount=1, seconds=4.0, demand=35.0},
-	 {label="2 Eisenbarren", inputs={10:2}, output=Goods.BAUTEIL, amount=1, seconds=5.0, demand=40.0},
-	 {label="1 Kupfer- + 1 Zinnbarren", inputs={24:1,32:1}, output=Goods.BRONZE, amount=2, seconds=4.0, demand=30.0, tier=2},
-	 {label="1 Eisenbarren", inputs={10:1}, output=Goods.ZAHNRAD, amount=2, seconds=5.0, demand=35.0, tier=3},
-	 {label="1 Zement + 1 Sand + 1 Stein", inputs={0:1,15:1,37:1}, output=Goods.BETON, amount=2, seconds=6.0, demand=40.0, tier=4},
-	 {label="1 Kupferbarren", inputs={24:1}, output=Goods.KUPFERDRAHT, amount=4, seconds=7.0, demand=45.0, tier=5},
-	 {label="1 Stahl", inputs={34:1}, output=Goods.STAHLROHR, amount=2, seconds=7.0, demand=45.0, tier=5},
-	 {label="1 Stahl, 2 Draht, 1 Gummi", inputs={Goods.STAHL:1,Goods.KUPFERDRAHT:2,Goods.GUMMI:1}, output=Goods.ELEKTROMOTOR, amount=1, seconds=8.0, demand=55.0, tier=5}],
-	[{label="30 Öl aus Tank", inputs={}, oil=30, output=Goods.TREIBSTOFF, amount=2, seconds=5.0, demand=45.0, tier=5},
-	 {label="20 Öl aus Tank", inputs={}, oil=20, output=Goods.KUNSTSTOFF, amount=2, seconds=6.0, demand=50.0, tier=5},
-	 {label="1 Kunststoff, 1 Schwefel", inputs={Goods.KUNSTSTOFF:1,Goods.SCHWEFEL:1}, output=Goods.GUMMI, amount=2, seconds=5.0, demand=40.0, tier=5}],
-	[{label="1 Papier, 1 Holz, 1 Stein", inputs={53:1,2:1,0:1}, output=Goods.BASISPAKET, amount=2, seconds=4.0, demand=20.0, tier=2},
-	 {label="1 Zahnrad, 1 Kupferbarren", inputs={41:1,24:1}, output=Goods.MECHANIKPAKET, amount=2, seconds=5.0, demand=25.0, tier=3},
-	 {label="1 Stahl, 1 Glas, 1 Bauteil", inputs={34:1,36:1,12:1}, output=Goods.INDUSTRIEPAKET, amount=2, seconds=6.0, demand=35.0, tier=4},
-	 {label="2 Draht, 1 Alu, 1 Gummi", inputs={35:2,39:1,45:1}, output=Goods.ELEKTROPAKET, amount=2, seconds=6.0, demand=40.0, tier=5},
-	 {label="1 Platine, 1 Silizium, 1 Gold", inputs={50:1,40:1,1:1}, output=Goods.TECHNIKPAKET, amount=2, seconds=8.0, demand=50.0, tier=6},
-	 {label="1 Papier, 1 Setzling, 1 Erde", inputs={53:1,8:1,7:1}, output=Goods.BIOPAKET, amount=2, seconds=4.0, demand=20.0, tier=2}],
-	[{label="1 Lithium, 1 Draht", inputs={47:1,35:1}, output=Goods.LITHIUMZELLE, amount=1, seconds=5.0, demand=40.0, tier=6},
-	 {label="2 Zellen, 1 Kunststoff", inputs={48:2,44:1}, output=Goods.LITHIUMAKKU, amount=1, seconds=6.0, demand=50.0, tier=6},
-	 {label="2 Draht, 1 Silizium, 1 Kunststoff", inputs={35:2,40:1,44:1}, output=Goods.PLATINE, amount=1, seconds=5.0, demand=45.0, tier=6},
-	 {label="1 Silizium, 1 Goldbarren", inputs={40:1,5:1}, output=Goods.STEUERCHIP, amount=1, seconds=7.0, demand=55.0, tier=6},
-	 {label="1 Platine, 1 Chip, 1 Glas", inputs={50:1,51:1,36:1}, output=Goods.COMPUTER, amount=1, seconds=9.0, demand=60.0, tier=6}],
-	[{label="100 Pixel · 90 E", inputs={}, mineral=7, output=Goods.EISEN, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=6, output=Goods.KOHLE, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=12, output=Goods.KUPFER, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=4, output=Goods.GOLD, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=11, output=Goods.SILBER, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=13, output=Goods.SCHWEFEL, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=15, output=Goods.KALKSTEIN, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=16, output=Goods.ZINNERZ, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=17, output=Goods.QUARZ, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=18, output=Goods.BAUXIT, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=19, output=Goods.DIAMANT, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=20, output=Goods.LITHIUM, amount=1, seconds=6.0, demand=90.0, tier=7},
-	 {label="100 Pixel · 90 E", inputs={}, mineral=3, output=Goods.STEIN, amount=1, seconds=6.0, demand=90.0, tier=7}],
-	[{label="2 Getreide", inputs={Goods.GETREIDE:2}, output=Goods.MEHL, amount=2, seconds=4.0, demand=20.0, tier=2},
-	 {label="1 Mehl", inputs={Goods.MEHL:1}, output=Goods.BROT, amount=2, seconds=5.0, demand=25.0, tier=2},
-	 {label="1 Pilz, 1 Mehl", inputs={Goods.LEUCHTPILZ:1,Goods.MEHL:1}, output=Goods.PILZEINTOPF, amount=2, seconds=5.0, demand=20.0, tier=2},
-	 {label="2 Heilkräuter, 1 Beeren", inputs={Goods.HEILKRAUT:2,Goods.BEEREN:1}, output=Goods.MEDIZIN, amount=1, seconds=6.0, demand=25.0, tier=2},
-	 {label="1 Medizin, 1 Pilz, 1 Lichtkristall", inputs={Goods.MEDIZIN:1,Goods.LEUCHTPILZ:1,Goods.LICHTKRISTALL:1}, output=Goods.ELIXIER, amount=2, seconds=8.0, demand=35.0, tier=4}]
-]
+const Production = preload("res://data/production.gd")
+static var NAMES = Production.NAMES
+const RECIPES = Production.RECIPES
 @onready var facade := Node2D.new()
 @onready var blade := Node2D.new()
 var was_visible := false
@@ -323,14 +267,7 @@ func get_power_demand() -> float:
 
 
 static func recipe_level(model_id: int, index: int) -> int:
-	if RECIPES[model_id][index].has("tier"):
-		return RECIPES[model_id][index].tier
-	match RECIPES[model_id][index].output:
-		Goods.EIMER: return 2
-		Goods.BAUTEIL: return 3
-		Goods.WASSERPUMPE: return 4
-	return 2 if model_id == SMITHY else 1
-
+	return RECIPES[model_id][index].tier
 
 func start_production(index: int):
 	var required := recipe_level(model,index)

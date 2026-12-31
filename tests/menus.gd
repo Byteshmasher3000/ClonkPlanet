@@ -62,6 +62,14 @@ func run():
 	rooms.enter()
 	assert(rooms.kind == "warehouses")
 	var before = depot.get_stock(2)
+	rooms.room_search.text = "Gold"
+	rooms.refresh(depot)
+	assert(not rooms.keys[KEY_C].visible)
+	rooms.room_search.text = "holz"
+	rooms.refresh(depot)
+	assert(rooms.keys[KEY_C].visible)
+	rooms.room_search.clear()
+	rooms.refresh(depot)
 	rooms.keys[KEY_C].pressed.emit()
 	assert(depot.get_stock(2) == before - 1)
 	rooms.deposits[2].pressed.emit()

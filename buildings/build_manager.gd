@@ -1,88 +1,15 @@
 extends Node2D
 
-enum BuildingType {
-	LAGERHAUS,
-	WERKSTATT,
-	KOHLEKRAFTWERK,
-	RAFFINERIE, GENERATOR,
-	WINDRAD = 5, OFEN, SAEGEWERK, SCHMIEDE, WASSERKRAFT, AUFZUG, WINDE, BAND, MOTORLORE, BOOT, STROMMAST, WASSERTANK, LAVATANK, OELTANK, VERTEILER, STOLLEN, SCHIENE, SORTIERER, LADESTATION, MUSEUM, HANDEL, WOHNHAUS, HOF, FELD, MUEHLE, BACKSTUBE, LABOR, ELEKTRONIK, TIEFBOHRER, KUECHE, WACHTURM, MAUER, FALLE, BAGGER, RADLADER, BOHRER, DAMPFLOK, LUFTSCHIFF, BALLON, UBOOT, DYNAMIT, FERNLADUNG, SPRINKLER
-}
-
+const Catalog = preload("res://data/blueprints.gd")
+const BuildingType = Catalog.BuildingType
 const Rig = preload("res://gameplay/transport.gd")
 const Materials = preload("res://gameplay/materials.gd")
 const Item = preload("res://gameplay/item.gd")
-const DEVICES = {
-	Item.ItemType.EIMER: {Item.ItemType.EISENBARREN: 2},
-	Item.ItemType.BATTERIE: {0: 3, 4: 2, 5: 1},
-	Item.ItemType.WASSERPUMPE: {0: 2, 3: 2, 5: 1},
-}
-const PLANS = {
-	BuildingType.KUECHE: ["Küche & Apotheke", {3:4,4:3,0:2}],
-	BuildingType.LABOR: ["Forschungszentrum", {3:5,4:4,24:2}],
-	BuildingType.ELEKTRONIK: ["Elektronikfabrik", {34:3,36:3,35:4,46:1}],
-	BuildingType.TIEFBOHRER: ["Tiefbohrer", {34:5,46:2,49:1,52:1}],
-	BuildingType.RAFFINERIE: ["Raffinerie", {Item.ItemType.STAHL:4, Item.ItemType.BETON:3, Item.ItemType.STAHLROHR:2}],
-	BuildingType.GENERATOR: ["Treibstoffgenerator", {Item.ItemType.ELEKTROMOTOR:1, Item.ItemType.STAHL:3, Item.ItemType.KUPFERDRAHT:4}],
-	BuildingType.DYNAMIT: ["Dynamit · 5 s", {22:1, 2:1}],
-	BuildingType.FERNLADUNG: ["Fernladung · Punkt", {22:1, 12:1}],
-	BuildingType.SPRINKLER: ["Sprinkler", {10:2, 12:1}],
-	BuildingType.BAGGER: ["Bagger", {10:4, 12:2, 6:1}],
-	BuildingType.RADLADER: ["Radlader", {10:3, 12:1, 6:1}],
-	BuildingType.BOHRER: ["Tunnelbohrer", {Item.ItemType.STAHL:4, Item.ItemType.ZAHNRAD:3, 6:1}],
-	BuildingType.DAMPFLOK: ["Dampflok + 2 Wagen", {10:6, 3:6, 6:1}],
-	BuildingType.LUFTSCHIFF: ["Luftschiff", {3:5, 12:3, 6:1}],
-	BuildingType.BALLON: ["Heißluftballon", {3:3, 2:4, 6:1}],
-	BuildingType.UBOOT: ["U-Boot", {Item.ItemType.STAHL:3, Item.ItemType.GLAS:2, Item.ItemType.STAHLROHR:2, 6:1}],
-	BuildingType.LAGERHAUS: ["Lagerhaus", {2: 5, 0: 3}],
-	BuildingType.WERKSTATT: ["Werkstatt", {3: 4, 0: 4}],
-	BuildingType.KOHLEKRAFTWERK: ["Kohlekraftwerk", {0: 6, 4: 6, 5: 2}],
-	BuildingType.WASSERTANK: ["Wassertank", {10: 2, 3: 2}],
-	BuildingType.LAVATANK: ["Lavatank", {10: 3, 4: 4}],
-	BuildingType.OELTANK: ["Öltank", {10: 3, 3: 1}],
-	BuildingType.VERTEILER: ["Rohrverteiler", {10: 1, 12: 1}],
-	BuildingType.STROMMAST: ["Strommast", {3: 2, 10: 1}],
-	BuildingType.STOLLEN: ["Stollenverkleidung", {3: 2, 6: 1}],
-	BuildingType.SCHIENE: ["Loren-Schiene", {3: 1, 10: 1}],
-	BuildingType.AUFZUG: ["Aufzug", {3: 3, 10: 2, Item.ItemType.BAUTEIL: 1}],
-	BuildingType.WINDE: ["Seilwinde", {2: 3, 10: 1}],
-	BuildingType.BAND: ["Förderband", {3: 2, 10: 1}],
-	BuildingType.SORTIERER: ["Sortierband", {3:2, 10:1, Item.ItemType.KUPFERBARREN:1}],
-	BuildingType.LADESTATION: ["Lorenbelader", {3:3, 10:2, Item.ItemType.SILBERBARREN:1}],
-	BuildingType.MOTORLORE: ["Motorlore", {3: 2, 12: 1}],
-	BuildingType.BOOT: ["Boot", {3: 4}],
-	BuildingType.WINDRAD: ["Holzwindrad", {2: 5, 0: 3}],
-	BuildingType.OFEN: ["Schmelzofen", {0: 4, 4: 5}],
-	BuildingType.SAEGEWERK: ["Sägewerk", {0: 3, 2: 5}],
-	BuildingType.SCHMIEDE: ["Schmiede", {4: 4, 3: 3, 10: 2}],
-	BuildingType.WASSERKRAFT: ["Wasserkraftwerk", {0: 6, 3: 4, 12: 2}],
-	BuildingType.MUSEUM: ["Museum", {3:5, 4:6, 5:1}],
-	BuildingType.HANDEL: ["Handelsposten", {3:4, 0:4, 4:2}],
-	BuildingType.WOHNHAUS: ["Wohnhaus", {2:4, 0:2}],
-	BuildingType.HOF: ["Bauernhof", {2:3, 0:2}],
-	BuildingType.FELD: ["Getreidefeld", {2:1, 7:2}],
-	BuildingType.MUEHLE: ["Getreidemühle", {3:3, 0:3}],
-	BuildingType.BACKSTUBE: ["Bäckerei", {3:2, 4:3}],
-	BuildingType.WACHTURM: ["Wachturm", {3:4,0:3,10:1}],
-	BuildingType.MAUER: ["Steinmauer", {0:3}],
-	BuildingType.FALLE: ["Stachelfalle", {2:2,0:1}]
-}
+const DEVICES = Catalog.DEVICES
+const PLANS = Catalog.PLANS
 
 func required_level(id: int) -> int:
-	match id:
-		BuildingType.DYNAMIT: return 2
-		BuildingType.SPRINKLER: return 3
-		BuildingType.LABOR, BuildingType.KUECHE: return 2
-		BuildingType.TIEFBOHRER: return 7
-		BuildingType.GENERATOR, BuildingType.ELEKTRONIK: return 6
-		BuildingType.RAFFINERIE, BuildingType.BOHRER, BuildingType.UBOOT: return 5
-		BuildingType.BALLON: return 3
-		BuildingType.WINDRAD, BuildingType.LAGERHAUS, BuildingType.WERKSTATT, BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.WOHNHAUS, BuildingType.MAUER, BuildingType.FALLE, BuildingType.STOLLEN:
-			return 1
-		BuildingType.SCHMIEDE, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE, BuildingType.BOOT, BuildingType.HANDEL, BuildingType.MUSEUM, BuildingType.WACHTURM:
-			return 2
-		BuildingType.AUFZUG, BuildingType.WINDE, BuildingType.BAND, BuildingType.SCHIENE, BuildingType.MOTORLORE, BuildingType.SORTIERER, BuildingType.LADESTATION:
-			return 3
-	return 4
+	return Catalog.TIERS.get(id,4)
 
 func unlocked(id: int) -> bool:
 	return world.research.level >= required_level(id) and (id != BuildingType.TIEFBOHRER or world.research.has("deep"))
@@ -216,7 +143,7 @@ func toggle_build_mode():
 # Mausrad in beide Richtungen durch die Gebaeudetypen schalten.
 func cycle_building(direction: int):
 
-	var plans := BuildingType.values()
+	var plans := BuildingType.values().filter(unlocked)
 	var index := wrapi(plans.find(selected_building) + direction, 0, plans.size())
 	selected_building = plans[index] as BuildingType
 
@@ -642,12 +569,9 @@ func place_building():
 		BuildingType.WERKSTATT:
 			building = world.spawn_workshop(preview_x)
 
-		BuildingType.LABOR, BuildingType.ELEKTRONIK, BuildingType.TIEFBOHRER, BuildingType.KUECHE:
+		_ when selected_building in preload("res://data/production.gd").MODELS:
 			building = preload("res://buildings/factory.tscn").instantiate()
-			building.model = building.LAB + selected_building - BuildingType.LABOR
-		BuildingType.RAFFINERIE:
-			building = preload("res://buildings/factory.tscn").instantiate()
-			building.model = building.REFINERY
+			building.model = preload("res://data/production.gd").MODELS.find(selected_building)
 		BuildingType.GENERATOR:
 			building = world.spawn_coal_power_plant(preview_x)
 			if building:
@@ -659,9 +583,6 @@ func place_building():
 			building = world.spawn_wind_turbine(preview_x)
 		BuildingType.WASSERKRAFT:
 			building = preload("res://power/hydro.tscn").instantiate()
-		BuildingType.OFEN, BuildingType.SAEGEWERK, BuildingType.SCHMIEDE:
-			building = preload("res://buildings/factory.tscn").instantiate()
-			building.model = selected_building - BuildingType.OFEN
 
 	if building and not building.get_parent():
 		building.position = world.to_local(preview_position)

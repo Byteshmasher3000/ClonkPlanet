@@ -201,9 +201,7 @@ func plan_id(node) -> int:
 			return Plan.LADESTATION
 		return Plan.AUFZUG + node.mode
 	if node.is_in_group("factories"):
-		if node.model >= node.LAB:
-			return Plan.LABOR + node.model - node.LAB
-		return Plan.RAFFINERIE if node.model == node.REFINERY else Plan.OFEN + node.model
+		return node.Production.MODELS[node.model]
 	if node.is_in_group("coal_power_plants") and node.generator:
 		return Plan.GENERATOR
 	for group in GROUP_PLAN:
@@ -269,7 +267,7 @@ func advance_dismantle(delta: float, point: Vector2):
 func _input(event):
 	if event is InputEventKey and not event.pressed and Bindings.logical(event) == KEY_X:
 		cancel_dismantle()
-	if is_instance_valid(player.inside):
+	if player.inventory_open or is_instance_valid(player.inside):
 		return
 
 	if player.is_dead:
