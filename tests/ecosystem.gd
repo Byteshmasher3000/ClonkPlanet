@@ -21,6 +21,7 @@ func run():
 	for a in fauna.beasts:
 		counts[fauna.NAMES[a.kind]] = counts.get(fauna.NAMES[a.kind],0)+1
 	print(counts)
+	assert(fauna.wild_count() <= fauna.WILD_LIMIT)
 	for k in fauna.NAMES.size():
 		if k not in [fauna.SHARK,fauna.HEN]:
 			assert(counts.has(fauna.NAMES[k]),fauna.NAMES[k])
@@ -114,5 +115,13 @@ func run():
 			assert(fauna.valid(fauna.snapshot()))
 	assert(fauna.spring == 1 and fauna.beasts.size() > 0 and fauna.beasts.size() <= fauna.LIMIT)
 	assert(start_size != fauna.beasts.size() or fauna.beasts != original)
+	var crowded = fauna.snapshot()
+	crowded.animals.clear()
+	for i in 100:
+		var animal = original[i%original.size()].duplicate()
+		animal.pen = i < 10
+		crowded.animals.append(animal)
+	fauna.restore(crowded)
+	assert(fauna.wild_count() == 60 and fauna.beasts.size() == 70)
 	print("PASS ecosystem")
 	get_tree().quit()

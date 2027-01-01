@@ -110,7 +110,7 @@ func generate():
 		if dry(x):
 			spawn(Walker.MERCHANT,x,0)
 			break
-	for start in range(90,5800,430):
+	for start in range(370,5800,1100):
 		for attempt in 14:
 			var x := start+rng.randi_range(0,170)
 			if dry(x):
@@ -254,6 +254,8 @@ func restore(data: Dictionary):
 					animals += 1
 					if animals%2 == 0:
 						continue
+			if a[0] >= Walker.HARE and get_children().filter(func(child): return child.role >= Walker.HARE).size() >= 5:
+				continue
 			var npc = spawn(a[0],a[1],a[2])
 			npc.position.x = a[3]
 			npc.position.y = nature.surface[roundi(a[3])]

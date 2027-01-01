@@ -6,7 +6,31 @@ const NAMES := ["Hase","Reh","Wildschwein","Wolf","Bär","Fuchs","Schaf","Kuh","
 const PRODUCTS := {SHEEP:G.WOLLE,COW:G.MILCH,HEN:G.EI,FISH:G.FISCH,BEETLE:G.STERNKRISTALL}
 const PREY := [HARE,DEER,SHEEP,HEN]
 const LIMIT := 196
-const WILD_LIMIT := 150
+const WILD_LIMIT := 60
+
+func wild_count() -> int:
+	return beasts.reduce(func(total,a): return total + int(not a.pen),0)
+
+# Ältere, überfüllte Welten ausdünnen, ohne ganze Arten oder Hofbestände zu verlieren.
+func thin_wildlife():
+	var total := wild_count()
+	if total <= WILD_LIMIT:
+		return
+	var groups := {}
+	for a in beasts:
+		if not a.pen:
+			if not groups.has(a.kind):
+				groups[a.kind] = []
+			groups[a.kind].append(a)
+	while total > WILD_LIMIT:
+		var largest := []
+		for group in groups.values():
+			if group.size() > largest.size():
+				largest = group
+		largest.pop_back()
+		total -= 1
+	beasts = beasts.filter(func(a): return a.pen or groups[a.kind].any(func(b): return is_same(a,b)))
+
 const STEP := 0.2
 const M = preload("res://environment/terrain.gd").MaterialType
 var beasts := []
@@ -39,32 +63,28 @@ func seed_world():
 	if world.journey.current in [7,8,9]:
 		return
 	var counts := [0,0,0,0]
-	for x in range(84,ground.WIDTH-50,87):
+	for x in range(170,ground.WIDTH-50,205):
 		var y: int = n.surface[x]
 		if y > 760 or y < 20 or n.water.has_water(x,y-2):
 			continue
-		if world.journey.current in [2,10]:
+		if world.journey.current == 10 or (world.journey.current == 2 and x%2 == 0):
 			spawn(BEETLE if world.journey.current == 10 else BAT,Vector2(x,y-10))
-			if world.journey.current == 10:
-				continue
+			continue
 		var b: int = ground.biome(x)
 		var fauna: Array = [[HARE,SHEEP,COW,HARE],[DEER,BOAR,FOX,WOLF],[HARE],[BEAR,WOLF]][b]
 		if b == 2:
 			continue
 		var k: int = fauna[counts[b]%fauna.size()]
 		counts[b] += 1
-		for i in (3 if k == DEER else 1):
-			var col: int = x+i*12
-			if not n.water.has_water(col,n.surface[col]-1):
-				spawn(k,Vector2(col,n.surface[col]))
+		spawn(k,Vector2(x,y))
 	var caves := [0,0,0]
 	for p in n.caves.plants:
 		var region: int = n.caves.region_at(p.x,p.y)
-		var type := 0 if region == 0 else (1 if caves[1] < 9 else 2)
-		if caves[type] < [9,9,2][type] and rng.randf() < 0.24:
+		var type := 0 if region == 0 else (1 if caves[1] < 4 else 2)
+		if caves[type] < [4,4,1][type] and rng.randf() < 0.24:
 			spawn([BEETLE,BAT,BEAR][type],Vector2(p)-Vector2(0,12 if type == 1 else 0))
 			caves[type] += 1
-	for i in 4:
+	for i in 2:
 		for attempt in 50:
 			var p := Vector2i(rng.randi_range(100,ground.WIDTH-100),rng.randi_range(1600,ground.HEIGHT-150))
 			if ground.get_terrain_material(p.x,p.y) in [M.ERDE,M.STEIN]:
@@ -72,14 +92,14 @@ func seed_world():
 				break
 	var fish := 0
 	var sharks := 0
-	for x in range(30,ground.WIDTH-20,32):
+	for x in range(30,ground.WIDTH-20,89):
 		if not n.surface_water.has(x):
 			continue
 		var y: int = n.surface_water[x].keys().min()
-		if fish < 28 and n.water.has_water(x,y+7):
+		if fish < 13 and n.water.has_water(x,y+7):
 			spawn(FISH,Vector2(x,y+7))
 			fish += 1
-		if sharks < 3 and (ground.profile == Worlds.OCEAN or n.generator.sea.has_point(Vector2i(x,y+70))) and n.water.has_water(x,y+70) and not beasts.any(func(a): return a.kind == SHARK and absf(a.pos.x-x)<350):
+		if sharks < 2 and (ground.profile == Worlds.OCEAN or n.generator.sea.has_point(Vector2i(x,y+70))) and n.water.has_water(x,y+70) and not beasts.any(func(a): return a.kind == SHARK and absf(a.pos.x-x)<350):
 			spawn(SHARK,Vector2(x,y+70))
 			sharks += 1
 
@@ -102,6 +122,7 @@ func valid(data) -> bool:
 
 func restore(data: Dictionary):
 	beasts = data.animals.duplicate(true)
+	thin_wildlife()
 	rng.state = data.state
 	next_meal = data.meal
 	spring = floori(n.clock/(4*n.DAY))
@@ -251,7 +272,7 @@ func migrate():
 			continue
 		var habitat: Array = [[HARE,SHEEP,COW],[BOAR,FOX,DEER,WOLF],[],[BEAR,WOLF]][ground.biome(x)]
 		for k in habitat:
-			if not present.has(k) and beasts.size() < WILD_LIMIT:
+			if not present.has(k) and wild_count() < WILD_LIMIT:
 				spawn(k,Vector2(x,y))
 				present[k] = true
 				break
@@ -312,13 +333,14 @@ func feed(a: Dictionary, sites: Array):
 			if a.kind == BOAR and site.model == site.FIELD and site.progress > 0:
 				site.progress = maxf(0,site.progress-0.18)
 				a.food = minf(100,a.food+10)
-	if n.season() in [0,1] and a.food >= 65 and n.clock >= maxf(a.adult,a.birth) and beasts.size() < WILD_LIMIT:
-		if beasts.filter(func(other): return other.kind == a.kind).size() >= (40 if a.kind == FISH else 18):
+	if n.season() in [0,1] and a.food >= 65 and n.clock >= maxf(a.adult,a.birth) and (beasts.size() < 150 if a.pen else wild_count() < WILD_LIMIT):
+		var cap := 18 if a.pen else (15 if a.kind == FISH else 7)
+		if beasts.filter(func(other): return other.kind == a.kind and (a.pen or not other.pen)).size() >= cap:
 			a.birth = n.clock+120.0
 			return
 		var mate := closest(a.pos,[a.kind],165,a)
 		if not mate.is_empty() and mate.adult <= n.clock and mate.birth <= n.clock and mate.food >= 55:
-			a.birth = n.clock+220.0
+			a.birth = n.clock+(220.0 if a.pen else 440.0)
 			mate.birth = a.birth
 			a.food -= 18.0
 			var child := spawn(a.kind,a.pos,a.pen,true)

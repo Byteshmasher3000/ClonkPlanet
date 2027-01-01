@@ -177,7 +177,7 @@ func populate():
 			chance = 0.9
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
-	for x in range(84,terrain.WIDTH-100,319):
+	for x in range(290,terrain.WIDTH-100,713):
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 
@@ -727,7 +727,7 @@ func draw_surface_details(view: Rect2):
 func draw_flock(home: Vector2, view: Rect2):
 	var phase := clock*0.28+home.x
 	var leader := home+Vector2(115*sin(phase),-34+sin(phase*3)*10)
-	var count := 3+int(home.x)%3
+	var count := 2+int(home.x/713)%2
 	for i in count:
 		var rank := ceili(i/2.0)
 		var x := leader.x-18*rank*cos(phase)

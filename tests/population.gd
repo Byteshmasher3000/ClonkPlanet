@@ -30,7 +30,7 @@ func run():
 	var resident = population.get_child(0)
 	assert(trader.role == Walker.MERCHANT and resident.role == Walker.VILLAGER)
 	assert(population.houses.size() == population.villages.size()*2)
-	assert(population.get_children().filter(func(a): return a.role >= Walker.HARE).size() <= 14)
+	assert(population.get_children().filter(func(a): return a.role >= Walker.HARE).size() <= 5)
 	var market = population.houses[0]
 	check_prices(world,market)
 	var council = population.houses[1]

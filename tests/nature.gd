@@ -52,7 +52,7 @@ func run():
 	assert(n.caves.description(point) == name_before)
 	print("Fluid cells ",n.fluids.size())
 	assert(n.fluids.values().has(n.LAVA) and n.fluids.values().has(n.OIL))
-	assert(n.animals.size()>5 and n.flowers.size()>20)
+	assert(n.animals.size() in range(6,10) and n.flowers.size()>20)
 	for i in 4:
 		assert(terrain.biome([100,1400,2600,3600][i])==i)
 	assert(terrain.get_terrain_material(2600,terrain.surface_height(2600)+10) == terrain.MaterialType.SAND)
