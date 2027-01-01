@@ -9,7 +9,56 @@ var ridges: Array[Node2D] = []
 var ridge_views := [Rect2(),Rect2()]
 var ridge_styles := [[],[]]
 
+# Conservative bounds for the opaque rock backdrop. Columns around a
+# sampled edge are included because the backdrop uses 3 or 6 px strips.
+var cover := PackedInt32Array()
+var hidden_view := Rect2()
+var cloud_rects: Array[Rect2] = []
+const MAX_DROPS := 460
+const MAX_DENSITY := 1.6
+var particles: Array[Vector4] = []
+var stars := PackedVector2Array()
+var bands := PackedVector2Array()
+
+func reset_sky():
+	cover.clear()
+	hidden_view = Rect2()
+
+func cover_limit(view: Rect2) -> int:
+	if cover.is_empty():
+		cover.resize(ceili(nature.surface.size()/128.0))
+		for x in nature.surface.size():
+			cover[x>>7] = maxi(cover[x>>7],nature.terrain.surface_height(x)+9)
+		for bank in nature.generator.banks:
+			for i in range(maxi(0,bank.position.x>>7),mini(cover.size(),1+(bank.end.x>>7))):
+				cover[i] = maxi(cover[i],bank.position.y+9)
+	var limit := 0
+	for i in range(maxi(0,(floori(view.position.x)-6)>>7),mini(cover.size(),1+(ceili(view.end.x)>>7))):
+		limit = maxi(limit,cover[i])
+	return mini(limit,800)
+
+func refresh():
+	if hidden_view.has_area() and hidden_view == get_canvas_transform().affine_inverse()*get_viewport_rect():
+		return
+	queue_redraw()
+
 func _ready():
+	nature.map_reset.connect(reset_sky)
+	for i in 48:
+		var h := i/47.0
+		bands.append(Vector2(smoothstep(0,0.68,h),0.46*exp(-48*(h-0.37)*(h-0.37))))
+	for i in 87:
+		stars.append(Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64)))
+	for id in 10:
+		for band in 3:
+			for j in range(-4,5):
+				var r := 5+(1.0-absf(j)/5.0)*(15+8*sin(id*4.3+j*1.6))
+				var offset := Vector2(j*11+band*1.2,-r*0.65-band*2.5)
+				var half_size := Vector2.ONE*(r-band*0.9)
+				cloud_rects.append(Rect2(offset-half_size,half_size*2))
+	for i in ceili(MAX_DROPS*MAX_DENSITY):
+		var depth := fposmod(i*0.75488,1.0)
+		particles.append(Vector4(depth,lerpf(140,310,depth),fposmod(i*0.618034,1.0),fposmod(i*i*0.020947,1.0)))
 	for layer in 2:
 		var strip := Node2D.new()
 		strip.draw.connect(paint_ridges.bind(layer))
@@ -40,8 +89,15 @@ func _draw():
 	if screen.end.y <= 800:
 		for strip in ridges:
 			strip.hide()
-	if screen.position.y >= 800:
-		draw_cavern(screen)
+	hidden_view = Rect2()
+	var limit := 800 if screen.position.y >= 800 else cover_limit(screen)
+	if screen.position.y >= 800 or (screen.position.y >= limit and nature.get_parent().journey.current not in [6,7,9]):
+		hidden_view = screen
+		nature.water.water_material.set_shader_parameter("sky_light",Vector4.ZERO)
+		if screen.position.y < 800:
+			draw_rect(screen,Color("#352c39"))
+		if screen.end.y > 800:
+			draw_cavern(screen)
 		return
 	var start := screen.position
 	var size := screen.size
@@ -69,15 +125,14 @@ func _draw():
 		top = Color(route.D.SKY_COLORS[route.current]).darkened((1-sun)*0.45)
 		bottom = top.lightened(0.12 if route.current in [7,9] else 0.52)
 	for i in 48:
-		var h := i/47.0
-		var band := top.lerp(bottom,smoothstep(0,0.68,h))
-		band = band.lerp(Color("#ff899e") if dawn else Color("#f25770"),dusk*(1-storm)*0.46*exp(-48*(h-0.37)*(h-0.37)))
+		var band := top.lerp(bottom,bands[i].x)
+		band = band.lerp(Color("#ff899e") if dawn else Color("#f25770"),dusk*(1-storm)*bands[i].y)
 		draw_rect(Rect2(start+Vector2(0,size.y*i/48),Vector2(size.x,size.y/48+1)),band)
 	if route.current in [7,9]:
 		sun = 0.0
 	if sun < 1:
 		for i in 87:
-			var star := start+size*Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64))
+			var star := start+size*stars[i]
 			disc_at(star,0.85,Color(1,1,1,1-sun))
 	var arc := fposmod(nature.hour-6,12)/12
 	var orb := start+size*Vector2(0.14+0.72*arc,0.39-0.21*sin(arc*PI))
@@ -86,7 +141,7 @@ func _draw():
 	var glow := Color("#ffd978").lerp(Color("#ff7946"), dusk) if daytime else Color("#abdfff")
 	var radius := scale_factor * (17 if daytime else 12)
 	var water: ShaderMaterial = nature.water.water_material
-	water.set_shader_parameter("sky_light",Vector4(orb.x,radius,storm,dusk))
+	water.set_shader_parameter("sky_light",Vector4(orb.x,1.0/radius,1.0-storm,dusk*0.10))
 	water.set_shader_parameter("reflection",glow)
 	for i in range(18, 0, -1):
 		disc_at(orb, radius * (1 + i * 0.26), Color(glow, (0.055 - i*0.0025)*(1-storm)))
@@ -98,20 +153,24 @@ func _draw():
 		draw_circle(orb + Vector2(3, -4)*scale_factor, radius*0.13, Color("#b5cbe6"))
 	if route.current in [6,7,9]:
 		return
+	var span := size.x + 240 * scale_factor
+	var shade := Color("#454974").lerp(Color("#b1cfe5"), sun).lerp(Color("#36455e"), storm)
+	var light := Color("#868ab1").lerp(Color("#fffef6"), sun).lerp(Color("#ffbb93"), dusk*0.7).lerp(Color("#657892"), storm)
 	for layer in 2:
-		var span := size.x + 240 * scale_factor
-		var shade := Color("#454974").lerp(Color("#b1cfe5"), sun).lerp(Color("#36455e"), storm)
-		var light := Color("#868ab1").lerp(Color("#fffef6"), sun).lerp(Color("#ffbb93"), dusk*0.7).lerp(Color("#657892"), storm)
 		for i in 5:
 			var id := i + layer * 5
 			var x := fposmod(span*(i*0.2 + layer*0.11) - nature.cloud_drift*(3+layer*5+i%2) - start.x*(0.05+layer*0.07), span)
 			var y := size.y * (0.09 + fposmod(id*0.137, 0.32))
+			if start.y+y-100 >= limit:
+				continue
 			var zoom := scale_factor * (0.46 + layer*0.36 + 0.19*sin(id*7.1))
-			draw_cloud(start + Vector2(x - 120*scale_factor, y), zoom, id, shade, light)
+			var local_x := x-120*scale_factor
+			if local_x+80*zoom >= 0 and local_x-80*zoom <= size.x:
+				draw_cloud(start+Vector2(local_x,y),zoom,id,shade,light)
 	draw_horizon(screen,bottom,sun,storm)
 	for layer in 2:
 		var baseline := size.y*(0.52+layer*0.12)
-		if start.y+baseline-25 >= 800:
+		if start.y+baseline-25 >= limit:
 			break
 		var points := PackedVector2Array()
 		var spacing := maxi(8,ceili(6.0/get_canvas_transform().x.length()))
@@ -122,7 +181,7 @@ func _draw():
 		points.append(screen.end+Vector2(12,1))
 		points.append(Vector2(start.x-10,screen.end.y+1))
 		draw_colored_polygon(points,bottom.lerp(Color("#265667"),0.35+0.24*layer))
-	draw_treeline(screen,bottom)
+	draw_treeline(screen,bottom,limit)
 	var left := maxi(0,floori(start.x))
 	var right := mini(nature.surface.size(),ceili(screen.end.x))
 	if nature.flash > 0.08:
@@ -141,7 +200,7 @@ func _draw():
 					branch = fork
 			bolt = target
 	if nature.weather and start.y < 800:
-		draw_precipitation(screen,time)
+		draw_precipitation(screen,time,limit)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	var banks: Array = nature.generator.banks.filter(func(r): return r.position.x < right and r.end.x > left)
 	var stride := 6 if get_canvas_transform().x.length() < 0.8 else 3
@@ -177,9 +236,9 @@ func draw_horizon(screen: Rect2, haze: Color, sun: float, storm: float):
 			var cap := 0.34 if nature.season() == 3 else 0.17
 			draw_colored_polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
 
-func draw_treeline(screen: Rect2, haze: Color):
+func draw_treeline(screen: Rect2, haze: Color, limit: int):
 	# Unterhalb der Felsabdeckung ist die ganze Silhouette verdeckt.
-	if screen.position.y + screen.size.y*0.59 - 64 >= 800 or nature.terrain.profile in [Worlds.DESERT,Worlds.WEST,Worlds.OCEAN]:
+	if screen.position.y + screen.size.y*0.59 - 64 >= limit or nature.terrain.profile in [Worlds.DESERT,Worlds.WEST,Worlds.OCEAN]:
 		return
 	var shade := haze.lerp(Color("#163e49"),0.72)
 	var season: int = nature.season()
@@ -297,20 +356,17 @@ func paint_ridges(layer: int):
 
 func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Color):
 	# Draw each entire silhouette before the next highlight to keep a shared shadow.
+	draw_set_transform(origin,0,Vector2(zoom,zoom*0.76))
 	for band in 3:
-		var tint := shade.lerp(light, [0.0, 0.55, 1.0][band])
-		draw_set_transform(origin, 0, Vector2(zoom, zoom * 0.76))
-		for j in range(-4, 5):
-			var hump := 1.0 - absf(j)/5.0
-			var r := 5 + hump * (15 + 8*sin(id*4.3 + j*1.6))
-			var offset := Vector2(j*11 + band*1.2, -r*0.65 - band*2.5)
-			var half_size := Vector2.ONE * (r - band*0.9)
-			draw_texture_rect(cloud_disc, Rect2(offset-half_size, half_size*2), false, tint)
+		var tint := shade.lerp(light,[0.0,0.55,1.0][band])
+		var first := id*27+band*9
+		for j in range(first,first+9):
+			draw_texture_rect(cloud_disc,cloud_rects[j],false,tint)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
-func draw_precipitation(view: Rect2, time: float):
-	var density := clampf(view.get_area()/225000.0,0.65,1.6)
-	var count := roundi(density * (250 if nature.weather == 1 else 460)*minf(nature.wind,1))
+func draw_precipitation(view: Rect2, time: float, limit: int):
+	var density := clampf(view.get_area()/225000.0,0.65,MAX_DENSITY)
+	var count := roundi(density * (250 if nature.weather == 1 else MAX_DROPS)*minf(nature.wind,1))
 	var breeze: float = nature.wind_at(view.get_center().x)
 	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
 	var snow_by_biome := {}
@@ -322,18 +378,21 @@ func draw_precipitation(view: Rect2, time: float):
 	var center := view.get_center()
 	var drift_time: float = time*0.06+nature.cloud_drift*0.09
 	for i in count:
-		var depth := fposmod(i*0.75488,1.0)
-		var drift := drift_time*lerpf(140,310,depth)
-		var x := view.position.x + view.size.x*fposmod(i*0.618034-(drift+center.x)/960.0,1.0)
+		var particle := particles[i]
+		var depth := particle.x
+		var drift := drift_time*particle.y
+		var x := view.position.x + view.size.x*fposmod(particle.z-(drift+center.x)/960.0,1.0)
 		if x < 0 or x >= nature.surface.size():
+			continue
+		if view.position.y >= nature.surface[int(x)]:
 			continue
 		var biome: int = nature.terrain.biome(int(x))
 		if not snow_by_biome.has(biome):
 			snow_by_biome[biome] = nature.snowing(int(x))
 		var snow: bool = snow_by_biome[biome]
 		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
-		var y := view.position.y + view.size.y*fposmod(i*i*0.020947+(time*speed-center.y)/540.0,1.0)
-		if y >= nature.surface[int(x)]:
+		var y := view.position.y + view.size.y*fposmod(particle.w+(time*speed-center.y)/540.0,1.0)
+		if y >= limit or y >= nature.surface[int(x)]:
 			continue
 		if snow:
 			disc_at(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))

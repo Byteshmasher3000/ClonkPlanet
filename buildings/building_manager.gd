@@ -34,6 +34,28 @@ var building_states: Dictionary = {}
 var particles: Array = []
 
 var check_timer := 0.0
+var support_tick := 0
+var changed_ground := {}
+var checked_origins := {}
+
+func mark_ground(p: Vector2i, _solid: bool):
+	changed_ground[p/128] = true
+
+func needs_check(building: Node2D, origin: Vector2i) -> bool:
+	if checked_origins.get(building) != origin:
+		return true
+	var tier: int = world.simulation_tier(building.position)
+	var interval := 1 if tier == 0 else (4 if tier == 1 else 8)
+	if (support_tick+origin.x) % interval == 0:
+		return true
+	if not changed_ground.is_empty():
+		var a := (origin-Vector2i(64,0))/128
+		var b := (origin+Vector2i(64,3))/128
+		for x in range(a.x,b.x+1):
+			for y in range(a.y,b.y+1):
+				if changed_ground.has(Vector2i(x,y)):
+					return true
+	return false
 
 var status_text := ""
 var status_timer := 0.0
@@ -46,6 +68,7 @@ var status_timer := 0.0
 
 func _ready():
 	z_index = 5
+	terrain.solidity_changed.connect(mark_ground)
 
 
 func _process(delta):
@@ -107,6 +130,9 @@ func register_buildings():
 
 # Zustand aller Gebaeude aktualisieren
 func update_buildings(delta: float):
+	support_tick += 1
+	# Keep only currently registered buildings.
+	var current := {}
 
 	for building in building_states.keys():
 
@@ -120,7 +146,10 @@ func update_buildings(delta: float):
 
 		var state: Dictionary = building_states[building]
 
-		state["support"] = calculate_support(building)
+		var origin := Vector2i(terrain.to_local(building.global_position).floor())
+		current[building] = origin
+		if needs_check(building,origin):
+			state["support"] = calculate_support(building)
 
 		# Schaden bei fehlendem Fundament
 		if state["support"] < MIN_SUPPORT:
@@ -134,6 +163,9 @@ func update_buildings(delta: float):
 		if state["health"] <= 0.0:
 			destroy_building(building)
 
+
+	checked_origins = current
+	changed_ground.clear()
 
 # Fundament pruefen
 func calculate_support(building: Node2D) -> float:

@@ -65,7 +65,7 @@ func _ready():
 	col.add_theme_constant_override("separation",10)
 	var nav := HBoxContainer.new()
 	col.add_child(nav)
-	for name_text in ["Weltkarte","Statistik","Tutorial","Materialien"]:
+	for name_text in ["Weltkarte","Statistik","Tutorial","Materialien","Leistung"]:
 		tabs.append(button(nav,name_text,show_page.bind(tabs.size())))
 	button(nav,"Zurück · Esc",close)
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -143,7 +143,7 @@ func show_page(index: int):
 		child.queue_free()
 	scroll.scroll_vertical = 0
 	chart.visible = page == 0
-	scroll.visible = page in [1,2]
+	scroll.visible = page in [1,2,4]
 	materials.visible = page == 3
 	match page:
 		0:
@@ -152,6 +152,7 @@ func show_page(index: int):
 			chart.queue_redraw()
 			map_hint()
 		1: statistics()
+		4: hud.power_saver.build_page(self)
 		3:
 			materials.open(hud.rooms.builder)
 			footer.text = "Zutaten und Produkte anklicken, um ihre Einträge zu öffnen. Mengen ohne Forschungsboni."

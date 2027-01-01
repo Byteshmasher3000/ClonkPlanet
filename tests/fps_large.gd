@@ -15,6 +15,9 @@ func _enter_tree():
 	seed(4185)
 
 func _ready():
+	# Benchmark scenes explicitly control the frame cap.
+	$"../HUD".power_saver.set_process(false)
+	$"../HUD".power_saver.restore()
 	call_deferred("run")
 
 func place(pos: Vector2):

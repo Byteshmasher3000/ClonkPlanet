@@ -200,15 +200,22 @@ func _process(delta):
 	if capacity > 0:
 		animation_delay -= delta
 		if animation_delay <= 0 and not staff.is_empty():
-			redraw_visible(residents)
-			animation_delay = 0.12
+			var tier: int = world.simulation_tier(position)
+			if tier == 0:
+				redraw_visible(residents)
+			animation_delay = [0.12,0.5,1.0][tier]
 		elapsed += delta
-		if elapsed >= 1.0:
+		while elapsed >= 1.0:
 			advance(1.0)
 			elapsed -= 1.0
 	elif model == MILL and rotating:
 		mill_phase = fposmod(mill_phase + delta*1.35,TAU)
-		redraw_visible(self)
+		animation_delay -= delta
+		if animation_delay <= 0:
+			var tier: int = world.simulation_tier(position)
+			animation_delay = [0.0,0.1,0.5][tier]
+			if tier == 0:
+				redraw_visible(self)
 	elif model != HOME:
 		elapsed += delta
 		if elapsed >= 1:

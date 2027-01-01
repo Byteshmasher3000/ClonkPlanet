@@ -37,6 +37,8 @@ func run():
 	assert(not rooms.confirm_upgrade.visible and rooms.effects.text.contains("90"))
 	rooms.leave()
 	player.position = origin
+	# Die Pumpenkette benötigt die Freischaltung der Wasserpumpe.
+	world.research.level = 4
 	var plants := []
 	for model in 3:
 		var plant = preload("res://buildings/factory.tscn").instantiate()

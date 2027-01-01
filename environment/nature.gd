@@ -362,7 +362,7 @@ func _process(delta):
 			flash = 0.19
 			next_bolt = randf_range(4,10)
 	update_light()
-	sky.queue_redraw()
+	sky.refresh()
 	caves.queue_redraw()
 	queue_redraw()
 
@@ -768,9 +768,9 @@ func _draw():
 		return
 	events.draw_warning()
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if weather and view.position.y < 780:
+		draw_splashes(view.grow(16))
 	view = view.grow(40)
-	if view.position.y < 780 and weather:
-		draw_splashes(view)
 	if view.position.y < 780:
 		draw_meadow(view)
 	for bucket in visible_fluids(view):
@@ -944,7 +944,7 @@ func draw_splashes(view: Rect2):
 		var phase := clock*3.4 + i*0.618
 		var t := fposmod(phase,1.0)
 		var x := i*spacing + posmod(i*37 + floori(phase)*17,spacing)
-		if x >= terrain.WIDTH or snowing(x):
+		if x >= terrain.WIDTH or x < view.position.x or x >= view.end.x or surface[x] < view.position.y or snowing(x):
 			continue
 		var y := surface[x]
 		var wet: bool = water.has_water(x,y-1)
@@ -952,7 +952,7 @@ func draw_splashes(view: Rect2):
 			if terrain.profile == Worlds.OCEAN and water.has_water(x,Worlds.SEA_LEVEL):
 				y = Worlds.SEA_LEVEL
 			else:
-				while y > 0 and water.has_water(x,y-1):
+				while y > view.position.y and y > 0 and water.has_water(x,y-1):
 					y -= 1
 		var p := Vector2(x,y)
 		if not view.has_point(p):

@@ -7,7 +7,16 @@ var angle := 0.0
 @onready var water = get_parent().get_node("Water")
 
 
+var sampled := Rect2i()
+var wet := 0
+var dirty := true
+
+func water_changed(p: Vector2i, _filled: bool):
+	if not dirty and sampled.has_point(p):
+		dirty = true
+
 func _ready():
+	water.wet_changed.connect(water_changed)
 	add_to_group("buildings")
 	add_to_group("hydro")
 	add_to_group("power_producers")
@@ -21,17 +30,25 @@ func _exit_tree():
 
 func _physics_process(delta):
 	var base := Vector2i(water.terrain.to_local(global_position).round())
-	var wet := 0
-	for x in range(41, 58, 2):
-		for y in range(-4, 17, 2):
-			if water.has_water(base.x + x, base.y + y):
-				wet += 1
+	var corner := base+Vector2i(41,-4)
+	if dirty or sampled.position != corner:
+		sampled = Rect2i(corner,Vector2i(17,21))
+		dirty = false
+		wet = 0
+		for x in range(41,58,2):
+			for y in range(-4,17,2):
+				if water.has_water(base.x+x,base.y+y):
+					wet += 1
+	var old := current_power
 	current_power = MAX_POWER * minf(1.0, wet / 24.0)
 	if get_parent().research.level >= 6:
 		current_power *= 1.5
-	power.set_production(self, current_power)
-	angle = fposmod(angle + delta * current_power / 40.0, TAU)
-	queue_redraw()
+	if old != current_power:
+		power.set_production(self,current_power)
+	if current_power > 0:
+		angle = fposmod(angle + delta * current_power / 40.0, TAU)
+		if get_parent().simulation_tier(position) == 0:
+			queue_redraw()
 
 
 func _draw():

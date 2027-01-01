@@ -41,6 +41,7 @@ var storage_fill_style: StyleBoxFlat
 
 var pack_button := Button.new()
 var occupied_slots := -1
+var power_saver = preload("res://ui/power_saver.gd").new()
 var journal = preload("res://ui/journal.gd").new()
 var finds = preload("res://ui/resource_notices.gd").new()
 var minimap = preload("res://ui/minimap.gd").new()
@@ -104,6 +105,7 @@ func _ready():
 	add_child(minimap)
 	add_child(rooms)
 	add_child(dialogs)
+	add_child(power_saver)
 	add_child(journal)
 	add_child(finds)
 	create_save_menu()
@@ -346,10 +348,10 @@ func create_save_menu() -> void:
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
 	heading.add_child(title)
-	for i in 4:
+	for i in 5:
 		var tab := Button.new()
 		style_button(tab)
-		tab.text = ["Karte","Statistik","Tutorial","Materialien"][i]
+		tab.text = ["Karte","Statistik","Tutorial","Materialien","Leistung"][i]
 		tab.pressed.connect(journal.open.bind(i))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(tab)

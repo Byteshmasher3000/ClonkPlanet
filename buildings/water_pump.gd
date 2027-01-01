@@ -35,7 +35,10 @@ const OUTLET_OFFSET = Vector2(30, -44)
 const INTAKE_PORT = Vector2(-7, -7)
 const OUTLET_PORT = Vector2(7, -12)
 
-var enabled := false
+var enabled := false:
+	set(value):
+		enabled = value
+		set_physics_process(value)
 var pumping := false
 var requested_power := 0.0
 var check_timer := 0.0
@@ -63,6 +66,7 @@ var outlet_offsets: Array[Vector2i] = []
 
 
 func _ready():
+	set_physics_process(enabled)
 	add_to_group("devices")
 	add_to_group("water_pumps")
 	add_to_group("power_consumers")
@@ -222,7 +226,7 @@ func _process(delta):
 
 	var nearby_now: bool = player.inside == self
 
-	if enabled or nearby_now or nearby_now != player_nearby:
+	if (enabled and world.simulation_tier(position) == 0) or nearby_now or nearby_now != player_nearby:
 		queue_redraw()
 
 	player_nearby = nearby_now

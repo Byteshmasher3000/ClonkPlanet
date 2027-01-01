@@ -141,6 +141,8 @@ func change_stock(type: int, amount: int) -> bool:
 		15: sand = next_stock
 		ITEM_IRON: stored_iron = next_stock
 		ITEM_SAPLING: stored_saplings = next_stock
+	if is_node_ready():
+		world.stock_revision += 1
 	queue_redraw()
 	return true
 

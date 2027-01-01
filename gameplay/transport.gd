@@ -149,8 +149,10 @@ func route_stack(item, slot: int):
 			item.queue_free()
 
 func _physics_process(delta):
-	queue_redraw()
 	if is_in_group("conveyors"):
+		var tier: int = get_parent().simulation_tier(position)
+		if tier == 0:
+			queue_redraw()
 		transfer_delay = maxf(0,transfer_delay-delta)
 		var occupied := false
 		phase = fposmod(phase + direction * delta * 60, 12)
@@ -174,8 +176,11 @@ func _physics_process(delta):
 			feed_belt()
 		if mode == Mode.LOADER and filter_slot >= 0 and transfer_delay <= 0:
 			feed_cart()
+			if transfer_delay <= 0 and tier > 0:
+				transfer_delay = 0.1 if tier == 1 else 0.25
 		return
 
+	queue_redraw()
 	var end := global_position + Vector2.DOWN * depth
 	var nearby = player.global_position.distance_to(global_position) <= 34
 	var rider = null

@@ -26,18 +26,30 @@ var level := 1:
 		if facade:
 			facade.queue_redraw()
 			queue_redraw()
-var chain := 0
+var chain := 0:
+	set(value):
+		if chain != value and is_node_ready():
+			set_process(true)
+			retry = 0.0
+		chain = value
 const CHAINS := ["Aus", "Werkzeug", "Pumpe"]
 var model := 0:
 	set(value):
 		model = value
+		if is_node_ready():
+			set_process(true)
 		# Laden und Koop setzen das Modell auch nach _ready.
 		if facade:
 			blade.visible = model == 1
 			facade.queue_redraw()
 			queue_redraw()
 var job := 0
-var auto_job := -1
+var auto_job := -1:
+	set(value):
+		if auto_job != value and is_node_ready():
+			set_process(true)
+			retry = 0.0
+		auto_job = value
 var retry := 0.0
 var stock := [0, 0]
 
@@ -207,15 +219,29 @@ func extract_ore(material: int) -> bool:
 	survey[material] = 0
 	return false
 
-var staff_job := -1
+var staff_job := -1:
+	set(value):
+		if staff_job != value and is_node_ready():
+			set_process(true)
+			retry = 0.0
+		staff_job = value
 var staff_time := 0.0
 var research_bonus := 0.0
 
+var stock_checked := -1
+
 func _process(delta):
-	staff_time -= delta
-	if staff_time<=0:
-		staff_job = -1
-		research_bonus = 0.0
+	if staff_time > 0:
+		staff_time -= delta
+		if staff_time <= 0:
+			staff_job = -1
+			research_bonus = 0.0
+	var tier: int = world.simulation_tier(position)
+	var automatic := auto_job >= 0 or chain != 0 or staff_job >= 0
+	if not production_active and not automatic and model not in [LAB,APIARY]:
+		refresh_visuals(false,true)
+		set_process(false)
+		return
 	if model == LAB:
 		var output: float = world.industry.lab_power(self)
 		if output > 0 and not power_manager.producers.has(self):
@@ -228,16 +254,26 @@ func _process(delta):
 			refresh_power()
 		if researching and not world.get_node("Coop").joining:
 			world.research.work(delta * (1.0+research_bonus) * (2.0 if power_manager.has_power(self) else 1.0),world)
-	super(delta * (powered_speed() if power_manager.has_power(self) else 1.0))
-	if (auto_job < 0 and chain == 0 and staff_job < 0) or production_active:
+	# Charge only elapsed powered time. Stop at a recipe boundary even
+	# between background updates, so the grid and stock stay current.
+	if production_active or tier == 0:
+		update_work(delta,powered_speed() if production_active else 1.0,tier)
+	if not automatic or production_active:
 		return
 	retry -= delta
-	if retry > 0:
+	if retry > 0 and (tier == 0 or stock_checked == world.stock_revision):
 		return
+	stock_checked = world.stock_revision
 	retry = 0.15 if world.research.level >= 7 else 0.5
+	if tier > 0:
+		retry = maxf(retry,0.5 if tier == 1 else 1.0)
 	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false)
 	for i in RECIPES[model].size():
+		if stock[i] == 0:
+			continue
 		for depot in supply.depots:
+			if stock[i] == 0:
+				break
 			var amount = mini(stock[i], maxi(0, depot.CAPACITY - depot.get_total_stock()))
 			if amount > 0 and depot.change_stock(RECIPES[model][i].output, amount):
 				stock[i] -= amount
@@ -350,6 +386,8 @@ func next_deposit() -> int:
 	return choice
 
 func finish_production():
+	production_timer = 0.0
+	retry = 0.0
 	var recipe = RECIPES[model][job]
 	var product = preload("res://buildings/warehouse.gd").ITEM_NAMES[recipe.output]
 	if model == DRILL and not extract_ore(recipe.mineral):

@@ -27,6 +27,9 @@ func run():
 	n.hour = 8.0
 	player.position = Vector2(1650,n.surface[1650])
 	await capture("valley")
+	if DisplayServer.get_name() != "headless":
+		assert(not n.sky.hidden_view.has_area())
+		assert(n.water.water_material.get_shader_parameter("sky_light").z > 0)
 	var center := Vector2i(1540,1520)
 	for y in range(-104,16):
 		for x in range(-226,227):
@@ -52,6 +55,9 @@ func run():
 	player.facing = 1
 	n.update_light()
 	await capture("mine")
+	if DisplayServer.get_name() != "headless":
+		assert(n.sky.hidden_view.has_area())
+		assert(n.water.water_material.get_shader_parameter("sky_light") == Vector4.ZERO)
 	t.set_terrain_material(center.x,center.y,t.MaterialType.LUFT)
 	assert(a.torches.is_empty())
 	if a.audio.channels.is_empty():
@@ -75,5 +81,12 @@ func run():
 	player.position = Vector2(center)
 	a.audio.mix_weather(n,4.0)
 	assert(a.audio.channels[2].volume_linear < 0.01)
+	if DisplayServer.get_name() != "headless":
+		player.position = Vector2(1650,n.surface[1650])
+		player.velocity = Vector2.ZERO
+		n.hour = 17.5
+		await capture("return")
+		assert(not n.sky.hidden_view.has_area())
+		assert(n.water.water_material.get_shader_parameter("sky_light").z > 0)
 	print("PASS atmosphere")
 	get_tree().quit()

@@ -17,9 +17,20 @@ var stored_planks := 0
 var stored_bricks := 0
 var stored_bars := 0
 
-var production_active := false
+var production_active := false:
+	set(value):
+		production_active = value
+		if is_node_ready():
+			set_process(true)
 var production_type := Product.BRETTER
-var production_timer := 0.0
+# Saved progress includes powered time accumulated between background ticks.
+var work_credit := 0.0
+var production_timer := 0.0:
+	get:
+		return maxf(0.0,production_timer-work_credit)
+	set(value):
+		production_timer = value
+		work_credit = 0.0
 var production_duration := 1.0
 
 var status_text := "Bereit"
@@ -82,17 +93,32 @@ func hand_operation() -> bool:
 var last_visual_state := -1
 
 func _process(delta):
+	if not production_active:
+		queue_redraw()
+		set_process(false)
+		return
+	update_work(delta,1.0,world.simulation_tier(position))
+
+func update_work(delta: float, speed: float, tier: int):
 	production_powered = production_active and power_manager.has_power(self)
-	if hand_operation():
-		delta *= 0.5
-	if production_powered or hand_operation():
-		production_timer = maxf(0.0, production_timer - delta)
+	var manual := hand_operation()
+	if production_powered or manual:
+		work_credit += delta * (0.5 if manual else speed)
+		if tier > 0 and last_visual_state == -1 and work_credit < (0.1 if tier == 1 else 0.5) and production_timer > 0.0:
+			return
+		var remaining := production_timer
+		production_timer = remaining
 		if production_timer <= 0.0:
 			finish_production()
 	# Ruhende Betriebe nur bei Zustandswechseln neu zeichnen.
+	if tier > 0:
+		if last_visual_state != -1:
+			last_visual_state = -1
+			queue_redraw()
+		return
 	var running := production_powered or hand_operation()
 	var visual_state := int(production_active) + 2*int(running) + 4*int(world.research.level >= 7)
-	refresh_visuals(running, visual_state != last_visual_state)
+	refresh_visuals(running,visual_state != last_visual_state)
 	last_visual_state = visual_state
 
 func refresh_visuals(running: bool, changed: bool):

@@ -25,6 +25,18 @@ var combat = preload("res://gameplay/combat.gd").new()
 var journey = preload("res://gameplay/expeditions.gd").new()
 var industry = preload("res://gameplay/future.gd").new()
 var reserve_worker
+var stock_revision := 0
+@onready var main_actor = $Player
+@onready var network = $Coop
+
+# Visible chunks and both LAN players always get the full simulation.
+func simulation_tier(point: Vector2) -> int:
+	if terrain.previous_window.has_point(Vector2i(point)/128):
+		return 0
+	var distance := point.distance_squared_to(main_actor.position)
+	if is_instance_valid(network.guest):
+		distance = minf(distance,point.distance_squared_to(network.guest.position))
+	return 0 if distance <= 900*900 else (1 if distance <= 2400*2400 else 2)
 
 
 func add_worker():

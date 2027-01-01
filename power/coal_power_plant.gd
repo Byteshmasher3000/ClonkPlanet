@@ -43,6 +43,8 @@ func supply_coal():
 
 
 func _physics_process(delta):
+	if burn_remaining <= 0 and stored_coal == 0 and current_power == 0 and smoke.is_empty():
+		return
 	if burn_remaining > 0.0:
 		burn_remaining -= delta
 	while burn_remaining <= 0.0 and stored_coal > 0:
@@ -56,6 +58,11 @@ func _physics_process(delta):
 		current_power *= 1.5
 	if is_instance_valid(power_manager):
 		power_manager.set_production(self, current_power)
+	if get_parent().simulation_tier(position) > 0:
+		smoke.clear()
+		if current_power == 0:
+			queue_redraw()
+		return
 	if current_power > 0.0:
 		flame_time += delta
 		smoke_timer += delta

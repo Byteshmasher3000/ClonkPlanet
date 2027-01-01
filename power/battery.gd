@@ -34,6 +34,8 @@ func _exit_tree():
 		power_manager.unregister_object(self)
 
 
+var displayed := -1.0
+
 func _process(_delta):
 	if is_instance_valid(power_manager) and power_manager.storages.has(self):
 		var boost := 2.0 if get_parent().research.has("cells") else 1.0
@@ -43,7 +45,10 @@ func _process(_delta):
 		data.capacity = CAPACITY * (3.0 if get_parent().research.has("storage") else 1.0)
 		data.max_charge = MAX_CHARGE_POWER * boost
 		data.max_discharge = MAX_DISCHARGE_POWER * boost
-	queue_redraw()
+		var ratio: float = data.energy/data.capacity
+		if ratio != displayed and get_parent().simulation_tier(position) == 0:
+			displayed = ratio
+			queue_redraw()
 
 
 func _draw():

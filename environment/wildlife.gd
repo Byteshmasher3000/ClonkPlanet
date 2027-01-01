@@ -300,15 +300,18 @@ func migrate():
 				break
 
 var movement_tick := 0
+const MIDDLE_INTERVAL := 2
 const DISTANT_INTERVAL := 5
+const REMOTE_INTERVAL := 10
 
 func movement_due(home: Vector2, pos: Vector2, focus: Array[Vector2]) -> bool:
-	if (movement_tick + int(home.x)) % DISTANT_INTERVAL == 0:
-		return true
+	var distance := INF
 	for center in focus:
-		if center.distance_squared_to(pos) <= 900*900:
-			return true
-	return false
+		distance = minf(distance,pos.distance_squared_to(center))
+	if distance <= 900*900 or ground.previous_window.has_point(Vector2i(pos)/128):
+		return true
+	var interval := MIDDLE_INTERVAL if distance <= 1800*1800 else (DISTANT_INTERVAL if distance <= 2400*2400 else REMOTE_INTERVAL)
+	return (movement_tick+int(home.x)) % interval == 0
 
 func advance():
 	movement_tick += 1

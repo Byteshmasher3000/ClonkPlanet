@@ -27,6 +27,12 @@ func run():
 		assert(fauna.movement_due(Vector2.ZERO,Vector2(50,20),focus))
 		updates += int(fauna.movement_due(distant,distant,focus))
 	assert(updates == 1)
+	for pair in [[1400,5],[4200,1]]:
+		updates = 0
+		for i in 10:
+			fauna.movement_tick = i
+			updates += int(fauna.movement_due(Vector2.ZERO,Vector2(pair[0],40),focus))
+		assert(updates == pair[1])
 	focus.append(distant)
 	assert(fauna.movement_due(distant,distant,focus))
 	fauna.movement_tick = 0
