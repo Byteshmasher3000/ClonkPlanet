@@ -107,6 +107,7 @@ func in_dome(pos: Vector2) -> bool:
 var queue := []
 var elapsed := 0.0
 var paused_build := 0.0
+var original_core := false
 
 func has(id: String) -> bool:
 	return completed.has(id)
@@ -171,7 +172,7 @@ func summary() -> String:
 	return "%s · %d %% · %d weitere" % [p.title, int(100*elapsed/p.seconds), queue.size()-1]
 
 func snapshot() -> Dictionary:
-	return {paused_build=paused_build,sites=sites.duplicate(),completed=completed.duplicate(),queue=queue.duplicate(),elapsed=elapsed}
+	return {original_core=original_core,paused_build=paused_build,sites=sites.duplicate(),completed=completed.duplicate(),queue=queue.duplicate(),elapsed=elapsed}
 
 func valid(data) -> bool:
 	if not data is Dictionary or not data.get("queue") is Array or not data.get("completed") is Dictionary:
@@ -206,3 +207,4 @@ func restore(data: Dictionary):
 	queue = data.queue.duplicate()
 	elapsed = data.elapsed
 	paused_build = data.get("paused_build",0.0)
+	original_core = data.get("original_core",false) == true

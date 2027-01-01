@@ -41,7 +41,8 @@ func run():
 				assert(not t.is_solid(p.x+80,p.y-10))
 	player.position = start
 	for kind in Deep.NAMES.size():
-		assert(counts.get(kind) == 3)
+		assert(counts.get(kind,0) >= 3)
+	assert(t.depths.rooms.any(func(r): return r.p.y > 6144 and r.p.x > 6000))
 	var state = SaveManager.Snapshot.capture(get_parent())
 	assert(SaveManager.Snapshot.validate(get_parent(),state))
 	var camera = player.get_node("Camera2D")

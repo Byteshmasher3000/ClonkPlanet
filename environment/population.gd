@@ -92,10 +92,11 @@ func generate():
 	visit = 0
 	var sites := occupied_sites()
 	var trees := get_tree().get_nodes_in_group("trees")
-	for zone in 4:
+	for region in range(ceili(world.terrain.WIDTH/6000.0)):
+		var zone := region%4
 		var best := INF
 		var center := -1
-		for x in range(940+zone*1250,2080+zone*1250,2 if world.terrain.profile == Worlds.OCEAN else 12):
+		for x in range(940+region*6000,mini(5800+region*6000,world.terrain.WIDTH-70),2 if world.terrain.profile == Worlds.OCEAN else 12):
 			var score := site_score(x,sites,trees)+rng.randf_range(0,14)
 			if score < best:
 				best = score

@@ -120,12 +120,7 @@ func spawn_item(type: int, spawn_pos: Vector2, start_velocity: Vector2 = Vector2
 func find_surface(x: int) -> int:
 	if x < 0 or x >= terrain.WIDTH:
 		return -1
-	var data: PackedByteArray = terrain.materials
-	var width: int = terrain.WIDTH
-	for y in range(terrain.HEIGHT):
-		if data[y * width + x] != 0:
-			return y
-	return -1
+	return terrain.materials.surface(x)
 
 func prepare_ground(x: int, half_width: int) -> int:
 	var surface_y = find_surface(x)
@@ -176,7 +171,7 @@ func spawn_test_buildings():
 
 	# Der erste See wird nach _ready erzeugt. Das Rad ragt ins Becken.
 	var generator = $WaterGenerator
-	var section: float = (terrain.WIDTH - generator.SAFE_START_X - 150) / float(generator.LAKE_COUNT)
+	var section: float = (6000 - generator.SAFE_START_X - 150) / float(generator.LAKE_COUNT)
 	var lake_x := roundi(generator.SAFE_START_X + section * 0.5)
 	var bank_y := prepare_ground(lake_x - 40, 85)
 	place_test_object(preload("res://power/hydro.tscn").instantiate(), lake_x - 86, 39)

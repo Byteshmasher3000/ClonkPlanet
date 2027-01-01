@@ -5,12 +5,13 @@ signal excavated(point: Vector2i)
 signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
 
-const WIDTH = 6000
+const Pages = preload("res://environment/terrain_pages.gd")
+const WIDTH = Pages.WIDTH
 const PREVIOUS_HEIGHT := 3000
-const HEIGHT := 6144
+const HEIGHT := Pages.HEIGHT
 var depths = preload("res://environment/underworld.gd").new()
 const DIG_RADIUS = 9
-const CHUNK_SIZE = 128
+const CHUNK_SIZE = Pages.SIDE
 const ORE_COUNT := 120
 const STONE_COUNT := 360
 const EXTRA_STONE_COUNT := 168
@@ -36,51 +37,82 @@ var landmarks: Array[int] = []
 var islands: Array[int] = []
 var profile: int = Worlds.selected
 var variation: int = Worlds.variation
-var materials := PackedByteArray()
-var chunk_images: Dictionary = {}
-var chunk_textures: Dictionary = {}
-var dirty_chunks: Dictionary = {}
+var materials := Pages.new()
+var sprites := {}
+var dirty_chunks := {}
+var ready_map := false
+var previous_window := Rect2i()
+var shader_material: ShaderMaterial
 var ore_bounds: Array[Rect2i] = []
-var mineral_shades := {}
 
 # Die initiale Weltgenerierung soll keine Millionen Signale ausloesen.
 var track_terrain_changes := false
 
 func _ready():
-	if materials.is_empty():
+	if not ready_map:
 		await prepare()
 
 func prepare(screen = null):
-	# Auch beim direkten Start der Spielszene im Editor eine neue Karte würfeln.
 	if map_seed < 0 and Worlds.pending.is_empty():
 		map_seed = randi() & Worlds.MAX_SEED
 		variation = Worlds.generator(map_seed,profile,4).randi_range(0,9999)
 	centered = false
 	texture = null
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	materials.resize(WIDTH * HEIGHT)
-	create_chunks()
-	await generate_terrain(screen)
-	update_chunks()
+	if Worlds.pending.is_empty():
+		await generate_terrain(screen)
+	ready_map = true
 	track_terrain_changes = true
 
-func create_chunks():
-	var count_x = ceili(float(WIDTH) / CHUNK_SIZE)
-	var count_y = ceili(float(HEIGHT) / CHUNK_SIZE)
-	for cy in range(count_y):
-		for cx in range(count_x):
-			var key = Vector2i(cx, cy)
-			var image = Image.create(CHUNK_SIZE, CHUNK_SIZE, false, Image.FORMAT_RGBA8)
-			image.fill(Color.TRANSPARENT)
-			var tex = ImageTexture.create_from_image(image)
-			var sprite = Sprite2D.new()
-			sprite.centered = false
-			sprite.texture = tex
-			sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			sprite.position = Vector2(cx * CHUNK_SIZE, cy * CHUNK_SIZE)
-			add_child(sprite)
-			chunk_images[key] = image
-			chunk_textures[key] = tex
+func rebuild_palette():
+	if not is_inside_tree():
+		return
+	shader_material = ShaderMaterial.new()
+	shader_material.shader = preload("res://environment/terrain.gdshader")
+	var colors := Image.create_empty(ceili(WIDTH/8.0),34,false,Image.FORMAT_RGBA8)
+	var deep := ["684336","534754","634044","493343","563949","303144","46282b","673734","89757d","505568","493c44","a95135","d57744"]
+	for x in colors.get_width():
+		for kind in MaterialType.size():
+			colors.set_pixel(x,kind,material_base_color(kind,x*8,500))
+		for i in deep.size():
+			colors.set_pixel(x,21+i,Color(deep[i]))
+	shader_material.set_shader_parameter("palette",ImageTexture.create_from_image(colors))
+	shader_material.set_shader_parameter("span",float(WIDTH))
+	shader_material.set_shader_parameter("grain_seed",float(map_seed%997)/997.0)
+	shader_material.set_shader_parameter("mesa",profile == Worlds.WEST)
+	for sprite in sprites.values():
+		sprite.queue_free()
+	sprites.clear()
+	dirty_chunks.clear()
+	previous_window = Rect2i()
+
+func page_image(key: Vector2i) -> Image:
+	return Image.create_from_data(CHUNK_SIZE,CHUNK_SIZE,false,Image.FORMAT_R8,materials.page(key))
+
+func stream_view(view: Rect2):
+	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE
+	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE
+	var window := Rect2i(first,last-first).intersection(Rect2i(0,0,ceili(float(WIDTH)/CHUNK_SIZE),ceili(float(HEIGHT)/CHUNK_SIZE)))
+	if window == previous_window or not shader_material:
+		return
+	previous_window = window
+	for key in sprites.keys():
+		if not window.has_point(key):
+			sprites[key].queue_free()
+			sprites.erase(key)
+			dirty_chunks.erase(key)
+	for y in range(window.position.y,window.end.y):
+		for x in range(window.position.x,window.end.x):
+			var key := Vector2i(x,y)
+			if sprites.has(key):
+				continue
+			var tile := Sprite2D.new()
+			tile.position = Vector2(key*CHUNK_SIZE)
+			tile.centered = false
+			tile.texture = ImageTexture.create_from_image(page_image(key))
+			tile.material = shader_material
+			add_child(tile)
+			sprites[key] = tile
 
 const BIOMES = ["Wiesen", "Mischwald", "Dünen", "Schneeberge"]
 const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")]
@@ -92,6 +124,7 @@ const BORDERS := [1000,2200,3040,4250,5160]
 
 func blended_color(x: int, palette: Array) -> Color:
 	if profile == Worlds.MIXED:
+		x %= 6000
 		for edge in BORDERS:
 			if absi(x-edge) <= 120:
 				var t := smoothstep(edge-120,edge+120,x)
@@ -114,6 +147,8 @@ func configure_map():
 	if profile == Worlds.OCEAN:
 		for x in [1360,2010,2730,3490,4150,4860,5540]:
 			islands.append(x + (layout.randi_range(-160,160) if map_seed >= 0 else 0))
+		for center in range(6100,WIDTH-120,420):
+			islands.append(center+layout.randi_range(-65,65))
 	if profile in [Worlds.KNIGHTS,Worlds.WEST]:
 		for x in (Worlds.KEEPS if profile == Worlds.KNIGHTS else Worlds.MINES):
 			landmarks.append(x + (layout.randi_range(-42,42) if map_seed >= 0 else 0))
@@ -128,6 +163,7 @@ func biome(x: int) -> int:
 		Worlds.DESERT, Worlds.WEST: return 2
 		Worlds.OCEAN: return 0
 		Worlds.KNIGHTS: return 1
+	x %= 6000
 	if x >= 4250:
 		return 1 if x < 5160 else 0
 	return int(x >= 1000) + int(x >= 2200) + int(x >= 3040)
@@ -146,6 +182,8 @@ func calculate_height(x: int) -> int:
 			return roundi(512 + 24*sin(t*0.017) + 7*sin(t*0.041))
 		Worlds.OCEAN:
 			var floor_y := 557 + 19*sin(t*0.014) + 7*sin(t*0.053)
+			if x >= 6000:
+				floor_y = 507 + 5*sin(t*0.018)
 			var distance := x - 180
 			for center in islands:
 				distance = mini(distance, absi(x-center)-42)
@@ -158,49 +196,32 @@ func calculate_height(x: int) -> int:
 			return roundi(517 - mesa*104 + sin(t*0.035)*4)
 		Worlds.KNIGHTS:
 			return roundi(494 + 26*sin(t*0.009) + 8*sin(t*0.023))
+	var eastern := x >= 6000
+	x %= 6000
 	var base := 500 + sin(t * 0.006) * 62 + sin(t * 0.025) * 10
 	var dunes := 526 + 18 * sin(t * 0.021) + 8 * sin(t * 0.041)
 	var peaks := 440 - 145 * absf(sin(t * 0.008)) + 12 * sin(t * 0.045)
 	var mixed := lerpf(lerpf(base, dunes, smoothstep(2140,2260,x)), peaks, smoothstep(3000,3250,x))
-	return roundi(lerpf(mixed, 491 + 45*sin(t*0.008) + 10*sin(t*0.03), smoothstep(4000,4360,x)))
+	var hills := 491 + 45*sin(t*0.008) + 10*sin(t*0.03)
+	if eastern and x < 280:
+		return roundi(lerpf(hills, base, smoothstep(0,280,x)))
+	return roundi(lerpf(mixed, hills, smoothstep(4000,4360,x)))
 
-
-func soil_tile(top: int) -> Image:
-	var deep := Image.create_empty(CHUNK_SIZE, CHUNK_SIZE, false, Image.FORMAT_RGBA8)
-	for y in CHUNK_SIZE:
-		for x in CHUNK_SIZE:
-			deep.set_pixel(x,y,get_material_color(MaterialType.ERDE,x,top+y))
-	return deep
 
 func generate_terrain(screen = null):
 	configure_map()
-	mineral_shades.clear()
-	var tiles := {}
-	if not chunk_images.is_empty():
-		for top in [768,2048,3072,3840,4480,5248]:
-			tiles[top] = soil_tile(top)
-	materials.fill(MaterialType.ERDE)
-	var air := PackedByteArray()
-	air.resize(768 * WIDTH)
-	materials = air + materials.slice(768 * WIDTH)
-	for key in chunk_images:
-		if key.y >= 6:
-			var top := 768
-			for start in tiles:
-				if key.y*CHUNK_SIZE >= start:
-					top = start
-			chunk_images[key].blit_rect(tiles[top],Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i.ZERO)
-			dirty_chunks[key] = true
+	materials.reset(map_seed)
 	for x in range(WIDTH):
-		if screen and x % 120 == 0:
+		if screen and x % 480 == 0:
 			await screen.advance(8 + int(32.0*x/WIDTH), "Berge und Täler formen")
 		var surface := surface_height(x)
 		var sand_depth := 0
 		var snow_depth := 30 if profile == Worlds.SNOW else 0
 		if profile == Worlds.MIXED:
+			var region_x := x%6000
 			var edge := 6*sin(x*0.093)+3*sin(x*0.28)
-			sand_depth = roundi(60*smoothstep(2130,2310,x+edge)*(1-smoothstep(2890,3050,x+edge)))
-			snow_depth = roundi(30*smoothstep(3015,3150,x+edge)*(1-smoothstep(4140,4320,x+edge)))
+			sand_depth = roundi(60*smoothstep(2130,2310,region_x+edge)*(1-smoothstep(2890,3050,region_x+edge)))
+			snow_depth = roundi(30*smoothstep(3015,3150,region_x+edge)*(1-smoothstep(4140,4320,region_x+edge)))
 		if profile == Worlds.WEST:
 			sand_depth = 6
 		elif profile == Worlds.OCEAN and surface >= Worlds.SEA_LEVEL-10:
@@ -310,7 +331,7 @@ func place_deposit(material: int, shallow := false, extension := false):
 	if material < MaterialType.LEHM and not stone and deposits.randf() < 0.4:
 		partner = contact_partner(material,extension)
 	for attempt in 300:
-		var x := deposits.randi_range(60, WIDTH - 60)
+		var x := deposits.randi_range(60, 6000 - 60)
 		var joined := partner.has_area() and attempt < 8
 		if joined:
 			var offset := rx+partner.size.x/2-deposits.randi_range(11,15)
@@ -337,7 +358,7 @@ func place_deposit(material: int, shallow := false, extension := false):
 			high = mini(surface + band.y, HEIGHT-110)
 		if extension:
 			low = PREVIOUS_HEIGHT + 60
-			high = HEIGHT - 110
+			high = 6144 - 110
 		var y := deposits.randi_range(low, high)
 		if joined:
 			y = partner.get_center().y+roundi(slope*(x-partner.get_center().x)*0.45)+deposits.randi_range(-5,5)
@@ -429,82 +450,19 @@ func fits_stratum(material: int, bounds: Rect2i) -> bool:
 			return false
 	return true
 
-# Nur für die Erzeugung vor Spielbeginn. Bild und Änderungsmarkierung
-# werden einmal pro Chunk statt für jeden einzelnen Pixel nachgeschlagen.
-func generate_column(x: int, top: int, bottom: int, material: int):
-	if x < 0 or x >= WIDTH or bottom <= top:
-		return
-	var y := maxi(0, top)
-	bottom = mini(HEIGHT, bottom)
-	if chunk_images.is_empty():
-		for row in range(y, bottom):
-			materials[row*WIDTH+x] = material
-		return
-	var local_x := x % CHUNK_SIZE
-	# Bei Stein und Erzen hängt nur die Helligkeit vom Ort ab.
-	var shades: PackedColorArray = mineral_shades.get(material, PackedColorArray())
-	if shades.is_empty() and material not in [MaterialType.STEIN, MaterialType.GRAS, MaterialType.SAND, MaterialType.SCHNEE, MaterialType.ERDE]:
-		var base := material_base_color(material, x, y)
-		for i in 256:
-			shades.append(shade_color(base, i))
-		mineral_shades[material] = shades
-	while y < bottom:
-		var key := Vector2i(x / CHUNK_SIZE, y / CHUNK_SIZE)
-		var image: Image = chunk_images[key]
-		dirty_chunks[key] = true
-		var end := mini(bottom, (key.y+1)*CHUNK_SIZE)
-		# Die Deckschicht wechselt bei y=680 die Farbe. Im Westen gibt
-		# es zusätzlich horizontale Streifen, deren Farbe pro Zeile variiert.
-		if y < 680:
-			end = mini(end, 680)
-		var base_color := material_base_color(material,x,y)
-		for row in range(y, end):
-			materials[row*WIDTH+x] = material
-			var brightness := hash(Vector3i(x,row,map_seed)) & 255
-			if profile == Worlds.WEST and material == MaterialType.ERDE:
-				base_color = material_base_color(material,x,row)
-			var color := shade_color(base_color, brightness) if shades.is_empty() else shades[brightness]
-			image.set_pixel(local_x, row % CHUNK_SIZE, color)
-		y = end
+func generate_column(x: int,top: int,bottom: int,material: int):
+	if x >= 0 and x < WIDTH:
+		materials.column(x,maxi(0,top),mini(HEIGHT,bottom),material)
 
-
-# Überlappende Ellipsen räumen nur Erde aus. Fels und Erze unterbrechen
-# den transparenten Streifen, bereits leere Abschnitte brauchen kein Update.
-func carve_column(x: int, top: int, bottom: int, through_rock := false):
+func carve_column(x: int,top: int,bottom: int,through_rock := false):
 	if x < 0 or x >= WIDTH:
 		return
-	var y := maxi(0, top)
-	bottom = mini(HEIGHT, bottom)
-	if track_terrain_changes:
-		for row in range(y, bottom):
-			if through_rock or materials[row*WIDTH+x] == MaterialType.ERDE:
-				set_terrain_material(x,row,MaterialType.LUFT)
+	if not track_terrain_changes:
+		materials.column(x,maxi(0,top),mini(HEIGHT,bottom),MaterialType.LUFT,not through_rock)
 		return
-	while y < bottom:
-		var key := Vector2i(x / CHUNK_SIZE, y / CHUNK_SIZE)
-		var end := mini(bottom, (key.y+1)*CHUNK_SIZE)
-		var start := -1
-		for row in range(y, end):
-			var index := row*WIDTH+x
-			var material := materials[index]
-			if through_rock or material == MaterialType.ERDE:
-				materials[index] = MaterialType.LUFT
-				if start < 0:
-					start = row
-			elif material != MaterialType.LUFT and start >= 0:
-				clear_strip(key, x, start, row)
-				start = -1
-		if start >= 0:
-			clear_strip(key, x, start, end)
-		y = end
-
-
-func clear_strip(key: Vector2i, x: int, start: int, end: int):
-	if not chunk_images.is_empty():
-		var image: Image = chunk_images[key]
-		image.fill_rect(Rect2i(x % CHUNK_SIZE, start % CHUNK_SIZE, 1, end-start), Color.TRANSPARENT)
-		dirty_chunks[key] = true
-
+	for y in range(maxi(0,top),mini(HEIGHT,bottom)):
+		if through_rock or materials.read(x,y) == MaterialType.ERDE:
+			set_terrain_material(x,y,MaterialType.LUFT)
 
 func get_material_color(material: int, x := 0, y := 0) -> Color:
 	if material == MaterialType.LUFT:
@@ -539,10 +497,12 @@ func material_base_color(material: int, x: int, y: int) -> Color:
 			color = Color("#84d8fa")
 		MaterialType.SAND:
 			color = Color("#f3cc78")
+			x %= 6000
 			if profile == Worlds.MIXED and x >= 2100 and x <= 3100:
 				color = grass_colors[x].lerp(color, smoothstep(2120,2250,x)*(1-smoothstep(2970,3060,x)))
 		MaterialType.SCHNEE:
 			color = Color("#e0f4ff")
+			x %= 6000
 			if profile == Worlds.MIXED and y < 680:
 				color = grass_colors[x].lerp(color, smoothstep(3000,3090,x)*(1-smoothstep(4200,4320,x)))
 		MaterialType.GRAS:
@@ -583,20 +543,11 @@ func material_base_color(material: int, x: int, y: int) -> Color:
 func set_terrain_material(x: int, y: int, material: int):
 	if not is_inside(x, y):
 		return
-	var index := y * WIDTH + x
-	var was_solid := false
-	if track_terrain_changes:
-		was_solid = materials[index] != MaterialType.LUFT
-	materials[index] = material
-	if chunk_images.is_empty():
-		return
-	var key = Vector2i(floori(float(x) / CHUNK_SIZE), floori(float(y) / CHUNK_SIZE))
-	var local_x = x % CHUNK_SIZE
-	var local_y = y % CHUNK_SIZE
-	var image: Image = chunk_images[key]
-	image.set_pixel(local_x, local_y, get_material_color(material, x, y))
-	dirty_chunks[key] = true
-
+	var was_solid := track_terrain_changes and materials.read(x,y) != 0
+	materials.put(x,y,material)
+	var key := Vector2i(x/CHUNK_SIZE,y/CHUNK_SIZE)
+	if sprites.has(key):
+		dirty_chunks[key] = true
 	if track_terrain_changes:
 		pixel_changed.emit(Vector2i(x,y),material)
 		var now_solid := material != MaterialType.LUFT
@@ -605,48 +556,38 @@ func set_terrain_material(x: int, y: int, material: int):
 
 func update_chunks():
 	for key in dirty_chunks:
-		var tex: ImageTexture = chunk_textures[key]
-		var image: Image = chunk_images[key]
-		tex.update(image)
+		if sprites.has(key):
+			sprites[key].texture.update(page_image(key))
 	dirty_chunks.clear()
 
 func get_terrain_material(x: int, y: int) -> int:
 	if not is_inside(x, y):
 		return MaterialType.LUFT
-	return materials[y * WIDTH + x]
+	return materials.read(x,y)
 
 func is_solid(x: int, y: int) -> bool:
 	# Bisheriges Verhalten am Weltrand beibehalten.
 	if x < 0 or x >= WIDTH or y < 0 or y >= HEIGHT:
 		return false
-	return materials[y * WIDTH + x] != MaterialType.LUFT
+	return materials.read(x,y) != MaterialType.LUFT
 
 # Wasser benoetigt beides: innerhalb der Welt und freies Terrain.
 # Nur eine Terrain-Funktion pro Abfrage, kein doppelter Bounds-Check.
 func is_water_passable(x: int, y: int) -> bool:
 	if x < 0 or x >= WIDTH or y < 0 or y >= HEIGHT:
 		return false
-	return materials[y * WIDTH + x] == MaterialType.LUFT
+	return materials.read(x,y) == MaterialType.LUFT
 
 func is_inside(x: int, y: int) -> bool:
 	return x >= 0 and x < WIDTH and y >= 0 and y < HEIGHT
 
 func _process(_delta):
-	if dirty_chunks.size() <= 8:
+	if ready_map:
+		if not shader_material:
+			rebuild_palette()
+		stream_view(get_canvas_transform().affine_inverse()*get_viewport_rect())
 		if not dirty_chunks.is_empty():
 			update_chunks()
-		return
-	# Prioritize the camera and spread distant texture uploads across frames.
-	# Collision and digging always use the current materials immediately.
-	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(CHUNK_SIZE)
-	var background := 0
-	for key in dirty_chunks.keys():
-		if not view.has_point(Vector2(key) * CHUNK_SIZE):
-			if background >= 8:
-				continue
-			background += 1
-		chunk_textures[key].update(chunk_images[key])
-		dirty_chunks.erase(key)
 
 # Nur zum Werkzeug passende Pixel im Schrittbereich entfernen.
 func cut_tunnel(area: Rect2i, allowed: Array) -> Dictionary:
@@ -683,26 +624,13 @@ func dig(pos: Vector2, radius: int, allowed_materials: Array) -> Dictionary:
 	return removed
 
 
-# Uebernimmt zuvor gepruefte Materialdaten und aktualisiert nur Aenderungen.
-func restore_materials(data: PackedByteArray, recolor := false) -> int:
-	if data.size() != WIDTH * HEIGHT or materials.size() != data.size():
+func restore_materials(data: PackedByteArray,_recolor := false) -> int:
+	if data.size() != WIDTH*HEIGHT:
 		return -1
-	# Auch direkte Aufrufe duerfen keine ungueltigen Materialien setzen.
-	for material in data:
-		if material >= MaterialType.size():
+	for material_id in data:
+		if material_id >= MaterialType.size():
 			return -1
-	return restore_rows(data,recolor,0,HEIGHT)
-
-func restore_rows(data: PackedByteArray, recolor: bool, start: int, end: int) -> int:
-	var changed: int = 0
-	for y in range(start,end):
-		var row_start: int = y * WIDTH
-		for x in range(WIDTH):
-			var index: int = row_start + x
-			if materials[index] != data[index] or (recolor and y < 768 and data[index] != MaterialType.LUFT):
-				set_terrain_material(x, y, data[index])
-				changed += 1
-	update_chunks()
-	return changed
-
-
+	materials.reset(map_seed)
+	materials.overlay(data,Vector2i(WIDTH,HEIGHT))
+	rebuild_palette()
+	return data.size()

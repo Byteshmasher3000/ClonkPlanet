@@ -23,7 +23,7 @@ static func rarity(p: Vector2i, seed_id: int, kind: int) -> int:
 static func sites(terrain) -> Dictionary:
 	var rng := Worlds.generator(terrain.map_seed,terrain.profile,17)
 	var result := {}
-	var data: PackedByteArray = terrain.materials
+	var data = terrain.materials
 	for row in range(2,7):
 		var remaining := rng.randi_range(1,2)
 		var columns := range(12)
@@ -34,9 +34,11 @@ static func sites(terrain) -> Dictionary:
 				var center := cell*CELL+Vector2i(rng.randi_range(84,416),rng.randi_range(96,510))
 				var clear := true
 				for y in range(center.y-26,center.y+27):
-					var index: int = y*terrain.WIDTH+center.x
-					if data.slice(index-43,index+44).count(terrain.MaterialType.ERDE) != 87:
-						clear = false
+					for x in range(center.x-43,center.x+44):
+						if data.read(x,y) != terrain.MaterialType.ERDE:
+							clear = false
+							break
+					if not clear:
 						break
 				if clear:
 					result[cell] = center

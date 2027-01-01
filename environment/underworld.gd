@@ -31,6 +31,22 @@ func layout(t):
 			for y in range((p.y-h-65)/256,(p.y+h+65)/256+1):
 				grid[Vector2i(col,y)] = room
 
+	# Trockene Hallen in den äußeren Regionen. Jede Region erhält einen
+	# eigenen Zufallsstrom, damit spätere Erweiterungen keine Halle verschieben.
+	for col in range(t.WIDTH/1000):
+		for level in [1792,3840,6912,8960,11008]:
+			if col < 6 and level < 6144:
+				continue
+			var local := Worlds.generator(t.map_seed,t.profile,hash(Vector2i(col,level)))
+			if local.randi()%3 != 0:
+				continue
+			var kind: int = [GEM,SPORE,MINE,BONE,POWER,GAS][local.randi()%6]
+			var p := Vector2i(col*1000+local.randi_range(340,660),level+local.randi_range(-65,65))
+			var room := {p=p,w=local.randi_range(164,290),h=local.randi_range(90,145),k=kind}
+			rooms.append(room)
+			for y in range((p.y-room.h-65)/256,(p.y+room.h+65)/256+1):
+				grid[Vector2i(col,y)] = room
+
 func at(x: int,y: int) -> int:
 	var r = grid.get(Vector2i(x/1000,y/256))
 	if r == null or absi(x-r.p.x)>r.w:

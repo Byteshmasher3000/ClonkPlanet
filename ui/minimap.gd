@@ -6,8 +6,8 @@ const COLORS = {
 	Ground.GRAS: Color("#87b855"), Ground.SAND: Color("#e6bc69"),
 	Ground.SCHNEE: Color("#e4f6ff"), Ground.EIS: Color("#86d3ec")
 }
-const RESOLUTION := Vector2i(200, 150)
-const MAP_SCALE := Vector2(0.68, 0.51)
+const RESOLUTION := Vector2i(400, 192)
+const MAP_SCALE := Vector2(0.76, 0.39)
 var picture := Image.create_empty(RESOLUTION.x, RESOLUTION.y, false, Image.FORMAT_RGBA8)
 var map_texture := ImageTexture.create_from_image(picture)
 var refresh_in := 0.0
@@ -61,13 +61,15 @@ func refresh(rows := RESOLUTION.y):
 	if next_row == 0:
 		sample_water = water.water_pixels.size() > RESOLUTION.x * RESOLUTION.y
 	var end_row := mini(next_row + rows, RESOLUTION.y)
-	var data: PackedByteArray = terrain.materials
+	var data = terrain.materials
 	var stride := Vector2i(terrain.WIDTH, terrain.HEIGHT) / RESOLUTION
 	for y in range(next_row, end_row):
-		var row: int = y * stride.y * terrain.WIDTH
+		var depth := y*stride.y
 		for x in RESOLUTION.x:
-			var material := data[row + x * stride.x]
-			if sample_water and material == Ground.LUFT and water.has_water(x*stride.x, y*stride.y):
+			var material: int = data.sample(x*stride.x,y*stride.y)
+			if material == Ground.ERDE and depth >= 2048:
+				picture.set_pixel(x,y,terrain.material_base_color(material,x*stride.x,depth).lightened(0.12) if depth >= 5248 else terrain.material_base_color(material,x*stride.x,depth))
+			elif sample_water and material == Ground.LUFT and water.has_water(x*stride.x, y*stride.y):
 				picture.set_pixel(x, y, Color("#369ee9"))
 			else:
 				picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))

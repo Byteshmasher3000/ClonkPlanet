@@ -34,7 +34,7 @@ func run():
 					assert(state.nature.fluids.get(cell) == world.get_node("Nature").LAVA)
 				else:
 					assert(world.get_node("Water").has_water(cell.x, cell.y))
-		assert(state.terrain.count(world.terrain.MaterialType.ZIEGEL) == 0)
+		assert(world.terrain.materials.count(world.terrain.MaterialType.ZIEGEL) == 0)
 		if previous.is_empty():
 			previous = state
 		elif value == 0:

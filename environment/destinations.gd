@@ -17,17 +17,13 @@ static func generate(state: Dictionary, id: int, seed_id: int):
 	state.profile = PROFILE[id]
 	state.variation = rng.randi_range(0,9999)
 	state.legacy_bottom = 0
-	var ground := PackedByteArray()
+	var ground = preload("res://environment/terrain_pages.gd").new()
+	ground.reset(seed_id)
 	var water := []
 	var fluids := {}
 	var heights := PackedInt32Array()
 	heights.resize(WIDTH)
 	var phase := rng.randf_range(0,TAU)
-	ground.resize(730*WIDTH)
-	var rock := PackedByteArray()
-	rock.resize((HEIGHT-730)*WIDTH)
-	rock.fill(M.ERDE)
-	ground.append_array(rock)
 	for x in WIDTH:
 		var wave := sin(x*0.018+phase)
 		var y := 488+int(24*wave+6*sin(x*0.048))
@@ -42,7 +38,7 @@ static func generate(state: Dictionary, id: int, seed_id: int):
 				sea = 494
 				soil = M.LEHM
 			ISLANDS:
-				y = 536-int(87*maxf(0,wave))
+				y = 525-int(76*maxf(0,wave))
 				sea = 490
 			MOON, BELT:
 				soil = M.STEIN
@@ -66,18 +62,20 @@ static func generate(state: Dictionary, id: int, seed_id: int):
 			if x < 230:
 				y = 450
 				depth = 80
-			for py in range(y,y+depth):
-				ground[py*WIDTH+x] = soil if py == y else (RICH[id] if py-y > 28 else M.STEIN)
+			if depth > 0:
+				ground.put(x,y,soil)
+				ground.column(x,y+1,y+mini(depth,29),M.STEIN)
+				ground.column(x,y+29,y+depth,RICH[id])
 			if depth == 0:
-				y = 730
+				y = 768
 		else:
-			for py in range(y,730):
-				var top: int = soil if py-y < (110 if soil == M.DIAMANT else 5) else M.ERDE
-				ground[py*WIDTH+x] = top
+			var edge := y+(110 if soil == M.DIAMANT else 5)
+			ground.column(x,y,edge,soil)
+			ground.column(x,edge,768,M.ERDE)
 			if sea > 0:
 				for py in range(sea,y):
 					water.append(Vector2i(x,py))
-			if id == VOLCANO and x > 300 and y > 522:
+			if id == VOLCANO and x > 300 and x%1000 < 200 and y > 522:
 				for py in range(522,y):
 					fluids[Vector2i(x,py)] = 1
 		heights[x] = y
@@ -88,10 +86,9 @@ static func generate(state: Dictionary, id: int, seed_id: int):
 		for dx in range(-16,17):
 			var radius := roundi(sqrt(256-dx*dx)*0.65)
 			for dy in range(-radius,radius+1):
-				var index := (cy+dy)*WIDTH+cx+dx
-				if ground[index]:
-					ground[index] = ore
-	state.terrain = ground
+				if ground.read(cx+dx,cy+dy):
+					ground.put(cx+dx,cy+dy,ore)
+	state.terrain = ground.snapshot()
 	state.water = water
 	state.active = []
 	state.nature = {fluids=fluids,plants={},vaults={},hour=9.0,weather=0,remaining=150.0,clock=0.0,bolt=5.0,flash=0.0,tick=0.0,step=0}

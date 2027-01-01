@@ -89,31 +89,30 @@ func collect(origin: Vector2) -> String:
 		return description(p) + " · +25 Münzen"
 	return description(p)
 
-func seed_plants(data: PackedByteArray):
+func seed_plants(data):
 	plants.clear()
 	var width: int = terrain.WIDTH
-	for col in ceili(width/21.0):
+	for col in ceili(6000/21.0):
 		var x := col*21 + hash(Vector2i(col,terrain.map_seed))%10
 		if x >= width:
 			continue
-		for row in range(672,terrain.HEIGHT-17,16):
+		for row in range(672,6144-17,16):
 			var index := row*width+x
-			if data[index] != 0 or data[index+16*width] == 0:
+			if data.read(x,row) != 0 or data.read(x,row+16) == 0:
 				continue
 			var y := row
-			while data[y*width+x] == 0:
+			while data.read(x,y) == 0:
 				y += 1
 			var region := region_at(x,y)
 			var value := hash(Vector3i(x,y,terrain.map_seed))
 			var height := 7+value%16 if region == 0 else 18
-			if region in [0,1] and (value%3 == 0) == (region == 0) and data[(y-height)*width+x] == 0 and not nature.water.has_water(x,y-3):
+			if region in [0,1] and (value%3 == 0) == (region == 0) and data.read(x,y-height) == 0 and not nature.water.has_water(x,y-3):
 				plants[Vector2i(x,y)] = true
 
 func seed_legacy_plants():
 	# For older saves reconstruct natural galleries, excluding player-cut tunnels.
 	var original = preload("res://environment/terrain.gd").new()
-	original.materials.resize(terrain.WIDTH*terrain.HEIGHT)
-	original.materials.fill(original.MaterialType.ERDE)
+	original.materials.reset(terrain.map_seed)
 	var generator = preload("res://environment/water_generator.gd").new()
 	generator.terrain = original
 	generator.rng = Worlds.generator(terrain.map_seed,terrain.profile,2)
@@ -246,7 +245,7 @@ func _draw():
 		view = view.intersection(detail)
 		if not view.has_area() or view.end.y < 680:
 			return
-	var data: PackedByteArray = terrain.materials
+	var data = terrain.materials
 	var width: int = terrain.WIDTH
 	var first := maxi(672, floori((view.position.y-64)/16)*16)
 	var last := mini(terrain.HEIGHT-17, ceili(view.end.y+64))
@@ -257,11 +256,11 @@ func _draw():
 			break
 		for row in range(first, last, 16):
 			var index := row*width+x
-			var floor_edge := data[index] == 0
-			if floor_edge == (data[index+16*width] == 0):
+			var floor_edge: bool = data.read(x,row) == 0
+			if floor_edge == (data.read(x,row+16) == 0):
 				continue
 			var y := row
-			while (data[y*width+x] == 0) == floor_edge:
+			while (data.read(x,y) == 0) == floor_edge:
 				y += 1
 			var p := Vector2(x, y)
 			if built.any(func(area): return area.has_point(p)):

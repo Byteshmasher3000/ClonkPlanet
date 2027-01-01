@@ -96,7 +96,7 @@ func unpack(id: int) -> Dictionary:
 	if raw.size() != record.size:
 		return {}
 	var state = bytes_to_var(raw)
-	if not state is Dictionary or state.has("journey") or not Snapshot.validate(world,state):
+	if not state is Dictionary or state.has("journey") or not Snapshot.expand_legacy(state,id) or not Snapshot.validate(world,state):
 		return {}
 	return state
 

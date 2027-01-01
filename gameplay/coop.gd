@@ -200,7 +200,6 @@ func connected(id: int):
 	last_fluids = nature.fluids.duplicate()
 	banner.text = "LAN · Welt wird übertragen"
 	var initial := Snapshot.capture(world)
-	initial.terrain = initial.terrain.compress(FileAccess.COMPRESSION_ZSTD)
 	begin_world.rpc_id(id,initial)
 
 func disconnected(id: int):
@@ -267,7 +266,6 @@ func begin_world(data: Dictionary):
 		return
 	print("LAN: Welt empfangen")
 	backup = Snapshot.capture(world)
-	data.terrain = data.terrain.decompress(terrain.WIDTH*terrain.HEIGHT,FileAccess.COMPRESSION_ZSTD)
 	if not Snapshot.restore(world,data):
 		finish("Welt konnte nicht geladen werden.")
 		return

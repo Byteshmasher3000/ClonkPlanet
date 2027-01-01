@@ -64,6 +64,8 @@ func seed_world():
 		return
 	var counts := [0,0,0,0]
 	for x in range(170,ground.WIDTH-50,205):
+		if x >= 6000 and ((x-170)/205)%9 != 0:
+			continue
 		var y: int = n.surface[x]
 		if y > 760 or y < 20 or n.water.has_water(x,y-2):
 			continue
@@ -102,6 +104,7 @@ func seed_world():
 		if sharks < 2 and (ground.profile == Worlds.OCEAN or n.generator.sea.has_point(Vector2i(x,y+70))) and n.water.has_water(x,y+70) and not beasts.any(func(a): return a.kind == SHARK and absf(a.pos.x-x)<350):
 			spawn(SHARK,Vector2(x,y+70))
 			sharks += 1
+	thin_wildlife()
 
 func snapshot() -> Dictionary:
 	return {animals=beasts.duplicate(true),state=rng.state,meal=next_meal}

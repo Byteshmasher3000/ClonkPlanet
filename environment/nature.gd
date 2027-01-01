@@ -143,24 +143,23 @@ func populate():
 		water.wet_changed.connect(water_changed)
 	if surface.is_empty():
 		surface.resize(terrain.WIDTH)
-		var data: PackedByteArray = terrain.materials
 		for x in terrain.WIDTH:
-			var y := 0
-			while y < terrain.HEIGHT and not data[y*terrain.WIDTH+x]:
-				y += 1
-			surface[x] = y
+			var y: int = terrain.materials.surface(x)
+			surface[x] = y if y >= 0 else terrain.HEIGHT
 	loose.clear()
 	ice.clear()
-	var ground: PackedByteArray = terrain.materials
-	for material in [Ground.SAND, Ground.EIS]:
-		var index := ground.find(material)
-		while index >= 0:
-			var p := Vector2i(index % terrain.WIDTH, floori(float(index) / terrain.WIDTH))
-			if material == Ground.EIS:
-				ice[p] = true
-			elif not terrain.is_solid(p.x, p.y + 1):
-				loose[p] = true
-			index = ground.find(material, index + 1)
+	var ground = terrain.materials
+	for key in ground.keys_written():
+		var tile: PackedByteArray = ground.page(key)
+		for material in [Ground.SAND,Ground.EIS]:
+			var index := tile.find(material)
+			while index >= 0:
+				var p: Vector2i = key*ground.SIDE+Vector2i(index%ground.SIDE,index/ground.SIDE)
+				if material == Ground.EIS:
+					ice[p] = true
+				elif not terrain.is_solid(p.x,p.y+1):
+					loose[p] = true
+				index = tile.find(material,index+1)
 	forage.seed_surface(self)
 	forage.rebuild(caves)
 	wildlife.seed_world()
@@ -178,6 +177,8 @@ func populate():
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
 	for x in range(290,terrain.WIDTH-100,713):
+		if x > 6000 and (x-290)/713%3 != 0:
+			continue
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 
@@ -345,7 +346,7 @@ func update_shadow(origin: Vector2):
 	shadow_time = clock
 	shadow_dirty = false
 	var outline := PackedVector2Array()
-	var ground: PackedByteArray = terrain.materials
+	var ground = terrain.materials
 	var width: int = terrain.WIDTH
 	var height: int = terrain.HEIGHT
 	for i in 144:
@@ -355,7 +356,7 @@ func update_shadow(origin: Vector2):
 			var sample := Vector2i(origin+ray*radius)
 			if sample.x < 0 or sample.y < 0 or sample.x >= width or sample.y >= height:
 				break
-			if ground[sample.y*width+sample.x] != 0:
+			if ground.read(sample.x,sample.y) != 0:
 				reach = radius+10
 				break
 		outline.append(ray*reach)
@@ -849,7 +850,11 @@ func snapshot() -> Dictionary:
 		"picked":forage.picked.duplicate(),"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
-func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
+func valid(data, ground, wet: Dictionary, seed_id := 0) -> bool:
+	if ground is Dictionary:
+		var reader = preload("res://environment/terrain_pages.gd").new()
+		reader.reset(seed_id,ground.blocks)
+		ground = reader
 	if not data is Dictionary or not data.get("fluids") is Dictionary or data.fluids.size() > MAX_FLUIDS:
 		return false
 	if data.has("wildlife") and not wildlife.valid(data.wildlife):
@@ -868,7 +873,7 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
 		return false
 	var banks = data.get("banks", [])
-	if not banks is Array or banks.size() > generator.LAKE_COUNT:
+	if not banks is Array or banks.size() > generator.LAKE_COUNT+generator.EXTRA_SEAS.size():
 		return false
 	for bank in banks:
 		if not bank is Rect2i or not bank.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(bank):
@@ -915,7 +920,7 @@ func valid(data, ground: PackedByteArray, wet: Dictionary) -> bool:
 	for p in data.fluids:
 		if not p is Vector2i or not terrain.is_inside(p.x,p.y) or wet.has(p):
 			return false
-		if ground[p.y*terrain.WIDTH+p.x] != 0 or data.fluids[p] not in [LAVA,OIL]:
+		if ground.read(p.x,p.y) != 0 or data.fluids[p] not in [LAVA,OIL]:
 			return false
 	return true
 

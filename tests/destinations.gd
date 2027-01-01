@@ -20,7 +20,10 @@ func run():
 	state.hand = -1
 	for id in range(1,11):
 		D.generate(state,id,321+id)
-		assert(state.terrain[450*6000+100] != 0 and state.terrain[449*6000+100] == 0)
+		var reader = world.terrain.Pages.new()
+		reader.reset(state.map_seed,state.terrain.blocks)
+		assert(reader.read(100,450) != 0 and reader.read(100,449) == 0)
+		assert(reader.surface(23500) in range(150,769))
 		var wet := {}
 		assert(Snapshot.water_index(state,wet))
 		assert($"../Nature".valid(state.nature,state.terrain,wet),str(state.nature.fluids.size()))

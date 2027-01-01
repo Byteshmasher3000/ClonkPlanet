@@ -7,34 +7,34 @@ func run():
 	var world = get_parent()
 	var state = SaveManager.Snapshot.capture(world)
 	var t = $"../Terrain"
-	for height in [3000,4500]:
-		var previous := state.duplicate()
-		previous.dimensions = Vector2i(t.WIDTH,height)
-		previous.terrain = state.terrain.slice(0,t.WIDTH*height)
-		previous.terrain[-1] = t.MaterialType.ZIEGEL
-		var original: PackedByteArray = previous.terrain
+	for extent in [Vector2i(6000,3000),Vector2i(6000,4500),Vector2i(6000,6144),Vector2i(4000,2000)]:
+		var previous := state.duplicate(true)
+		previous.dimensions = extent
+		if extent.x == 4000:
+			previous.erase("dimensions")
+		var original: PackedByteArray = t.materials.flatten(extent)
+		original[-1] = t.MaterialType.ZIEGEL
+		previous.terrain = original
+		previous.water = [Vector2i(99,80)]
+		previous.active = []
+		previous.nature.fluids.clear()
+		previous.nature.rain.clear()
 		assert(SaveManager.Snapshot.expand_legacy(previous))
-		assert(previous.dimensions == Vector2i(t.WIDTH,t.HEIGHT))
-		assert(previous.legacy_bottom == height)
-		assert(previous.terrain.slice(0,original.size()) == original)
-		var extension: PackedByteArray = previous.terrain.slice(original.size())
-		assert(extension.has(t.MaterialType.LUFT) and extension.has(t.MaterialType.GOLD))
-		assert(extension[-1] == t.MaterialType.STEIN)
-	state.erase("dimensions")
-	var data := PackedByteArray()
-	for y in 2000:
-		var row: int = y * $"../Terrain".WIDTH
-		data.append_array(state.terrain.slice(row,row+4000))
-	data[1999*4000+3999] = $"../Terrain".MaterialType.ZIEGEL
-	state.terrain = data
-	state.water = [Vector2i(99,80)]
-	state.active = []
-	state.nature.fluids.clear()
-	assert(SaveManager.Snapshot.restore(world,state))
-	assert(t.get_terrain_material(3999,1999) == t.MaterialType.ZIEGEL)
-	assert($"../Water".has_water(99,80))
-	assert(t.materials.size() == t.WIDTH*t.HEIGHT)
-	assert(t.is_solid(5900,4499) and not t.is_solid(5900,50))
+		assert(previous.dimensions == Vector2i(24000,12288))
+		if extent.y < 6144:
+			assert(previous.legacy_bottom == extent.y)
+		var reader = t.Pages.new()
+		reader.reset(previous.map_seed,previous.terrain.blocks)
+		assert(reader.flatten(extent) == original)
+		assert(reader.read(23999,12287) == t.MaterialType.STEIN)
+		var tunnel: Vector2i = reader.gallery(22000,22)
+		assert(reader.read(22000,tunnel.x+1) == t.MaterialType.LUFT)
+		assert(reader.read(22000,tunnel.y+1) != t.MaterialType.LUFT)
+		if extent.x == 4000:
+			assert(SaveManager.Snapshot.restore(world,previous))
+			assert(t.get_terrain_material(3999,1999) == t.MaterialType.ZIEGEL)
+			assert($"../Water".has_water(99,80))
+			assert(t.is_solid(5900,4499) and not t.is_solid(5900,50))
 	assert($"../Player/Camera2D".limit_right == t.WIDTH and $"../Player/Camera2D".limit_bottom == t.HEIGHT)
 	print("PASS legacy world")
 	get_tree().quit()

@@ -175,7 +175,7 @@ func yield_count(recipe: Dictionary) -> int:
 func survey_deposits():
 	var terrain = world.terrain
 	var start := Vector2i(terrain.to_local(global_position).round())
-	var ground: PackedByteArray = terrain.materials
+	var ground = terrain.materials
 	var width: int = terrain.WIDTH
 	var left := maxi(0,start.x-32)
 	var right := mini(width,start.x+33)
@@ -183,7 +183,7 @@ func survey_deposits():
 	counts.resize(terrain.MaterialType.size())
 	for y in range(maxi(0,start.y+48),terrain.HEIGHT):
 		for index in range(y*width+left,y*width+right):
-			counts[ground[index]] += 1
+			counts[ground.read(index%width,y)] += 1
 	for recipe in RECIPES[DRILL]:
 		survey[recipe.mineral] = int(counts[recipe.mineral]/100)
 
@@ -191,13 +191,13 @@ func extract_ore(material: int) -> bool:
 	var terrain = world.terrain
 	var start := Vector2i(terrain.to_local(global_position).round())
 	var cells := PackedInt32Array()
-	var ground: PackedByteArray = terrain.materials
+	var ground = terrain.materials
 	var width: int = terrain.WIDTH
 	var left := maxi(0,start.x-32)
 	var right := mini(width,start.x+33)
 	for y in range(maxi(0,start.y+48),terrain.HEIGHT):
 		for index in range(y*width+left,y*width+right):
-			if ground[index] == material:
+			if ground.read(index%width,y) == material:
 				cells.append(index)
 				if cells.size() == 100:
 					for cell in cells:

@@ -52,7 +52,6 @@ func _ready():
 	for value in [0,647,2147483647]:
 		Worlds.choose(Worlds.MIXED,value)
 		var terrain := Terrain.new()
-		terrain.materials.resize(terrain.WIDTH*terrain.HEIGHT)
 		terrain.generate_terrain()
 		var sites := Treasure.sites(terrain)
 		var gems := 0

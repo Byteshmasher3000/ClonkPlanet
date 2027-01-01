@@ -2,6 +2,7 @@
 extends Node2D
 
 const LAKE_COUNT = 6
+const EXTRA_SEAS := [7390,13300,19150]
 const BEACH_WIDTH := 112
 const RESERVOIR_COUNT = 15
 const CAVE_LEVELS := [870, 1530, 2310, 3220, 3960]
@@ -11,6 +12,7 @@ const SAFE_START_X = 700
 const WATER_BUDGET = 180000
 
 var generated := false
+var surface_budget := WATER_BUDGET
 var cave_paths := []
 var lake_centers := []
 var dives: Array[Vector2i] = []
@@ -61,6 +63,12 @@ func generate_water_world():
 	else:
 		generate_lakes()
 		generate_reservoirs()
+		if terrain.profile == Worlds.MIXED:
+			var start_sea := sea
+			surface_budget = 370000
+			for center in EXTRA_SEAS:
+				create_lake(center,720,68)
+			sea = start_sea
 	terrain.track_terrain_changes = false
 	if screen:
 		await screen.advance(88, "Höhlenseen füllen")
@@ -102,7 +110,7 @@ func generate_ocean():
 func generate_lakes():
 
 	var section_width = (
-		terrain.WIDTH - SAFE_START_X - 150
+		6000 - SAFE_START_X - 150
 	) / float(LAKE_COUNT)
 
 	for i in range(LAKE_COUNT):
@@ -247,7 +255,7 @@ func create_lake(
 				terrain.set_terrain_material(x,y,ground.SCHNEE if y < bottom+thickness else ground.ERDE)
 		if inland < 0:
 			for y in range(water_level, bottom):
-				if water.water_pixels.size() >= WATER_BUDGET:
+				if water.water_pixels.size() >= surface_budget:
 					break
 				water.add_water(x,y,false)
 

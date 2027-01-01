@@ -1,10 +1,12 @@
 extends CanvasLayer
 
-const EXTENT := Vector2(6000,6144)
+const Pages = preload("res://environment/terrain_pages.gd")
+const EXTENT := Vector2(Pages.WIDTH,Pages.HEIGHT)
 const GOLD := Color("#ffd079")
 const MINT := Color("#79e1bf")
 const STEPS := ["Gehe mit %s oder %s ein Stück.", "Öffne dein Inventar mit %s.", "Schließe das Inventar und öffne mit %s die Baupläne.", "Schließe den Baukatalog und öffne mit Ende die Forschung.", "Klicke auf die Minikarte und setze eine Markierung.", "Geschafft! Zum Ausblenden klicken."]
 var pins := []
+var detail := {}
 var produced := {}
 var earned := 0
 var spent := 0
@@ -141,6 +143,7 @@ func show_page(index: int):
 	scroll.visible = not chart.visible
 	match page:
 		0:
+			detail.clear()
 			hud.minimap.refresh()
 			chart.queue_redraw()
 			map_hint()
@@ -243,6 +246,35 @@ func map_rect() -> Rect2:
 func map_hint():
 	footer.text = "Mausrad · Zoom %.1f×     Ziehen · Verschieben     Klick · Pin setzen     Rechtsklick · Entfernen     %d/32" % [zoom,pins.size()]
 
+	if world.research.has("tele"):
+		footer.text += " · Umschalt + Klick auf blaues Lager für Schnellreise"
+
+func jump_to_depot(point: Vector2, area: Rect2):
+	var player = hud.player
+	var coop = world.get_node("Coop")
+	if player.is_dead or player.inside or coop.joining or coop.hosting or world.get_node("BuildManager").build_mode:
+		footer.text = "Schnellreise nur zu Fuß im Einzelspiel"
+		return
+	for cart in get_tree().get_nodes_in_group("carts"):
+		if cart.riding() or cart.grabbed:
+			footer.text = "Fahrzeug zuerst verlassen und loslassen"
+			return
+	var best := 15.0
+	var depot
+	for site in get_tree().get_nodes_in_group("warehouses"):
+		var distance := point.distance_to(area.position+site.position/EXTENT*area.size)
+		if distance < best and not site.is_queued_for_deletion():
+			best = distance
+			depot = site
+	if not depot:
+		footer.text = "Blaues Lager auf der Karte auswählen"
+		return
+	if player.collides(depot.position):
+		footer.text = "Lagerzugang blockiert"
+		return
+	world.industry.travel(depot.position)
+	close()
+
 func map_input(event):
 	var area := map_rect()
 	if event is InputEventMouseMotion and dragging:
@@ -256,6 +288,9 @@ func map_input(event):
 		return
 	var uv: Vector2 = (event.position-area.position)/area.size
 	if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and event.shift_pressed and world.research.has("tele"):
+			jump_to_depot(event.position,area)
+			return
 		if not event.pressed and not dragging:
 			return
 		dragging = event.pressed
@@ -276,10 +311,22 @@ func map_input(event):
 				break
 	elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var before := zoom
-		zoom = clampf(zoom*(1.3 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1/1.3),1,12)
+		zoom = clampf(zoom*(1.3 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1/1.3),1,48)
 		focus = uv-(uv-focus)*before/zoom
-	chart.queue_redraw()
 	map_hint()
+	chart.queue_redraw()
+
+func map_tile(key: Vector2i) -> ImageTexture:
+	var terrain = world.terrain
+	var side: int = terrain.CHUNK_SIZE
+	var data: PackedByteArray = terrain.materials.page(key)
+	var image := Image.create_empty(side/4,side/4,false,Image.FORMAT_RGBA8)
+	for y in range(0,side,4):
+		for x in range(0,side,4):
+			var gx := mini(terrain.WIDTH-1,key.x*side+x)
+			var kind := data[y*side+x]
+			image.set_pixel(x/4,y/4,terrain.material_base_color(kind,gx,key.y*side+y) if kind else Color("#20364a"))
+	return ImageTexture.create_from_image(image)
 
 func draw_map():
 	var area := map_rect()
@@ -289,21 +336,29 @@ func draw_map():
 	var water = world.get_node("Water")
 	var visible_area := area.intersection(Rect2(Vector2.ZERO,chart.size))
 	var scale := area.size / EXTENT
+	chart.draw_texture_rect(hud.minimap.map_texture,area,false)
+	# Beim Hineinzoomen nur die sichtbaren Kacheln feiner auflösen.
 	var tile: int = terrain.CHUNK_SIZE
-	var first := Vector2i(((visible_area.position-area.position)/scale/tile).floor())
-	var last := Vector2i(((visible_area.end-area.position)/scale/tile).ceil())
-	for y in range(first.y,last.y):
-		for x in range(first.x,last.x):
-			var key := Vector2i(x,y)
-			if not terrain.chunk_textures.has(key):
-				continue
-			var start := area.position+Vector2(key)*tile*scale
-			var bounds := Rect2(start,(area.end-start).min(Vector2.ONE*tile*scale))
-			var region := Rect2(Vector2.ZERO,bounds.size/scale)
-			chart.draw_texture_rect_region(terrain.chunk_textures[key],bounds,region)
-			if water.chunk_textures.has(key):
-				region.position.y = water.DEPTH_ROWS
-				chart.draw_texture_rect_region(water.chunk_textures[key],bounds,region,Color("#42b6ff"))
+	if scale.x*tile >= 36:
+		var first := Vector2i(((visible_area.position-area.position)/scale/tile).floor()).max(Vector2i.ZERO)
+		var last := Vector2i(((visible_area.end-area.position)/scale/tile).ceil())
+		var visible_keys := {}
+		for y in range(first.y,last.y):
+			for x in range(first.x,last.x):
+				var key := Vector2i(x,y)
+				if x*tile >= terrain.WIDTH or y*tile >= terrain.HEIGHT:
+					continue
+				if not detail.has(key):
+					detail[key] = map_tile(key)
+				visible_keys[key] = detail[key]
+				var start := area.position+Vector2(key)*tile*scale
+				var bounds := Rect2(start,(area.end-start).min(Vector2.ONE*tile*scale))
+				var region := Rect2(Vector2.ZERO,bounds.size/scale)
+				chart.draw_texture_rect_region(detail[key],bounds,Rect2(Vector2.ZERO,region.size/4))
+				if water.chunk_textures.has(key):
+					region.position.y = water.DEPTH_ROWS
+					chart.draw_texture_rect_region(water.chunk_textures[key],bounds,region,Color("#42b6ff"))
+		detail = visible_keys
 	var view := Rect2((visible_area.position-area.position)/scale,visible_area.size/scale)
 	for bucket in hud.minimap.nature.visible_fluids(view):
 		for point in bucket:
@@ -313,6 +368,9 @@ func draw_map():
 	for b in get_tree().get_nodes_in_group("buildings"):
 		var loc: Vector2 = area.position+b.position/EXTENT*area.size
 		chart.draw_rect(Rect2(loc-Vector2(3,3),Vector2(6,6)),GOLD)
+	if world.research.has("tele"):
+		for depot in get_tree().get_nodes_in_group("warehouses"):
+			chart.draw_circle(area.position+depot.position/EXTENT*area.size,6,Color("#52baff"))
 	for i in pins.size():
 		var p: Vector2 = area.position+pins[i]/EXTENT*area.size
 		chart.draw_circle(p,10,Color("#e85740"))

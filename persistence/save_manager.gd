@@ -219,7 +219,7 @@ func save_terrain(terrain) -> bool:
 		return false
 	var width: int = terrain.WIDTH
 	var height: int = terrain.HEIGHT
-	var data: PackedByteArray = terrain.materials
+	var data: PackedByteArray = terrain.materials.flatten()
 	if width <= 0 or height <= 0 or data.size() != width * height:
 		push_error("Ungueltige Terrain-Daten.")
 		return false
@@ -444,7 +444,7 @@ func save_world_layers(terrain, water) -> bool:
 		return false
 	var width: int = terrain.WIDTH
 	var height: int = terrain.HEIGHT
-	var data: PackedByteArray = terrain.materials
+	var data: PackedByteArray = terrain.materials.flatten()
 	var count: int = water.water_pixels.size()
 	if data.size() != width * height or count > water.MAX_WATER_PIXELS:
 		return false
@@ -513,7 +513,7 @@ func load_world_layers(terrain, water) -> bool:
 	var data: PackedByteArray = file.get_buffer(size)
 	var raw: PackedByteArray = file.get_buffer(count * 4) if count > 0 else PackedByteArray()
 	file.close()
-	if data.size() != expected or raw.size() != count * 4 or terrain.materials.size() != expected:
+	if data.size() != expected or raw.size() != count * 4:
 		return world_read_failed("Material- oder Positionsdaten unvollstaendig.")
 	for material in data:
 		if material >= terrain.MaterialType.size():

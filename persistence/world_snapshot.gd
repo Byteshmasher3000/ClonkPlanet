@@ -95,7 +95,7 @@ static func capture(world, live := false) -> Dictionary:
 		"profile": world.get_node("Terrain").profile,
 		"variation": world.get_node("Terrain").variation,
 		"map_seed": world.get_node("Terrain").map_seed,
-		"terrain": world.get_node("Terrain").materials.duplicate() if not live else null,
+		"terrain": world.get_node("Terrain").materials.snapshot() if not live else null,
 		"nature": world.get_node("Nature").snapshot() if not live else null,
 		"water": water.water_pixels.keys() if not live else null,
 		"active": water.active_pixels.keys() if not live else null,
@@ -240,10 +240,12 @@ static func valid_fields(node, kind, values) -> bool:
 static func water_index(state: Dictionary, seen: Dictionary) -> bool:
 	const Ground = preload("res://environment/terrain.gd")
 	var bounds := Rect2i(0, 0, Ground.WIDTH, Ground.HEIGHT)
+	var reader = Ground.Pages.new()
+	reader.reset(state.get("map_seed",-1),state.terrain.blocks)
 	for pos in state.water:
 		if not pos is Vector2i or not bounds.has_point(pos) or seen.has(pos):
 			return false
-		if state.terrain[pos.y * bounds.size.x + pos.x] != Ground.MaterialType.LUFT:
+		if reader.read(pos.x,pos.y) != Ground.MaterialType.LUFT:
 			return false
 		seen[pos] = true
 	for pos in state.active:
@@ -280,7 +282,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		return false
 	if state.get("dimensions",Vector2i(terrain.WIDTH,terrain.HEIGHT)) != Vector2i(terrain.WIDTH,terrain.HEIGHT):
 		return false
-	if not state.get("terrain") is PackedByteArray or state.terrain.size() != terrain.WIDTH * terrain.HEIGHT:
+	if not terrain.Pages.valid(state.get("terrain"),terrain.MaterialType.size()):
 		return false
 	for key in ["water", "active", "objects", "cables"]:
 		if not state.get(key) is Array:
@@ -294,7 +296,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		seen = world.get_node("Water").water_pixels
 	elif not water_index(state, seen):
 		return false
-	if state.has("nature") and not world.get_node("Nature").valid(state.nature,state.terrain,seen):
+	if state.has("nature") and not world.get_node("Nature").valid(state.nature,state.terrain,seen,state.get("map_seed",-1)):
 		return false
 	for key in FIXED:
 		if not valid_fields(world.get_node(key), key, state.get(key)):
@@ -405,15 +407,17 @@ static func apply_fields(node, kind, values) -> void:
 	node.queue_redraw()
 
 
-static func expand_legacy(state: Dictionary) -> bool:
+static func expand_legacy(state: Dictionary,destination := -1) -> bool:
 	const Ground = preload("res://environment/terrain.gd")
+	if state.get("terrain") is Dictionary:
+		return true
 	if not state.get("terrain") is PackedByteArray:
 		return false
 	var old_size = state.get("dimensions", Vector2i(4000,2000))
-	if old_size not in [Vector2i(4000,2000), Vector2i(6000,4500), Vector2i(Ground.WIDTH,Ground.PREVIOUS_HEIGHT)]:
+	if old_size not in [Vector2i(4000,2000), Vector2i(6000,4500), Vector2i(6000,3000),Vector2i(6000,6144)]:
 		return true
 	if state.terrain.size() != old_size.x * old_size.y:
-		return not state.has("dimensions") and state.terrain.size() == Ground.WIDTH * Ground.HEIGHT
+		return false
 	if not Worlds.valid_profile(state) or not state.get("water") is Array:
 		return false
 	# Frische Randgebiete erzeugen, ohne Daten aus der gerade gespielten Welt zu übernehmen.
@@ -421,29 +425,36 @@ static func expand_legacy(state: Dictionary) -> bool:
 	extra.map_seed = state.get("map_seed",-1)
 	extra.profile = state.get("profile",0)
 	extra.variation = state.get("variation",0)
-	extra.materials.resize(extra.WIDTH * extra.HEIGHT)
-	extra.generate_terrain()
-	# Only dry caves in the extension: keep all saved water and lava unchanged.
-	var caves = preload("res://environment/water_generator.gd").new()
-	caves.terrain = extra
-	caves.rng = Worlds.generator(extra.map_seed,extra.profile,2)
-	caves.generate_caves()
-	caves.free()
-	var old: PackedByteArray = state.terrain
-	var expanded := PackedByteArray()
-	if old_size.x == extra.WIDTH:
-		expanded = old + extra.materials.slice(old.size())
+	if destination < 0:
+		destination = state.journey.get("current",0) if state.get("journey") is Dictionary else 0
+	if destination > 0 and destination < preload("res://environment/destinations.gd").NAMES.size():
+		var addition := {Player={},market={coins=0},combat={}}
+		preload("res://environment/destinations.gd").generate(addition,destination,extra.map_seed)
+		extra.materials.reset(extra.map_seed,addition.terrain.blocks)
+		for point in addition.water:
+			if point.x >= old_size.x:
+				state.water.append(point)
+		if state.get("nature") is Dictionary and state.nature.get("fluids") is Dictionary:
+			for point in addition.nature.fluids:
+				if point.x >= old_size.x and state.nature.fluids.size() < 12000:
+					state.nature.fluids[point] = addition.nature.fluids[point]
 	else:
-		for y in old_size.y:
-			expanded.append_array(old.slice(y*old_size.x,(y+1)*old_size.x))
-			expanded.append_array(extra.materials.slice(y*extra.WIDTH+old_size.x,(y+1)*extra.WIDTH))
-		expanded.append_array(extra.materials.slice(old_size.y*extra.WIDTH))
-	if extra.profile == Worlds.OCEAN:
-		for x in range(old_size.x,extra.WIDTH):
-			for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
-				state.water.append(Vector2i(x,y))
-	state.terrain = expanded
-	state.legacy_bottom = old_size.y
+		extra.generate_terrain()
+		var caves = preload("res://environment/water_generator.gd").new()
+		caves.terrain = extra
+		caves.rng = Worlds.generator(extra.map_seed,extra.profile,2)
+		caves.generate_caves()
+		caves.free()
+		if extra.profile == Worlds.OCEAN:
+			for x in range(old_size.x,extra.WIDTH):
+				for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
+					state.water.append(Vector2i(x,y))
+	extra.materials.overlay(state.terrain,old_size)
+	state.terrain = extra.materials.snapshot()
+	if old_size.y != 6144:
+		state.legacy_bottom = old_size.y
+	elif state.get("projects") is Dictionary and state.projects.get("completed") is Dictionary and state.projects.completed.has("core"):
+		state.projects.original_core = true
 	state.dimensions = Vector2i(extra.WIDTH,extra.HEIGHT)
 	extra.free()
 	return true
@@ -453,39 +464,25 @@ static func restore(world, state: Dictionary) -> bool:
 		return false
 	if not validate(world, state):
 		return false
-	var terrain = world.get_node("Terrain")
-	var recolor := configure_terrain(terrain,state)
-	var changed = terrain.restore_materials(state.terrain,recolor)
-	terrain.track_terrain_changes = true
-	return changed >= 0 and restore_contents(world,state)
-
-# Während einer Reise bleibt die Simulation pausiert, die Ladeanzeige läuft weiter.
-static func restore_trip(world,state: Dictionary,screen) -> bool:
-	if not validate(world,state):
-		return false
-	var terrain = world.terrain
-	var count: int = terrain.MaterialType.size()
-	for material in state.terrain:
-		if material >= count:
-			return false
-	var recolor := configure_terrain(terrain,state)
-	for y in range(0,terrain.HEIGHT,64):
-		if y < 768 or y%256 == 0:
-			await screen.advance(35+int(55*sqrt(float(y)/terrain.HEIGHT)), "Landschaft aufbauen")
-		terrain.restore_rows(state.terrain,recolor,y,mini(y+64,terrain.HEIGHT))
-	terrain.track_terrain_changes = true
-	await screen.advance(92,"Siedlung und Inventar laden")
+	configure_terrain(world.terrain,state)
 	return restore_contents(world,state)
 
-static func configure_terrain(terrain,state: Dictionary) -> bool:
-	terrain.track_terrain_changes = false
-	var recolor: bool = terrain.profile != state.get("profile",0) or terrain.map_seed != state.get("map_seed",-1)
+static func restore_trip(world,state: Dictionary,screen) -> bool:
+	await screen.advance(45,"Geländeblöcke prüfen")
+	if not validate(world,state):
+		return false
+	configure_terrain(world.terrain,state)
+	await screen.advance(78,"Siedlung und Inventar laden")
+	return restore_contents(world,state)
+
+static func configure_terrain(terrain,state: Dictionary):
 	terrain.profile = state.get("profile",0)
 	terrain.variation = state.get("variation",0)
 	terrain.map_seed = state.get("map_seed",-1)
 	terrain.depths.legacy_bottom = state.get("legacy_bottom",0)
 	terrain.configure_map()
-	return recolor
+	terrain.materials.reset(terrain.map_seed,state.terrain.blocks)
+	terrain.rebuild_palette()
 
 static func restore_contents(world,state: Dictionary) -> bool:
 	var terrain = world.get_node("Terrain")

@@ -55,7 +55,7 @@ func collect(factory, depots: Array):
 
 func landing(id: String) -> Vector2:
 	var t = world.terrain
-	return Vector2(clampi(int(tech.sites[id].x),62,t.WIDTH-62),t.HEIGHT-74 if id == "core" else 1150)
+	return Vector2(clampi(int(tech.sites[id].x),62,t.WIDTH-62),(6070 if tech.original_core else t.HEIGHT-74) if id == "core" else 1150)
 
 # Nur beim Abschluss ausheben, damit spätere Einbauten erhalten bleiben.
 func open_chamber(id: String):

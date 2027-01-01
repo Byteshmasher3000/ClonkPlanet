@@ -4,14 +4,14 @@ func _ready():
 	var water := preload("res://environment/water.gd").new()
 	var terrain := preload("res://environment/terrain.gd").new()
 	var nature := preload("res://environment/nature.gd").new()
-	terrain.materials.resize(terrain.WIDTH*terrain.HEIGHT)
+	terrain.materials.reset(0)
 	water.terrain = terrain
 	water.nature = nature
 	nature.terrain = terrain
 	nature.water = water
 	# Terrain, Öl und Lava blockieren auch beim schnellen Nachbartest.
 	var drop := Vector2i(12,12)
-	terrain.materials[13*terrain.WIDTH+12] = terrain.MaterialType.STEIN
+	terrain.materials.put(12,13,terrain.MaterialType.STEIN)
 	nature.fluids[Vector2i(11,13)] = nature.OIL
 	nature.fluids[Vector2i(13,13)] = nature.LAVA
 	assert(water.get_flow_target(drop) == drop)
@@ -20,7 +20,7 @@ func _ready():
 	nature.fluids.clear()
 	# Ein dreieckiger Haufen soll ohne Wasserverlust zu einer flachen Schicht werden.
 	for x in range(10,51):
-		terrain.materials[80*terrain.WIDTH+x] = terrain.MaterialType.STEIN
+		terrain.materials.put(x,80,terrain.MaterialType.STEIN)
 	for h in 5:
 		for x in range(26+h,35-h):
 			water.add_water(x,79-h)

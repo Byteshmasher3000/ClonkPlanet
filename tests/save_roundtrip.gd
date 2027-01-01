@@ -6,7 +6,7 @@ func _ready():
 
 
 func run():
-	SaveManager.slot_directory = "user://save_tests/%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	SaveManager.slot_directory = "res://build/save_tests/%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
 	if DirAccess.make_dir_recursive_absolute(SaveManager.slot_directory) != OK:
 		get_tree().quit(2)
 		return
@@ -86,7 +86,8 @@ func run():
 	var original = SaveManager.Snapshot.capture(world)
 	hud.save_button.pressed.emit()
 	assert(SaveManager.is_saving and hud.save_button.disabled and hud.load_button.disabled)
-	await SaveManager.save_finished
+	var result_first = await SaveManager.save_finished
+	assert(result_first == [1,true],str(result_first))
 	assert(not hud.load_button.disabled)
 	hud.save_button.pressed.emit()
 	assert(hud.confirmation.visible)

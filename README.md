@@ -361,7 +361,7 @@ damit der Bau fortschreitet. Aktive Funktionen rufst du über dieselbe Karte auf
 | Robotikzentrum | Beschleunigt Bergbau, Warentransport und Reparaturen durch Roboter. |
 | Weltraumbahnhof | Nach Satellitenkommunikation. Eine Mission kostet 3 Treibstoff und liefert am Bahnhof 3 Meteoritenerz und 1 Energiekristall. |
 | Wetterkontrollstation | Nach Wetterstationen. Wechselt zwischen klarem Himmel, Regen und Gewitter. |
-| Weltkernbohrer | Nach Laserschneider. Öffnet eine Diamantkammer bei y = 6070 mit Rückfahrt. |
+| Weltkernbohrer | Nach Laserschneider. Öffnet eine Diamantkammer auf neuen Karten bei y = 12.214 mit Rückfahrt. |
 
 Solarenergie, Geothermie, Kernkraft und Fusion speisen Strom über die Anschlüsse
 der Forschungszentren ein. Geothermie wirkt ab y = 750. Satellitenkommunikation
@@ -662,7 +662,23 @@ Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
 ## Welten
 
-Alle Welten sind 6.000 × 6.144 Pixel groß. Spielstände mit 6.000 × 4.500, 6.000 × 3.000
+### Phase 15 – Große Welten
+
+Die Spielwelt und die Expeditionsziele messen 24.000 × 12.288 Pixel.
+Das entspricht der achtfachen Fläche der bisherigen Karte. Die Mischwelt
+hat drei zusätzliche Meere. In der Weltkarte kannst du zoomen, die Ansicht
+verschieben und Ziele markieren. Nach der Teleporter-Forschung reist du im
+Einzelspiel zu Fuß mit Umschalt + Klick zu einem blau markierten Lager.
+
+Das Gelände ist in Blöcke von 128 × 128 Pixeln unterteilt. Die Kamera lädt
+Geländetexturen für den sichtbaren Ausschnitt und einen Rand. Der Materialcache
+hält bis zu 768 entpackte Blöcke. Der zusätzliche Untergrund entsteht aus
+Welt-Seed und Blockkoordinaten. Vorab angelegte und geänderte Blöcke werden
+einzeln komprimiert gespeichert. Die Übersicht zeigt für unerforschte Bereiche
+eine vereinfachte Vorschau. Die Weltgrenzen sind weiterhin fest, die Oberfläche
+wird beim Start über die gesamte Breite erzeugt.
+
+Spielstände mit 6.000 × 6.144, 6.000 × 4.500, 6.000 × 3.000
 oder 4.000 × 2.000 Pixeln behalten ihr bisheriges Gelände. Beim Laden
 entstehen im zusätzlichen Bereich trockene Höhlen und neue Rohstoffadern.
 Die alte Bodenschicht aus Stein kannst du mit der Spitzhacke durchbrechen.
@@ -670,7 +686,7 @@ Die größere Karte wird beim nächsten Speichern gesichert.
 
 ### Unterwelt
 
-Auf neuen Karten verteilt der Welt-Seed 36 große Höhlen auf sechs Tiefenstufen.
+Im ursprünglichen Gebiet verteilt der Welt-Seed 36 große Höhlen auf sechs Tiefenstufen. Weitere Kammern liegen im Osten und in Tiefen bis etwa 11.000 Pixel.
 Die Höhenangaben beziehen sich auf die Oberkante der Karte.
 
 | Höhe (ca.) | Entdeckungen |
