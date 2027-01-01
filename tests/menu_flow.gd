@@ -8,7 +8,8 @@ func run():
 	var tree := get_tree()
 	reparent(tree.root)
 	var menu = tree.current_scene
-	menu.cards[Worlds.WEST].pressed.emit()
+	Worlds.selected = Worlds.WEST
+	assert(menu.subtitle.text == "MISCHWELT")
 	assert(menu.modes.item_count == 8)
 	menu.modes.select(menu.Modes.CAMPAIGN)
 	menu.modes.item_selected.emit(menu.Modes.CAMPAIGN)
@@ -35,13 +36,12 @@ func run():
 	var world = tree.current_scene
 	var terrain = world.get_node("Terrain")
 	assert(world.rules.mode == world.rules.CAMPAIGN)
-	assert(terrain.profile == Worlds.WEST)
+	assert(terrain.profile == Worlds.MIXED)
 	assert(terrain.map_seed == 183762)
-	var mine: int = terrain.landmarks[0]
-	assert(terrain.get_terrain_material(mine+160,terrain.surface_height(mine)+65) == terrain.MaterialType.KOHLE)
+	assert(terrain.landmarks.is_empty())
 	var hud = world.get_node("HUD")
 	var variation: int = terrain.variation
-	SaveManager.slot_directory = "user://save_tests/menu_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
+	SaveManager.slot_directory = "res://build/save_tests/menu_%d_%d/" % [OS.get_process_id(), Time.get_ticks_usec()]
 	assert(DirAccess.make_dir_recursive_absolute(SaveManager.slot_directory) == OK)
 	assert(SaveManager.save_game(world, 2))
 	hud.open_menu()
@@ -71,7 +71,7 @@ func run():
 	terrain = tree.current_scene.get_node("Terrain")
 	assert(tree.current_scene.rules.mode == tree.current_scene.rules.CAMPAIGN)
 	assert(tree.current_scene.get_node("Player").health != 17)
-	assert(terrain.profile == Worlds.WEST and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks[0] == mine)
+	assert(terrain.profile == Worlds.MIXED and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks.is_empty())
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(2)) == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(backup)) == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_directory) == OK)

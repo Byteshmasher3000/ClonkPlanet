@@ -6,10 +6,8 @@ func _ready():
 func run():
 	var menu = preload("res://ui/main_menu.tscn").instantiate()
 	add_child(menu)
-	assert(menu.cards.size() == 6 and not menu.has_node("Terrain"))
-	for i in Worlds.NAMES.size():
-		menu.cards[i].pressed.emit()
-		assert(menu.choice == i)
+	assert(menu.subtitle.text == "MISCHWELT" and not menu.has_node("Terrain"))
+	assert(menu.start.text == "Neues Spiel")
 	menu.free()
 	for id in [Worlds.MIXED,Worlds.OCEAN,Worlds.KNIGHTS,Worlds.WEST,Worlds.SNOW,Worlds.DESERT]:
 		Worlds.choose(id,647)

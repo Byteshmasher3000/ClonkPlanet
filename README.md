@@ -37,8 +37,8 @@ Die Tests vergleichen Ergebnisse, die Laufzeiten dienen zur Orientierung.
 
 1. Im Godot-Projektmanager [project.godot](project.godot) importieren.
 2. Das Projekt öffnen und den ersten Import abwarten.
-3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Eine Karte wählen
-   und auf **Starten** klicken oder unten einen Spielstand laden.
+3. Mit **F5** das [Hauptmenü](ui/main_menu.tscn) starten. Den Spielmodus wählen
+   und auf **Neues Spiel** klicken oder unten einen Spielstand laden.
 
 In jeder neuen Welt stehen am Start nur **Lager und Werkstatt**. Fahrzeuge,
 Maschinen und weitere Gebäude kannst du im Spiel selbst bauen.
@@ -84,7 +84,7 @@ die Filter für Kategorie, erforschte und sofort baubare Pläne.
 
 ## Spielmodi
 
-Wähle im Hauptmenü links neben dem Seed den Spielmodus und darüber die Welt.
+Wähle im Hauptmenü links neben dem Seed den Spielmodus. Neue Spiele starten auf der Mischwelt.
 Ein Spielstand bringt seinen eigenen Modus und Fortschritt mit. Spielstände
 ohne Modusdaten bleiben im freien Spiel.
 
@@ -705,20 +705,12 @@ Die Höhenangaben beziehen sich auf die Oberkante der Karte.
 Die tieferen Schichten werden härter. Granit und vulkanisches Gestein
 verwenden beim Abbau die vorhandene Steinressource.
 
-| Welt | Besonderheiten |
-|---|---|
-| Mischwelt | Vier Biome, Testanlagen und eine tiefe Bucht |
-| Schneewelt | Verschneite Fichten, Schneefall und gefrierende Seen |
-| Wüstenwelt | Tiefe Sandschichten, Dünen und zwei Oasen |
-| Unterwasserwelt | Inseln, Meer und trockener Landepunkt |
-| Wild Wild West | Rote Tafelberge, begehbare Minen und zusätzliches Gold |
-| Ritterwelt | Bewaldete Hügel und sechs abbaubare Ziegelburgen |
+### Spielstart
 
-**Naturwelten** sind Mischwelt, Schneewelt und Wüstenwelt. Die drei
-**Themenwelten** haben eigene Fassaden und Fahrzeuge. Burgruinen entstehen
-nur in der Ritterwelt, ausgebaute Kohleminen nur im Wilden Westen und die
-Inselkette nur in der Unterwasserwelt. Die Spielregeln und
-verfügbaren Baupläne sind in allen Welten gleich.
+Mit **Neues Spiel** startest du in jedem Spielmodus auf der **Mischwelt**.
+Wähle den Spielmodus und bei Bedarf einen Seed. Über den Weltraumbahnhof
+kannst du später alle zehn Reiseziele besuchen und zur Heimat zurückkehren.
+Über **Laden** lassen sich auch ältere Spielstände der fünf früheren Startwelten öffnen.
 
 Lass das **Seed-Feld** leer, um eine zufällige Karte zu erzeugen. Eine Zahl
 von 0 bis 2147483647 erzeugt mit demselben Welttyp und derselben Spielversion
