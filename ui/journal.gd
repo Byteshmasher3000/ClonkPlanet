@@ -24,6 +24,7 @@ var content := VBoxContainer.new()
 var footer := Label.new()
 var reminder := Button.new()
 var tabs := []
+var materials := preload("res://ui/materials.gd").new()
 var scroll := ScrollContainer.new()
 @onready var hud = get_parent()
 @onready var world = hud.get_parent()
@@ -64,7 +65,7 @@ func _ready():
 	col.add_theme_constant_override("separation",10)
 	var nav := HBoxContainer.new()
 	col.add_child(nav)
-	for name_text in ["Weltkarte","Statistik","Tutorial"]:
+	for name_text in ["Weltkarte","Statistik","Tutorial","Materialien"]:
 		tabs.append(button(nav,name_text,show_page.bind(tabs.size())))
 	button(nav,"Zurück · Esc",close)
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -80,6 +81,8 @@ func _ready():
 	content.add_theme_constant_override("separation",8)
 	scroll.add_child(content)
 	col.add_child(scroll)
+	col.add_child(materials)
+	materials.hide()
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_theme_color_override("font_color",GOLD)
@@ -140,7 +143,8 @@ func show_page(index: int):
 		child.queue_free()
 	scroll.scroll_vertical = 0
 	chart.visible = page == 0
-	scroll.visible = not chart.visible
+	scroll.visible = page in [1,2]
+	materials.visible = page == 3
 	match page:
 		0:
 			detail.clear()
@@ -148,6 +152,9 @@ func show_page(index: int):
 			chart.queue_redraw()
 			map_hint()
 		1: statistics()
+		3:
+			materials.open(hud.rooms.builder)
+			footer.text = "Zutaten und Produkte anklicken, um ihre Einträge zu öffnen. Mengen ohne Forschungsboni."
 		2:
 			line("Erste Schritte",true)
 			for i in STEPS.size()-1:

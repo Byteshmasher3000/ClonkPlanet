@@ -346,10 +346,10 @@ func create_save_menu() -> void:
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
 	heading.add_child(title)
-	for i in 3:
+	for i in 4:
 		var tab := Button.new()
 		style_button(tab)
-		tab.text = ["Karte","Statistik","Tutorial"][i]
+		tab.text = ["Karte","Statistik","Tutorial","Materialien"][i]
 		tab.pressed.connect(journal.open.bind(i))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(tab)

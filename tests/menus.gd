@@ -16,6 +16,21 @@ func run():
 	Bindings.mapping.clear()
 	var world = get_parent()
 	var hud = world.get_node("HUD")
+	hud.open_menu()
+	hud.journal.open(3)
+	var guide = hud.journal.materials
+	assert(guide.visible and guide.list.item_count == guide.ids.size())
+	for id in guide.ids:
+		assert(guide.SOURCES.has(id) or not guide.recipes[id].is_empty(),str(id))
+		guide.display(id)
+	guide.search.text = "eisenbarren"
+	guide.refresh()
+	assert(guide.list.item_count == 1 and guide.info.text.contains("Schmelzofen"))
+	guide.info.meta_clicked.emit("9")
+	assert(guide.info.text.contains("690") and guide.search.text.is_empty())
+	press(KEY_ESCAPE)
+	assert(hud.save_menu.visible and get_tree().paused)
+	hud.close_save_menu()
 	var rooms = hud.rooms
 	var dialog = hud.dialogs
 	var builder = rooms.builder
