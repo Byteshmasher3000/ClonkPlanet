@@ -36,11 +36,17 @@ func seed_world():
 	spring = floori(n.clock/(4*n.DAY))
 	next_meal = n.clock+5.0
 	hunt_time = 0.0
+	if world.journey.current in [7,8,9]:
+		return
 	var counts := [0,0,0,0]
 	for x in range(84,ground.WIDTH-50,87):
 		var y: int = n.surface[x]
 		if y > 760 or y < 20 or n.water.has_water(x,y-2):
 			continue
+		if world.journey.current in [2,10]:
+			spawn(BEETLE if world.journey.current == 10 else BAT,Vector2(x,y-10))
+			if world.journey.current == 10:
+				continue
 		var b: int = ground.biome(x)
 		var fauna: Array = [[HARE,SHEEP,COW,HARE],[DEER,BOAR,FOX,WOLF],[HARE],[BEAR,WOLF]][b]
 		if b == 2:
@@ -140,6 +146,13 @@ func target(hunt: bool) -> Dictionary:
 			best = a
 	return best
 
+func species(kind: int) -> String:
+	if world.journey.current == 10 and kind == BEETLE:
+		return "Dreiauge"
+	if world.journey.current == 2 and kind == BAT:
+		return "Segelfalter"
+	return NAMES[kind]
+
 func interact(hunt: bool) -> String:
 	var a := target(hunt)
 	if a.is_empty():
@@ -151,16 +164,16 @@ func interact(hunt: bool) -> String:
 		a.hp -= 1
 		a.angry = n.clock+8.0
 		if a.hp > 0:
-			return NAMES[a.kind]+" wehrt sich!"
+			return species(a.kind)+" wehrt sich!"
 		world.spawn_item(G.FLEISCH,a.pos+Vector2.UP*8)
 		if a.kind != HEN:
 			world.spawn_item(G.HAUT,a.pos+Vector2.UP*9)
 		beasts.erase(a)
-		return "Jagd · "+NAMES[a.kind]
+		return "Jagd · "+species(a.kind)
 	if a.food < 12.0:
-		return NAMES[a.kind]+" braucht Futter"
+		return species(a.kind)+" braucht Futter"
 	if maxf(a.yield_at,a.adult) > n.clock:
-		return "%s · noch %d s" % [NAMES[a.kind],ceili(maxf(a.yield_at,a.adult)-n.clock)]
+		return "%s · noch %d s" % [species(a.kind),ceili(maxf(a.yield_at,a.adult)-n.clock)]
 	var id: int = PRODUCTS[a.kind]
 	if player.slot_for(id) < 0:
 		return "Inventar voll"
@@ -192,12 +205,12 @@ func hint() -> String:
 		a = target(true)
 		if a.is_empty():
 			return ""
-		return "Umschalt+"+key+" · "+NAMES[a.kind]+" jagen"
+		return "Umschalt+"+key+" · "+species(a.kind)+" jagen"
 	if a.kind == FISH:
 		return key+" · Fisch angeln"
 	var wait := ceili(maxf(a.adult,a.yield_at)-n.clock)
 	if wait > 0:
-		return "%s · noch %d s" % [NAMES[a.kind],wait]
+		return "%s · noch %d s" % [species(a.kind),wait]
 	var action: String = {SHEEP:"Schaf scheren",COW:"Kuh melken",HEN:"Ei holen",BEETLE:"Sternkristall bergen"}[a.kind]
 	return key+" · "+action
 
@@ -227,6 +240,8 @@ func _process(delta):
 
 # Aus benachbarten Revieren wandern im Frühling nur fehlende Arten zu.
 func migrate():
+	if world.journey.current in [7,8,9,10]:
+		return
 	var present := {}
 	for a in beasts:
 		present[a.kind] = true

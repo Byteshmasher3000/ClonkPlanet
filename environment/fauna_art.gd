@@ -13,7 +13,24 @@ static func paint(c,a: Dictionary,p: Vector2,time: float,asleep: bool):
 	var beat := sin(time*11+a.home.x)
 	var walk := beat if a.previous != a.pos else 0.0
 	c.draw_set_transform(p,0,Vector2(scale*a.dir,scale))
-	if asleep:
+	if k == c.BAT and c.world.journey.current == 2:
+		# Tropischer Segelfalter
+		for side in [-1,1]:
+			var tip := Vector2(side*16,-6+beat*6)
+			c.draw_colored_polygon([Vector2.ZERO,tip,tip+Vector2(-side*4,11),Vector2(side*3,6)],Color("#0bb9b4"))
+			c.draw_circle(tip*0.68,3,Color("#fac650"))
+			c.draw_circle(tip*0.68,1.3,INK)
+			c.draw_line(Vector2.ZERO,Vector2(side*3,-6),INK,1)
+		c.draw_line(Vector2(0,-2),Vector2(0,5),INK,3)
+	elif k == c.BEETLE and c.world.journey.current == 10:
+		var head := Vector2(0,-10+beat*2)
+		for i in range(-2,3):
+			c.draw_line(head,Vector2(i*4+beat*2,0),Color("#70f6ec"),1.5)
+		c.draw_circle(head,9,Color("#ad60ff"))
+		for i in [-1,0,1]:
+			c.draw_circle(head+Vector2(i*5,-1),2,CREAM)
+			c.draw_circle(head+Vector2(i*5+1,-1),1,INK)
+	elif asleep:
 		c.draw_circle(Vector2(-2,-6),8,coat)
 		c.draw_circle(Vector2(6,-4),5,shadow)
 		c.draw_string(ThemeDB.fallback_font,Vector2(-1,-16),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,CREAM)

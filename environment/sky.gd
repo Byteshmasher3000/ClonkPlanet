@@ -50,11 +50,17 @@ func _draw():
 			top = top.lerp(Color("#1eafb9"),sun*0.6)
 	bottom = bottom.lerp(Color("#7587a3"),storm)
 	top = top.lerp(Color("#776bb7") if dawn else Color("#58458e"),dusk*(1-storm))
+	var route = nature.get_parent().journey
+	if route.current:
+		top = Color(route.D.SKY_COLORS[route.current]).darkened((1-sun)*0.45)
+		bottom = top.lightened(0.12 if route.current in [7,9] else 0.52)
 	for i in 48:
 		var h := i/47.0
 		var band := top.lerp(bottom,smoothstep(0,0.68,h))
 		band = band.lerp(Color("#ff899e") if dawn else Color("#f25770"),dusk*(1-storm)*0.46*exp(-48*(h-0.37)*(h-0.37)))
 		draw_rect(Rect2(start+Vector2(0,size.y*i/48),Vector2(size.x,size.y/48+1)),band)
+	if route.current in [7,9]:
+		sun = 0.0
 	if sun < 1:
 		for i in 87:
 			var star := start+size*Vector2(fposmod(i*0.618,1),fposmod(i*i*0.137,0.64))
@@ -76,6 +82,8 @@ func _draw():
 	if not daytime:
 		draw_circle(orb + Vector2(-4, 3)*scale_factor, radius*0.19, Color("#b5cbe6"))
 		draw_circle(orb + Vector2(3, -4)*scale_factor, radius*0.13, Color("#b5cbe6"))
+	if route.current in [6,7,9]:
+		return
 	for layer in 2:
 		var span := size.x + 240 * scale_factor
 		var shade := Color("#454974").lerp(Color("#b1cfe5"), sun).lerp(Color("#36455e"), storm)

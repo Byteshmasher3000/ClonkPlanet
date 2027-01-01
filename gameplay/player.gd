@@ -447,6 +447,8 @@ func _physics_process(delta):
 	if inventory_open or (working and selected_slot == 2):
 		direction = 0
 	var speed := get_movement_speed()
+	if world.journey.mud() or world.journey.dust():
+		speed *= 0.52
 	if world.get_node("Nature").season() == 3 and count_items(Goods.WINTERKLEID) > 0:
 		speed *= 1.2
 	if working:
@@ -479,7 +481,7 @@ func _physics_process(delta):
 			swim_target = -75.0
 		velocity.y = move_toward(velocity.y, swim_target, 450.0 * delta)
 	else:
-		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
+		velocity.y = minf(velocity.y + GRAVITY * world.journey.gravity() * delta, MAX_FALL_SPEED)
 
 	var jump_pressed := KEY_SPACE in touch_keys or held(KEY_SPACE)
 	jump_buffer = maxf(0.0, jump_buffer - delta)
@@ -1309,7 +1311,7 @@ func update_water_state(delta: float, sealed_cabin := false):
 	if swimming != was_swimming and absf(velocity.y) > 25.0:
 		world.get_node("Water").splash(global_position + Vector2(0, -10), absf(velocity.y))
 	head_underwater = water_at_height(-21)
-	if head_underwater and not sealed_cabin and not world.research.in_dome(global_position):
+	if (head_underwater or world.journey.vacuum()) and not sealed_cabin and not world.research.in_dome(global_position):
 		oxygen = maxf(0.0, oxygen - delta * (0.25 if world.combat.gear[4] else 1.0) * (0.5 if world.research.regional(Worlds.OCEAN) else 1.0))
 		if oxygen <= 0.0:
 			drowning_timer += delta

@@ -9,6 +9,7 @@ const TIPS = [
 	"Mit Schienen und einer Lore transportierst du Erz durch lange Stollen."
 ]
 
+var destination := ""
 var stage := ""
 var percent := 0
 var tip := 0
@@ -49,6 +50,8 @@ func _draw():
 	var heading: String = Worlds.NAMES[Worlds.selected] if Worlds.map_seed >= 0 else "ClonkPlanet"
 	if Worlds.map_seed >= 0:
 		heading += "   ·   Seed %d" % Worlds.map_seed
+	if not destination.is_empty():
+		heading = destination
 	draw_string(font, Vector2(left,y-38), heading, HORIZONTAL_ALIGNMENT_CENTER,width,16,gold)
 	draw_string(font, Vector2(left,y-10), stage, HORIZONTAL_ALIGNMENT_LEFT,width-60,18)
 	draw_string(font, Vector2(left,y-10), "%d %%" % percent, HORIZONTAL_ALIGNMENT_RIGHT,width,16,gold)

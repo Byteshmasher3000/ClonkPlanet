@@ -29,6 +29,8 @@ var hint := Label.new()
 var research_button := Button.new()
 var graph := preload("res://ui/research_tree.gd").new()
 var tree_button := Button.new()
+var travel_button := Button.new()
+var traveling := false
 var tree_open := false
 var projects_button := Button.new()
 var projects_open := false
@@ -92,7 +94,7 @@ func _ready():
 	list.add_theme_constant_override("v_separation", 7)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
-	for b in [research_button, projects_button, tree_button, reset, back]:
+	for b in [research_button, projects_button, tree_button, travel_button, reset, back]:
 		hud.style_button(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40
@@ -102,6 +104,8 @@ func _ready():
 		close()
 		open_research()
 	)
+	travel_button.text = "Reisen"
+	travel_button.pressed.connect(draw_routes)
 	tree_button.pressed.connect(func():
 		tree_open = not tree_open
 		projects_open = false
@@ -135,6 +139,7 @@ func begin(keys: bool):
 	graph.visible = researching and tree_open
 	list.visible = not graph.visible
 	tree_button.visible = researching
+	travel_button.visible = researching and builder.world.journey.available()
 	tree_button.text = "Stufen" if tree_open else "Baum"
 	list.get_parent().horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if graph.visible else ScrollContainer.SCROLL_MODE_DISABLED
 	filters.visible = not keys
@@ -174,6 +179,77 @@ func open_research():
 	tree_open = false
 	projects_open = false
 	draw_research()
+
+func route_row(label: String, action: Callable, disabled := false):
+	var b := row(action)
+	b.custom_minimum_size = Vector2(328,85)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.text = label
+	b.disabled = disabled
+
+func draw_routes(message := ""):
+	if traveling:
+		return
+	tree_open = false
+	projects_open = true
+	begin(true)
+	reset.hide()
+	travel_button.hide()
+	projects_button.text = "Forschung"
+	back.text = "Schließen · Esc"
+	var route = builder.world.journey
+	var names = route.D.NAMES
+	var coins: int = builder.world.market.coins
+	title.text = "Reisen · %s · %d Münzen" % [names[route.current],coins]
+	var reason: String = route.blocked()
+	hint.text = message if message else (reason if reason else "Neue Route einmalig 30 Münzen. Inventar und Forschung reisen mit. Andere Welten pausieren.")
+	hint.text += "\nWeltenatlas · %d/10 Proben · +%d %% Forschungstempo" % [route.samples.size(),5*route.samples.size()]
+	if route.current and route.current not in route.samples:
+		route_row("Weltenatlas\n1 × %s einreichen" % hud.rooms.ITEMS[route.SAMPLES[route.current]],submit_sample,not reason.is_empty())
+	for id in names.size():
+		if id == route.current:
+			continue
+		var cost: int = route.price(id)
+		var action := "Heimreise" if id == 0 else ("Route · 30 Münzen" if cost else "Kostenlos reisen")
+		route_row("%s\n%s\n%s" % [names[id],route.D.INFO[id],action],depart.bind(id),not reason.is_empty() or cost > coins)
+	for id in route.archives:
+		var stack = hud.player.carried_item
+		var amount: int = route.archives[id].get("freight",[]).size()
+		if stack:
+			route_row("Fracht · %s · %d/20\n%d × %s versenden" % [names[id],amount,stack.stack_count,hud.rooms.ITEMS[stack.item_type]],ship_goods.bind(id),amount >= 20 or not reason.is_empty())
+		if id != 0:
+			var item: int = route.IMPORTS[id]
+			route_row("Export · %s\n1 × %s für %d Münzen" % [names[id],hud.rooms.ITEMS[item],route.Goods.DATA[item].price*2],export_goods.bind(id),not reason.is_empty())
+
+func submit_sample():
+	draw_routes(builder.world.journey.submit())
+
+func ship_goods(id: int):
+	draw_routes(builder.world.journey.ship(id))
+
+func export_goods(id: int):
+	draw_routes(builder.world.journey.trade(id))
+
+func depart(id: int):
+	if traveling:
+		return
+	traveling = true
+	title.text = "Reise nach "+builder.world.journey.D.NAMES[id]
+	hint.text = "Siedlung wird gesichert und Zielwelt vorbereitet …"
+	list.hide()
+	for b in [back,tree_button,projects_button]:
+		b.disabled = true
+	Worlds.show_loading()
+	Worlds.loading.destination = builder.world.journey.D.NAMES[id]
+	await Worlds.loading.advance(1,"Abreise")
+	var result: String = await builder.world.journey.travel(id,Worlds.loading)
+	Worlds.finish_loading()
+	traveling = false
+	for b in [back,tree_button,projects_button]:
+		b.disabled = false
+	close()
+	hud.notification.text = result
+	hud.notification_time = 5.0
 
 func draw_research():
 	var offset: int = list.get_parent().scroll_vertical if graph.visible else 0
@@ -403,6 +479,8 @@ func close():
 		get_tree().paused = false
 
 func _input(event):
+	if traveling:
+		return
 	if not visible and event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_END and not search.has_focus() and (not editing or researching or not visible):

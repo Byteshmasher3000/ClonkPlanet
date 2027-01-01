@@ -691,8 +691,11 @@ func restore_materials(data: PackedByteArray, recolor := false) -> int:
 	for material in data:
 		if material >= MaterialType.size():
 			return -1
+	return restore_rows(data,recolor,0,HEIGHT)
+
+func restore_rows(data: PackedByteArray, recolor: bool, start: int, end: int) -> int:
 	var changed: int = 0
-	for y in range(HEIGHT):
+	for y in range(start,end):
 		var row_start: int = y * WIDTH
 		for x in range(WIDTH):
 			var index: int = row_start + x

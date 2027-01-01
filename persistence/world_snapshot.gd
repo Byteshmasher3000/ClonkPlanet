@@ -80,6 +80,7 @@ static func capture(world, live := false) -> Dictionary:
 	var water = world.get_node("Water")
 	buildings.register_buildings()
 	var state = {
+		"journey": world.journey.snapshot() if not live else {},
 		"journal": world.get_node("HUD").journal.snapshot() if not live else {},
 		"rules": world.rules.snapshot(),
 		"charges": world.hazards.charges.duplicate(true),
@@ -252,6 +253,8 @@ static func water_index(state: Dictionary, seen: Dictionary) -> bool:
 
 
 static func validate(world, state: Dictionary, freshly_captured := false) -> bool:
+	if not world.journey.valid(state.get("journey",{})):
+		return false
 	if not world.get_node("HUD").journal.valid(state.get("journal",{})):
 		return false
 	if not world.rules.valid(state.get("rules",{})):
@@ -450,11 +453,31 @@ static func restore(world, state: Dictionary) -> bool:
 		return false
 	if not validate(world, state):
 		return false
-	var water = world.get_node("Water")
-	var positions: Array[Vector2i] = []
-	positions.assign(state.water)
-	# Vollständiger Austausch: Wasser und Oberflächen folgen direkt danach.
 	var terrain = world.get_node("Terrain")
+	var recolor := configure_terrain(terrain,state)
+	var changed = terrain.restore_materials(state.terrain,recolor)
+	terrain.track_terrain_changes = true
+	return changed >= 0 and restore_contents(world,state)
+
+# Während einer Reise bleibt die Simulation pausiert, die Ladeanzeige läuft weiter.
+static func restore_trip(world,state: Dictionary,screen) -> bool:
+	if not validate(world,state):
+		return false
+	var terrain = world.terrain
+	var count: int = terrain.MaterialType.size()
+	for material in state.terrain:
+		if material >= count:
+			return false
+	var recolor := configure_terrain(terrain,state)
+	for y in range(0,terrain.HEIGHT,64):
+		if y < 768 or y%256 == 0:
+			await screen.advance(35+int(55*sqrt(float(y)/terrain.HEIGHT)), "Landschaft aufbauen")
+		terrain.restore_rows(state.terrain,recolor,y,mini(y+64,terrain.HEIGHT))
+	terrain.track_terrain_changes = true
+	await screen.advance(92,"Siedlung und Inventar laden")
+	return restore_contents(world,state)
+
+static func configure_terrain(terrain,state: Dictionary) -> bool:
 	terrain.track_terrain_changes = false
 	var recolor: bool = terrain.profile != state.get("profile",0) or terrain.map_seed != state.get("map_seed",-1)
 	terrain.profile = state.get("profile",0)
@@ -462,12 +485,16 @@ static func restore(world, state: Dictionary) -> bool:
 	terrain.map_seed = state.get("map_seed",-1)
 	terrain.depths.legacy_bottom = state.get("legacy_bottom",0)
 	terrain.configure_map()
-	var changed = terrain.restore_materials(state.terrain,recolor)
-	terrain.track_terrain_changes = true
-	if changed < 0:
-		return false
+	return recolor
+
+static func restore_contents(world,state: Dictionary) -> bool:
+	var terrain = world.get_node("Terrain")
+	var water = world.get_node("Water")
+	var positions: Array[Vector2i] = []
+	positions.assign(state.water)
 	if not water.restore_water_positions(positions,false):
 		return false
+	world.journey.restore(state.get("journey",{}))
 	world.get_node("Nature").surface.clear()
 	world.get_node("Nature").restore(state.get("nature",{}))
 	world.market.restore(state.get("market",{}))

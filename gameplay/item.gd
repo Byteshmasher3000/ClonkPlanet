@@ -66,7 +66,7 @@ func _physics_process(delta):
 	var water_fraction = get_water_fraction()
 
 	# Schwerkraft
-	velocity.y += GRAVITY * delta
+	velocity.y += GRAVITY * get_parent().journey.gravity() * delta
 
 	# Auftrieb und Wasserwiderstand
 	if water_fraction > 0.0:

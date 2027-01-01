@@ -38,7 +38,7 @@ const AUTO_INTERVAL = 300.0
 const BACKUPS = 3
 const SLOT_STRIDE = SLOT_COUNT + 1
 const FORMAT_VERSION = 2
-const MAX_BYTES = 67108864
+const MAX_BYTES = 134217728 # Aktive Welt samt komprimierten Reisezielen
 var elapsed := 0.0
 var slot_directory := SAVE_DIRECTORY
 signal autosaved(success: bool)

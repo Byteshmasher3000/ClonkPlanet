@@ -368,6 +368,45 @@ der Forschungszentren ein. Geothermie wirkt ab y = 750. Satellitenkommunikation
 hält die Warteschlange auch ohne Labor in Gang. Der Teleporter bringt dich zum
 Startpunkt. Terraforming legt in Blickrichtung eine Erdplattform an.
 
+### Phase 14 · Reisen zwischen Welten
+
+Nach Fertigstellung des Weltraumbahnhofs erreichst du im Einzelspiel über
+**Ende → Reisen** zehn weitere Welten. In der Sandbox ist das Menü sofort
+verfügbar. Verlasse vor dem Start Gebäude, Fahrzeuge und den Baumodus.
+
+Die erste Reise zu einem neuen Ziel kostet **30 Münzen**. Die Strecke bleibt
+danach dauerhaft frei. Du kannst direkt zwischen besuchten Welten wechseln
+oder jederzeit kostenlos zur Heimat zurückkehren. Du kommst am letzten
+Aufenthaltsort an. Auf neuen Welten stehen eine Landeflagge und ein Lager.
+
+| Ziel | Besonderheit | Probe für den Weltenatlas |
+|---|---|---|
+| Vulkanwelt | Lava, Hitze und Gold | Gold |
+| Dschungelwelt | Dichte Wälder und Segelfalter | Holz |
+| Sumpfwelt | Zäher Boden, Gas und seltene Elixierblüten | Lehm |
+| Kristallwelt | Große, abbaubare Kristallspitzen | Diamant |
+| Inselwelt | Viele Buchten und schiffbare Wasserwege | Kalkstein |
+| Himmelswelt | Schwebende Inseln über der Tiefe | Quarz |
+| Mond | 22 % Schwerkraft und Vakuum | Lithium |
+| Marsähnliche Welt | Staubstürme bremsen die Bewegung | Bauxit |
+| Asteroidenfeld | Silberreiche Felsen und 14 % Schwerkraft | Silber |
+| Fremder Planet | Leuchtpilze und Dreiaugen | Kupfer |
+
+Auf dem Mond und im Asteroidenfeld kannst du dich im Umkreis von 85 Pixeln
+um die Flagge mit Sauerstoff versorgen. Außerhalb sinkt der Vorrat. Auf der
+Vulkanwelt schützt derselbe Bereich vor Hitze. Im Sumpf markieren grüne
+Schwaden die Gasfelder.
+
+- **Fracht** verschickt den ganzen Stapel in deiner Hand. Pro Ziel können
+  20 Stapel unterwegs sein. Sie erscheinen beim nächsten Besuch am Startpunkt.
+- **Export** verkauft die jeweils gefragte Ware an eine bereits besuchte
+  Zielwelt. Der Erlös beträgt das Doppelte des Grundpreises.
+- **Weltenatlas** nimmt an jedem Reiseziel einmal eine Probe an. Pro Probe
+  steigt das gemeinsame Forschungstempo um fünf Prozentpunkte, maximal um 50 %.
+- **Spielstände** enthalten alle besuchten Welten. Die Simulation läuft nur
+  am aktuellen Ort. Inventar, Ausrüstung, Münzen und Laborforschung reisen mit.
+  Gebäude, Baufortschritt, Kartenmarkierungen und Lager bleiben vor Ort.
+
 ### Öl und Energie
 
 1. Suche unterirdisch nach Öl (etwa bei y = 1150). Stelle die Pumpe mit **U**

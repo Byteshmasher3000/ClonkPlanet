@@ -9,6 +9,9 @@ var picked := {}
 
 func seed_surface(nature):
 	roots.clear()
+	var route = nature.get_parent().journey
+	if route.current in [7,8,9]:
+		return
 	var rng := Worlds.generator(nature.terrain.map_seed,nature.terrain.profile,121)
 	var index := 0
 	for band in range(24,nature.terrain.WIDTH-50,48):
@@ -16,7 +19,12 @@ func seed_surface(nature):
 		var y: int = nature.surface[x]
 		if y > 780 or y < 16 or nature.water.has_water(x,y-1):
 			continue
-		roots[Vector2i(x,y)] = CROPS[index%3]
+		var plant: int = CROPS[index%3]
+		if route.current == 3 and index%2 == 0:
+			plant = G.ELIXIER if index%10 == 0 else G.HEILKRAUT
+		if route.current == 10:
+			plant = G.LEUCHTPILZ
+		roots[Vector2i(x,y)] = plant
 		index += 1
 
 func rebuild(caves):
@@ -112,6 +120,14 @@ func draw(nature, view: Rect2):
 			if not ripe:
 				continue
 			match crop(nature,p):
+				G.ELIXIER:
+					for side in [-1,1]:
+						nature.draw_circle(tip+Vector2(side*2,-2),3,Color("#ce6be7"))
+					nature.draw_circle(tip,2,Color("#ffce60"))
+				G.LEUCHTPILZ:
+					nature.draw_circle(tip,6,Color(0.1,1,0.9,0.24))
+					nature.draw_circle(tip,3,Color("#5fffe3"))
+					nature.draw_circle(tip+Vector2.UP,1,Color.WHITE)
 				G.FROSTBLUME:
 					for j in 6:
 						nature.draw_circle(tip+Vector2.RIGHT.rotated(j*TAU/6)*3,1.7,Color("#88e8ff"))

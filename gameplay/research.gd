@@ -106,6 +106,7 @@ func in_dome(pos: Vector2) -> bool:
 	return has("city") and pos.distance_to(sites.city) <= 180
 var queue := []
 var elapsed := 0.0
+var paused_build := 0.0
 
 func has(id: String) -> bool:
 	return completed.has(id)
@@ -148,8 +149,11 @@ func enqueue(player, id: String) -> bool:
 func work(seconds: float, world):
 	if queue.is_empty():
 		return
-	elapsed += seconds * (2.0 if has("uni") else 1.0) * (1.25 if has("relic") else 1.0)
+	elapsed += seconds * (1.0+0.05*world.journey.samples.size()) * (2.0 if has("uni") else 1.0) * (1.25 if has("relic") else 1.0)
 	var id: String = queue.front()
+	if PROJECTS[id].has("site") and paused_build > 0.0:
+		elapsed += paused_build
+		paused_build = 0.0
 	if elapsed >= PROJECTS[id].seconds:
 		completed[id] = true
 		if id in ["lift","core"]:
@@ -167,7 +171,7 @@ func summary() -> String:
 	return "%s · %d %% · %d weitere" % [p.title, int(100*elapsed/p.seconds), queue.size()-1]
 
 func snapshot() -> Dictionary:
-	return {sites=sites.duplicate(),completed=completed.duplicate(),queue=queue.duplicate(),elapsed=elapsed}
+	return {paused_build=paused_build,sites=sites.duplicate(),completed=completed.duplicate(),queue=queue.duplicate(),elapsed=elapsed}
 
 func valid(data) -> bool:
 	if not data is Dictionary or not data.get("queue") is Array or not data.get("completed") is Dictionary:
@@ -186,6 +190,13 @@ func valid(data) -> bool:
 	for id in seen:
 		if PROJECTS[id].has("site") and not positions.has(id):
 			return false
+	var paused = data.get("paused_build",0.0)
+	if not paused is float or not is_finite(paused) or paused < 0:
+		return false
+	if paused > 0:
+		var builds: Array = data.queue.filter(func(key): return PROJECTS[key].has("site"))
+		if builds.is_empty() or paused > PROJECTS[builds.front()].seconds:
+			return false
 	var limit: int = 0 if data.queue.is_empty() else PROJECTS[data.queue.front()].seconds
 	return data.get("elapsed") is float and is_finite(data.elapsed) and data.elapsed >= 0 and data.elapsed <= limit
 
@@ -194,3 +205,4 @@ func restore(data: Dictionary):
 	completed = data.completed.duplicate()
 	queue = data.queue.duplicate()
 	elapsed = data.elapsed
+	paused_build = data.get("paused_build",0.0)

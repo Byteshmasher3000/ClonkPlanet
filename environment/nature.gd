@@ -299,7 +299,10 @@ func _process(delta):
 	cloud_drift += delta*(1.0+wind*1.6)
 	hour = fposmod(hour + 24.0 * delta / DAY,24.0)
 	remaining -= delta
-	if remaining <= 0:
+	if get_parent().journey.current in [7,8,9]:
+		weather = 0
+		remaining = 150.0
+	elif remaining <= 0:
 		advance_weather(randf())
 	flash = maxf(0, flash-delta)
 	if weather == 2:
@@ -408,6 +411,13 @@ func update_light():
 		region = caves.Deep.NAMES[kind] if kind >= 0 else caves.REGIONS[caves.region_at(x, int(player.position.y))]
 	var conditions: String = ("Schneesturm" if weather == 2 else "Schnee") if snowing(x) else WEATHER[weather]
 	var event_name: String = events.EVENTS[events.hazard] if events.hazard else conditions
+	var journey = get_parent().journey
+	if journey.current:
+		region = journey.D.NAMES[journey.current]
+		if journey.dust():
+			event_name = "Staubsturm"
+		elif journey.current in [7,9]:
+			event_name = "Vakuum" if player.position.distance_to(player.spawn_position) > 85 else "Luftkuppel"
 	var text := "%02d:%02d · %s · %d °C\n%s · %s" % [int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
 	if get_parent().research.has("forecast"):
 		text += " · %d s" % ceili(remaining)
@@ -453,6 +463,8 @@ func _physics_process(delta):
 		check_lava(get_parent().reserve_worker)
 
 func temperature(x: int) -> int:
+	if get_parent().journey.current == 1:
+		return 65
 	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2 + [0,10,-6,-26][season()]
 
 func occupied(p: Vector2i) -> bool:
