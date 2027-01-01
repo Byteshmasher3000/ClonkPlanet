@@ -8,6 +8,14 @@ func _ready() -> void:
 func run() -> void:
 	get_parent().research.level = 4
 	var hud = get_parent().get_node("HUD")
+	var hero = get_parent().get_node("Player")
+	var start: Vector2 = hero.position
+	hero.position = Vector2(23117,11708)
+	hud._process(0.0)
+	assert(hud.coordinates.visible and hud.coordinates.text == "X 23117   ·   Y 11708")
+	hero.position = start
+	hud._process(0.0)
+	assert(not hud.coordinates.text.contains("23117"))
 	var toggle := InputEventKey.new()
 	toggle.keycode = KEY_F3
 	toggle.pressed = true

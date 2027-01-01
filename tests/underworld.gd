@@ -11,16 +11,21 @@ func run():
 	var water = $"../Water"
 	var player = $"../Player"
 	var counts := {}
+	var by_region := {}
 	var start: Vector2 = player.position
 	for r in t.depths.rooms:
 		var p: Vector2i = r.p
 		counts[r.k] = counts.get(r.k,0)+1
+		var key := Vector3i(p.x/6000,p.y/6144,r.k)
+		by_region[key] = by_region.get(key,0)+1
 		assert(t.depths.at(p.x,p.y-12) == r.k)
 		assert(not t.is_solid(p.x,p.y-12))
 		match r.k:
 			Deep.MAGMA:
 				assert(n.fluids.get(p) == n.LAVA)
-			Deep.SEA,Deep.JUNGLE:
+			Deep.SEA:
+				assert(water.has_water(p.x,p.y+80))
+			Deep.JUNGLE:
 				assert(water.has_water(p.x,p.y+9))
 			Deep.ICE:
 				assert(t.get_terrain_material(p.x,p.y) == t.MaterialType.EIS)
@@ -41,7 +46,10 @@ func run():
 				assert(not t.is_solid(p.x+80,p.y-10))
 	player.position = start
 	for kind in Deep.NAMES.size():
-		assert(counts.get(kind,0) >= 3)
+		assert(counts.get(kind,0) == 24)
+		for x in 4:
+			for y in 2:
+				assert(by_region.get(Vector3i(x,y,kind),0) == 3)
 	assert(t.depths.rooms.any(func(r): return r.p.y > 6144 and r.p.x > 6000))
 	var state = SaveManager.Snapshot.capture(get_parent())
 	assert(SaveManager.Snapshot.validate(get_parent(),state))

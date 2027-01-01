@@ -67,11 +67,14 @@ func ore_type(row: int, code: int) -> int:
 		ores = [3,7,12,16,18]
 	return ores[(code>>5)%ores.size()]
 
+static func vein_radius(dx: int) -> int:
+	return 3+roundi(10.0*(1.0-dx*dx/961.0))
+
 func vein(code: int,x: int) -> Vector2i:
 	var dx := x-36-(code>>8)%56
 	if absi(dx)>31:
 		return Vector2i.ZERO
-	var radius := 3+roundi(10.0*(1.0-dx*dx/961.0))
+	var radius := vein_radius(dx)
 	var mid := 34+(code>>16)%60+roundi(dx*sin(code)*0.45)
 	return Vector2i(mid-radius,mid+radius)
 

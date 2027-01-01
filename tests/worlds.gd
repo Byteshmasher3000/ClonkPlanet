@@ -11,7 +11,7 @@ func run():
 		menu.cards[i].pressed.emit()
 		assert(menu.choice == i)
 	menu.free()
-	for id in [Worlds.OCEAN,Worlds.KNIGHTS,Worlds.WEST,Worlds.SNOW,Worlds.DESERT,Worlds.MIXED]:
+	for id in [Worlds.MIXED,Worlds.OCEAN,Worlds.KNIGHTS,Worlds.WEST,Worlds.SNOW,Worlds.DESERT]:
 		Worlds.choose(id,647)
 		var world = preload("res://world.tscn").instantiate()
 		add_child(world)
@@ -36,7 +36,7 @@ func run():
 		for tree in get_tree().get_nodes_in_group("trees"):
 			assert(tree.is_spruce() == (t.biome(int(tree.position.x)) == 3))
 		var banks = world.get_node("WaterGenerator").banks
-		assert(banks.size() == (0 if id == Worlds.OCEAN else (5 if id in [Worlds.DESERT,Worlds.WEST] else 9)))
+		assert(banks.size() == (0 if id == Worlds.OCEAN else (8 if id in [Worlds.DESERT,Worlds.WEST] else 24)))
 		for bank in banks:
 			var water = world.get_node("Water")
 			var x: int = bank.get_center().x

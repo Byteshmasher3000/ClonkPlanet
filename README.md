@@ -666,7 +666,8 @@ Seed ab. Bestehende Spielstände behalten ihre bisherigen Höhlen.
 
 Die Spielwelt und die Expeditionsziele messen 24.000 × 12.288 Pixel.
 Das entspricht der achtfachen Fläche der bisherigen Karte. Die Mischwelt
-hat drei zusätzliche Meere. In der Weltkarte kannst du zoomen, die Ansicht
+hat pro 6.000 Pixel Breite ein Meer und fünf kleinere Seen. Das HUD zeigt dauerhaft
+die Position in Pixeln an. X wächst nach rechts, Y nach unten. In der Weltkarte kannst du zoomen, die Ansicht
 verschieben und Ziele markieren. Nach der Teleporter-Forschung reist du im
 Einzelspiel zu Fuß mit Umschalt + Klick zu einem blau markierten Lager.
 
@@ -686,7 +687,10 @@ Die größere Karte wird beim nächsten Speichern gesichert.
 
 ### Unterwelt
 
-Im ursprünglichen Gebiet verteilt der Welt-Seed 36 große Höhlen auf sechs Tiefenstufen. Weitere Kammern liegen im Osten und in Tiefen bis etwa 11.000 Pixel.
+Neue Heimatwelten haben acht Gebiete von je 6.000 × 6.144 Pixeln.
+In jedem Gebiet entstehen 36 große Höhlen, drei von jedem der zwölf Typen.
+Die zweite Tiefenreihe beginnt 6.144 Pixel unter der ersten. Ältere Spielstände
+behalten ihre bisherigen Höhlen und Erzadern.
 Die Höhenangaben beziehen sich auf die Oberkante der Karte.
 
 | Höhe (ca.) | Entdeckungen |

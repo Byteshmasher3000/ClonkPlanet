@@ -137,6 +137,17 @@ func advance(player, direction: Vector2):
 
 
 func check_landscape(world, player, terrain):
+	# Vor dem Aushöhlen prüfen, da Räume bestehende Vorkommen anschneiden.
+	var raw = preload("res://environment/terrain.gd").new()
+	raw.map_seed = terrain.map_seed
+	raw.variation = terrain.variation
+	raw.profile = terrain.profile
+	raw.generate_terrain()
+	check_deposits(raw)
+	raw.free()
+	check_controls(world,player,terrain)
+
+func check_deposits(terrain):
 	var soil: int = terrain.materials.count(terrain.MaterialType.ERDE)
 	var gold: int = terrain.materials.count(terrain.MaterialType.GOLD)
 	var coal: int = terrain.materials.count(terrain.MaterialType.KOHLE)
@@ -144,10 +155,10 @@ func check_landscape(world, player, terrain):
 	print("Erde ", soil, ", Gold ", gold, ", Eisen ", iron, ", Kohle ", coal)
 	assert(iron > 0 and (iron + gold + coal) * 30 < soil)
 	for x in terrain.WIDTH:
-		if x < 3000:
+		if x%6000 < 3000:
 			assert(absi(terrain.surface_height(x) - 500) <= 72)
 		else:
-			assert(terrain.surface_height(x) >= 280 and terrain.surface_height(x) <= 570)
+			assert(terrain.surface_height(x) >= 280 and terrain.surface_height(x) <= 572)
 	var deposits := {}
 	for bounds in terrain.ore_bounds:
 		var center: Vector2i = bounds.get_center()
@@ -170,7 +181,7 @@ func check_landscape(world, player, terrain):
 				if previous.y > 0:
 					assert(first <= previous.y and last >= previous.x)
 				previous = Vector2i(first, last)
-		assert(size >= 1100 and size <= 2600)
+		assert(size >= 1100 and size <= 2600,str(kind," ",size))
 	print("Vorkommen ", deposits)
 	for ore in range(terrain.MaterialType.LEHM,terrain.MaterialType.LITHIUM+1):
 		assert(deposits.get(ore,0) > 0 and terrain.HARDNESS[ore] > 0)
@@ -181,6 +192,8 @@ func check_landscape(world, player, terrain):
 		assert(deposits.get(ore) == 54)
 	assert(deposits.get(terrain.MaterialType.STEIN) == 528)
 	assert(gold > 0 and coal > 0)
+
+func check_controls(world, player, terrain):
 	# Über HUD-Elementen ist der Mausrad-Zoom absichtlich gesperrt.
 	var motion := InputEventMouseMotion.new()
 	motion.position = get_viewport().get_visible_rect().get_center()

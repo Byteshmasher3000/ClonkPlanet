@@ -323,14 +323,10 @@ func contact_partner(material: int, extension: bool) -> Rect2i:
 
 func place_deposit(material: int, shallow := false, extension := false):
 	var stone := material == MaterialType.STEIN
-	var rx := deposits.randi_range(25,48) if stone else deposits.randi_range(26,54)
-	var ry := deposits.randi_range(12,24) if stone else roundi(deposits.randf_range(525,645)/rx)
-	var slope := deposits.randf_range(-0.72,0.72)
-	var phase := deposits.randf_range(0,TAU)
-	var bend := deposits.randf_range(2,8)
-	var fork := deposits.randf_range(0.12,0.46)
-	var arms := deposits.randi_range(0,3) if not stone else 0
-	var padding := Vector2i(rx+1,ry+ceili(absf(slope)*rx)+14)
+	var rx := deposits.randi_range(25,48) if stone else 31
+	var ry := deposits.randi_range(12,24) if stone else 13
+	var slope := deposits.randf_range(-0.45,0.45)
+	var padding := Vector2i(rx+1,ry+ceili(absf(slope)*rx)+2)
 	var partner := Rect2i()
 	if material < MaterialType.LEHM and not stone and deposits.randf() < 0.4:
 		partner = contact_partner(material,extension)
@@ -338,7 +334,7 @@ func place_deposit(material: int, shallow := false, extension := false):
 		var x := deposits.randi_range(60, 6000 - 60)
 		var joined := partner.has_area() and attempt < 8
 		if joined:
-			var offset := rx+partner.size.x/2-deposits.randi_range(11,15)
+			var offset := rx+partner.size.x/2-deposits.randi_range(5,7)
 			x = partner.get_center().x+offset*(1 if attempt%2 else -1)
 			if x < 60 or x >= WIDTH-60:
 				continue
@@ -375,39 +371,10 @@ func place_deposit(material: int, shallow := false, extension := false):
 		if not stone and not fits_stratum(material, bounds):
 			continue
 		ore_bounds.append(bounds)
-		# Auch die dünnen Nebenarme spaltenweise verbinden.
-		var last_tip := 0
-		var last_branch := 0
-		for dx in range(-rx, rx + 1):
-			var u := float(dx) / rx
-			var wave := bend*sin(u*4.2+phase)+2*sin(dx*0.31+phase)
-			var mid := y+roundi(slope*dx+wave*absf(u))
-			var thickness := ry*sqrt(1.0-u*u)*(1.0+0.18*sin(phase+dx*0.19)+0.09*sin(dx*0.47))
-			var half := clampi(roundi(thickness),2,padding.y-absi(mid-y)-1)
-			# Split one flank into a tapering branch without changing the ore budget.
-			if (arms & (1 if dx < 0 else 2)) and absf(u) > fork and half >= 5:
-				var side := 1 if sin(phase+signf(u)) > 0 else -1
-				var separation := mini(padding.y-absi(mid-y)-half,roundi(10*smoothstep(fork,0.76,absf(u))*smoothstep(3,8,half)))
-				var branch := maxi(2,roundi(half*0.43))
-				var edge := mid+side*half
-				var tip := edge+side*separation
-				if last_branch > 0:
-					# Beide Spalten müssen sich mindestens in einem Pixel berühren.
-					var delta := (tip-last_tip)*side
-					if delta >= branch:
-						tip -= side*(delta-branch+1)
-					elif delta <= -last_branch:
-						tip += side*(-delta-last_branch+1)
-				tip = clampi(tip,y-padding.y,y+padding.y)
-				last_tip = tip
-				last_branch = branch
-				for k in branch:
-					set_terrain_material(x+dx,tip-side*k,material)
-				for k in range(branch,2*half+1):
-					set_terrain_material(x+dx,edge-side*k,material)
-				continue
-			last_branch = 0
-			generate_column(x + dx, mid - half, mid + half + 1, material)
+		for dx in range(-rx,rx+1):
+			var mid := y+roundi(slope*dx)
+			var radius := roundi(ry*sqrt(1.0-pow(float(dx)/rx,2))) if stone else Pages.vein_radius(dx)
+			generate_column(x+dx,mid-radius,mid+radius+1,material)
 		if joined:
 			trim_contact(partner,signi(x-partner.get_center().x))
 		return

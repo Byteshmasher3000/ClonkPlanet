@@ -67,6 +67,7 @@ var notification_time := 0.0
 var info := Button.new()
 var menu := Button.new()
 var climate := Label.new()
+var coordinates := Label.new()
 var movement := {}
 var fingers := {}
 var touch := DisplayServer.is_touchscreen_available()
@@ -116,6 +117,12 @@ func _ready():
 	info.toggle_mode = true
 	info.toggled.connect(func(_open): layout_hud())
 	add_child(climate)
+	add_child(coordinates)
+	coordinates.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coordinates.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coordinates.add_theme_font_size_override("font_size",14)
+	coordinates.add_theme_constant_override("outline_size",5)
+	coordinates.add_theme_color_override("font_color",Color("#ffebbb"))
 	add_child(menu)
 	menu.text = "Menü"
 	menu.pressed.connect(open_menu)
@@ -193,6 +200,10 @@ func arrange_controls(area: Rect2) -> void:
 	climate.visible = bounds.size.x >= 850
 	climate.position = Vector2(bounds.get_center().x - 135,top + 3)
 	climate.size = Vector2(270,24)
+	coordinates.size = Vector2(174,24)
+	coordinates.position = Vector2(bounds.get_center().x-87,top+maxf(48,climate.size.y+8))
+	if bounds.size.x < 650:
+		coordinates.position = Vector2(left,top+115)
 	info.visible = compact
 	info.size = menu.size
 	info.position = Vector2(right - 144, top)
@@ -571,6 +582,9 @@ func sample_performance(delta: float):
 		nature.fluids.size(), nature.fluid_cells.size()]
 
 func _process(_delta):
+	var location := "X %05d   ·   Y %05d" % [floori(player.position.x),floori(player.position.y)]
+	if coordinates.text != location:
+		coordinates.text = location
 	if diagnostics.visible:
 		sample_performance(_delta)
 	notification_time = maxf(0.0, notification_time - _delta)

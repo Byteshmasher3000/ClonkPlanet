@@ -177,9 +177,7 @@ func populate():
 			chance = 0.9
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
-	for x in range(290,terrain.WIDTH-100,713):
-		if x > 6000 and (x-290)/713%3 != 0:
-			continue
+	for x in range(290,terrain.WIDTH-100,1426):
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
 
@@ -874,14 +872,14 @@ func valid(data, ground, wet: Dictionary, seed_id := 0) -> bool:
 	if not coast is Rect2i or (coast != Rect2i() and (not coast.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(coast))):
 		return false
 	var banks = data.get("banks", [])
-	if not banks is Array or banks.size() > generator.LAKE_COUNT+generator.EXTRA_SEAS.size():
+	if not banks is Array or banks.size() > generator.LAKE_COUNT*(1+generator.EXTRA_SEAS.size()):
 		return false
 	for bank in banks:
 		if not bank is Rect2i or not bank.has_area() or not Rect2i(0,0,terrain.WIDTH,terrain.HEIGHT).encloses(bank):
 			return false
 	var sealed = data.get("vaults",{})
 	var rooms = data.get("chambers",{})
-	if not sealed is Dictionary or not rooms is Dictionary or sealed.size()+rooms.size() > 60:
+	if not sealed is Dictionary or not rooms is Dictionary or sealed.size()+rooms.size() > 96:
 		return false
 	for cell in sealed:
 		if not cell is Vector2i or not sealed[cell] is Vector2i or sealed[cell]/caves.Treasure.CELL != cell or rooms.has(sealed[cell]):

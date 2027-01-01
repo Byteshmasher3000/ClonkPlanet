@@ -227,7 +227,7 @@ func use_bucket(target: Vector2i) -> bool:
 	var filling := kind == Goods.EIMER
 	var lava: bool = nature.fluids.get(target) == nature.LAVA if filling else kind == Goods.LAVAEIMER
 	if not filling:
-		if lava and nature.fluids.size() + BUCKET_SIZE > 6000:
+		if lava and nature.fluids.size() + BUCKET_SIZE > nature.MAX_FLUIDS:
 			return false
 		if not lava and water.water_pixels.size() + BUCKET_SIZE > water.MAX_WATER_PIXELS:
 			return false

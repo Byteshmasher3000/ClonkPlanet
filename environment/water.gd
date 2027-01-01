@@ -4,7 +4,7 @@ signal wet_changed(pos: Vector2i, wet: bool)
 
 const CHUNK_SIZE = 128
 const SIMULATION_INTERVAL = 0.04
-const MAX_WATER_PIXELS = 760000
+const MAX_WATER_PIXELS = 1450000
 const MAX_MOVES_PER_STEP = 2048
 const STEP_BUDGET_USEC = 3000
 const TEST_RADIUS = 12

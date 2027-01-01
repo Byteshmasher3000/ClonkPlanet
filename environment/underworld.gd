@@ -5,18 +5,30 @@ const NAMES := ["Kristallhöhle","Pilzwald","Magmakammer","Eishöhle","Unterirdi
 const LEVELS := [1110,1840,2680,3570,4810,5610]
 const PAIRS := [[MINE,BONE],[SPORE,JUNGLE],[GEM,ICE],[RUIN,GAS],[SEA,POWER],[MAGMA,PIT]]
 var legacy_bottom := 0
+var regional := true
 var rooms := []
 var grid := {}
 
 func layout(t):
 	rooms.clear()
 	grid.clear()
-	var rng := Worlds.generator(t.map_seed,t.profile,81)
+	add_region(t,Vector2i.ZERO,81)
+	if not regional:
+		legacy_halls(t)
+		return
+	for left in range(0,t.WIDTH,6000):
+		for top in range(0,t.HEIGHT,6144):
+			var offset := Vector2i(left,top)
+			if offset != Vector2i.ZERO:
+				add_region(t,offset,hash(offset))
+
+func add_region(t,offset: Vector2i,stream: int):
+	var rng := Worlds.generator(t.map_seed,t.profile,stream)
 	for row in LEVELS.size():
 		var flip := rng.randi_range(0,1)
 		for col in 6:
 			var kind: int = PAIRS[row][(col+flip)%2]
-			var p := Vector2i(500+1000*col+rng.randi_range(-81,81),LEVELS[row]+rng.randi_range(-50,50))
+			var p := offset+Vector2i(500+1000*col+rng.randi_range(-81,81),LEVELS[row]+rng.randi_range(-50,50))
 			var w := rng.randi_range(156,264)
 			var h := rng.randi_range(68,115)
 			if kind in [PIT,SEA]:
@@ -29,8 +41,9 @@ func layout(t):
 			var room := {p=p,w=w,h=h,k=kind}
 			rooms.append(room)
 			for y in range((p.y-h-65)/256,(p.y+h+65)/256+1):
-				grid[Vector2i(col,y)] = room
+				grid[Vector2i(p.x/1000,y)] = room
 
+func legacy_halls(t):
 	# Trockene Hallen in den äußeren Regionen. Jede Region erhält einen
 	# eigenen Zufallsstrom, damit spätere Erweiterungen keine Halle verschieben.
 	for col in range(t.WIDTH/1000):
@@ -120,9 +133,11 @@ func carve(t):
 			elif r.k != PIT:
 				t.generate_column(x,p.y,p.y+5,m.STEIN if r.k in [GEM,POWER] else m.ERDE)
 			match r.k:
-				SEA: floor_y += roundi(86*arch)
+				SEA:
+					# Flaches Schelf mit tiefem Tauchgraben in der Mitte.
+					floor_y += roundi(30*arch+56*(1.0-smoothstep(12,104,absi(dx))))
 				PIT: floor_y += roundi(arch*(192+10*sin(x*0.08)))
-				MAGMA: floor_y += 5 if abs(dx)<78 else 0
+				MAGMA: floor_y += 3 if abs(dx)<24 else 0
 				ICE,JUNGLE,RUIN: floor_y += 18 if abs(dx)<94 else 0
 			t.carve_column(x,roof,floor_y,true)
 			if r.k in [SEA,MAGMA,ICE,JUNGLE,RUIN]:
@@ -155,7 +170,7 @@ func fill(world):
 	for r in rooms:
 		if r.k not in [SEA,MAGMA,JUNGLE,RUIN,ICE]:
 			continue
-		var span: int = r.w-1 if r.k == SEA else (77 if r.k == MAGMA else 93)
+		var span: int = r.w-1 if r.k == SEA else (23 if r.k == MAGMA else 93)
 		for x in range(r.p.x-span,r.p.x+span+1):
 			for y in range(r.p.y+(5 if r.k == ICE else 0),r.p.y+88):
 				if t.is_solid(x,y):

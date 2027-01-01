@@ -415,7 +415,7 @@ func update_pump():
 				break
 	else:
 		if inlet_link:
-			var space: int = water.MAX_WATER_PIXELS - water.water_pixels.size() if fluid == 0 else 6000 - nature.fluids.size()
+			var space: int = water.MAX_WATER_PIXELS - water.water_pixels.size() if fluid == 0 else nature.MAX_FLUIDS - nature.fluids.size()
 			search_count = mini(space,search_count)
 		if search_count > 0:
 			targets = find_outlet_pixels(outlet, search_count)

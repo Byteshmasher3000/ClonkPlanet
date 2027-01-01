@@ -180,13 +180,19 @@ func generate_outer_lakes(output = null):
 	var start_sea := sea
 	var old_rng := rng
 	rng = Worlds.generator(terrain.map_seed,terrain.profile,84)
-	surface_budget = 370000 if output == null else preload("res://environment/water.gd").MAX_WATER_PIXELS
+	surface_budget = 460000 if output == null else preload("res://environment/water.gd").MAX_WATER_PIXELS
 	for center in EXTRA_SEAS:
+		var left: int = center/6000*6000
 		if terrain.profile == Worlds.MIXED:
 			create_lake(center,720,68,output)
-		else:
-			var x: int = center/6000*6000+1320
-			create_lake(x,90,35,output)
+		for local_x in [1320,2160,3000,3880,4860,5700]:
+			if terrain.profile == Worlds.MIXED and local_x < 3000:
+				continue
+			if terrain.profile in [Worlds.DESERT,Worlds.WEST] and local_x not in [1320,4860]:
+				continue
+			create_lake(left+local_x+rng.randi_range(-40,40),rng.randi_range(36,56),rng.randi_range(20,33),output)
+		if terrain.profile == Worlds.MIXED:
+			create_lake(left+175,40,25,output)
 	sea = start_sea
 	rng = old_rng
 

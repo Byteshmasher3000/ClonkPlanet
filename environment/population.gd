@@ -119,7 +119,7 @@ func seed_trader_and_animals(rng: RandomNumberGenerator):
 		if dry(x):
 			spawn(Walker.MERCHANT,x,0)
 			break
-	for start in range(370,5800,1100):
+	for start in range(370,world.terrain.WIDTH,ceili(world.terrain.WIDTH/5.0)):
 		for attempt in 14:
 			var x := start+rng.randi_range(0,170)
 			if dry(x):

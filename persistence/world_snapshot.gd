@@ -91,6 +91,7 @@ static func capture(world, live := false) -> Dictionary:
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
 		"outer_regions": true,
+		"regional_rooms": world.terrain.depths.regional,
 		"legacy_bottom": world.get_node("Terrain").depths.legacy_bottom,
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
@@ -440,6 +441,7 @@ static func expand_legacy(state: Dictionary,destination := -1) -> bool:
 				if point.x >= old_size.x and state.nature.fluids.size() < 12000:
 					state.nature.fluids[point] = addition.nature.fluids[point]
 	else:
+		extra.depths.regional = false
 		extra.generate_terrain()
 		var caves = preload("res://environment/water_generator.gd").new()
 		caves.terrain = extra
@@ -455,6 +457,7 @@ static func expand_legacy(state: Dictionary,destination := -1) -> bool:
 					state.water.append(Vector2i(x,y))
 	extra.materials.overlay(state.terrain,old_size)
 	state.erase("outer_regions")
+	state.erase("regional_rooms")
 	state.terrain = extra.materials.snapshot()
 	if old_size.y != 6144:
 		state.legacy_bottom = old_size.y
@@ -484,6 +487,7 @@ static func configure_terrain(terrain,state: Dictionary):
 	terrain.profile = state.get("profile",0)
 	terrain.variation = state.get("variation",0)
 	terrain.map_seed = state.get("map_seed",-1)
+	terrain.depths.regional = state.get("regional_rooms",false) == true
 	terrain.depths.legacy_bottom = state.get("legacy_bottom",0)
 	terrain.configure_map()
 	terrain.materials.reset(terrain.map_seed,state.terrain.blocks)
