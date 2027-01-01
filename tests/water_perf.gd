@@ -61,7 +61,7 @@ func _ready():
 	for step in 100:
 		water.simulate_water()
 	assert(water.water_pixels.size() == 25)
-	for p in water.water_pixels:
+	for p in water.water_pixels.keys():
 		assert(p.y == 79,str(water.water_pixels.keys()))
 	assert(water.active_pixels.is_empty())
 	for p in water.water_pixels.keys():
@@ -225,6 +225,37 @@ func _ready():
 	nature.step = 7
 	nature.simulate()
 	assert(nature.fluid_step == 6)
+	# Exercise eviction and re-entry with a seam crossing a cold page.
+	var blocks = water.WaterPages.new()
+	for i in 32:
+		blocks.add(Vector2i(i*128,127))
+		blocks.add(Vector2i(i*128,128))
+	for i in 20:
+		blocks.stream(Rect2i(0,0,2,2))
+	assert(blocks.packed.size() >= 52 and blocks.keys().size() == 64)
+	assert(blocks.packed.has(Vector2i(19,1)))
+	assert(blocks.has(Vector2i(19*128,128)))
+	blocks.erase(Vector2i(19*128,128))
+	assert(blocks.size() == 63 and not blocks.has(Vector2i(19*128,128)))
+	# A cold page at the camera edge must still supply the shader overlap.
+	water.water_pixels = blocks
+	water.stream_view(Rect2(19*128,256,32,32))
+	assert(not water.chunk_images.has(Vector2i(19,1)))
+	assert(water.add_water(19*128,128,false))
+	var key := Vector2i(19,1)
+	assert(water.chunk_images[key].get_pixel(0,15).a == 1.0)
+	water.remove_water(19*128,127)
+	assert(water.chunk_images[key].get_pixel(0,15).a == 0.0)
+	water.stream_view(Rect2(0,0,32,32))
+	assert(not water.chunk_images.has(key))
+	water.stream_view(Rect2(19*128,256,32,32))
+	assert(water.chunk_images[key].get_pixel(0,16).a == 1.0)
+	assert(water.chunk_images[key].get_pixel(0,15).a == 0.0)
+	nature.focus_chunks = [Vector2i.ZERO]
+	assert(nature.park_distant(Vector2i(3200,40)))
+	assert(not nature.park_distant(Vector2i(100,40)))
+	nature.focus_chunks.append(Vector2i(25,0))
+	assert(not nature.park_distant(Vector2i(3200,40)))
 	print("PASS water_perf")
 	nature.atmosphere.free()
 	nature.caves.free()

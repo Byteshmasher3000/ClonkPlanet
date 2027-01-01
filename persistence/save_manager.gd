@@ -130,7 +130,7 @@ func save_game(world, slot: int) -> bool:
 
 static func write_slot(path: String, state: Dictionary) -> bool:
 	const Ground = preload("res://environment/terrain.gd")
-	if not Ground.Pages.valid(state.get("terrain"),Ground.MaterialType.size()) or not Snapshot.water_index(state, {}):
+	if not Ground.Pages.valid(state.get("terrain"),Ground.MaterialType.size()) or not Snapshot.water_index(state, preload("res://environment/water_pages.gd").new()):
 		return false
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
 		return false
@@ -416,7 +416,7 @@ func save_water(water, terrain) -> bool:
 	var data := PackedByteArray()
 	data.resize(count * 4)
 	var offset: int = 0
-	for pos in water.water_pixels:
+	for pos in water.water_pixels.keys():
 		if not pos is Vector2i:
 			push_warning("Ungueltige Wasserposition.")
 			return false
@@ -538,7 +538,7 @@ func save_world_layers(terrain, water) -> bool:
 	var positions := PackedByteArray()
 	positions.resize(count * 4)
 	var offset: int = 0
-	for pos in water.water_pixels:
+	for pos in water.water_pixels.keys():
 		if not terrain.is_water_passable(pos.x, pos.y):
 			push_warning("Welt speichern: ungueltige Wasserposition.")
 			return false

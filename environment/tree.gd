@@ -40,6 +40,8 @@ var distant := false
 
 func _ready():
 	add_to_group("trees")
+	world.terrain.window_changed.connect(stream_tree)
+	stream_tree(world.terrain.previous_window)
 	shape = hash(Vector2i(roundi(position.x),world.terrain.map_seed))
 	proportions = Vector2(0.84+0.04*(shape%9),0.84+0.035*((shape>>5)%10))
 
@@ -53,6 +55,27 @@ func _ready():
 
 	queue_redraw()
 
+
+# Keep the saveable trunk state. Hidden trees drop their canvas commands.
+func stream_tree(bounds: Rect2i):
+	var nearby := not bounds.has_area() or bounds.has_point(Vector2i(position)/128)
+	if nearby == visible:
+		return
+	visible = nearby
+	if visible:
+		set_process(true)
+		foliage_season = -1
+		trunk.queue_redraw()
+		foliage.queue_redraw()
+		queue_redraw()
+
+# Reject dry trunks by checking only the 64px fluid cells they overlap.
+func near_fluid() -> bool:
+	var root := Vector2i(position)
+	var first := (root-Vector2i(4,16))/64
+	var last := (root+Vector2i(4,0))/64
+	var cells: Dictionary = nature.fluid_cells
+	return cells.has(first) or cells.has(last) or cells.has(Vector2i(first.x,last.y)) or cells.has(Vector2i(last.x,first.y))
 
 func check_fire(nature, water):
 	# Bei Niederschlag erlischt das Feuer unabhängig von den Nachbarzellen.
@@ -74,6 +97,7 @@ func check_fire(nature, water):
 		if health <= 0:
 			burning = false
 			is_cut = true
+			set_process(true)
 			nature.events.remember_tree(roundi(position.x))
 	# Sichtbare Bäume werden bereits in _process neu gezeichnet.
 
@@ -89,6 +113,9 @@ func schedule_breeze(delay: float, strength: float):
 
 
 func _process(delta):
+	if not visible and growth >= 1.0 and not is_falling and not is_cut:
+		set_process(false)
+		return
 	sway_phase = fmod(sway_phase + delta * sway_rate, TAU)
 	if breeze_time < 4.0:
 		if breeze_time < 0.0:
@@ -134,6 +161,7 @@ func chop(direction: int):
 	if growth < 1.0:
 		return
 
+	set_process(true)
 	health -= 1
 	hit_timer = 0.15
 

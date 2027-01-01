@@ -45,6 +45,9 @@ const FLOW := [Vector2i.DOWN, Vector2i(1,1), Vector2i(-1,1), Vector2i.RIGHT, Vec
 const FLOW_LEFT := [Vector2i.DOWN, Vector2i(-1,1), Vector2i(1,1), Vector2i.LEFT, Vector2i.RIGHT]
 const CONTACT := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 var loose := {}
+var dormant := {}
+var focus_chunks := []
+var focus_window := Rect2i()
 var ice := {}
 const Ground = preload("res://environment/terrain.gd").MaterialType
 var flowers: Array[Vector2i] = []
@@ -147,11 +150,14 @@ func populate(seed_animals := true):
 	flight_heights.clear()
 	surface_water.clear()
 	frost_edges.clear()
-	for p in water.water_pixels:
-		if p.y < 780:
-			record_water(p,true)
-			if p.y <= 680 and not water.has_water(p.x,p.y-1):
-				frost_edges[p] = true
+	for key in water.water_pixels.counts:
+		if key.y*128 >= 780:
+			continue
+		for p in water.water_pixels.positions(key):
+			if p.y < 780:
+				record_water(p,true)
+				if p.y <= 680 and not water.has_water(p.x,p.y-1):
+					frost_edges[p] = true
 	moving.clear()
 	pending_fluids.clear()
 	fluid_batch.clear()
@@ -174,6 +180,9 @@ func populate(seed_animals := true):
 	trees_to_check.clear()
 	climate_due = false
 	loose.clear()
+	dormant.clear()
+	focus_chunks.clear()
+	focus_window = Rect2i()
 	ice.clear()
 	var ground = terrain.materials
 	for key in ground.keys_written():
@@ -265,19 +274,23 @@ func wake_fluids(p: Vector2i):
 
 func record_water(p: Vector2i, wet: bool):
 	if wet:
-		if not surface_water.has(p.x):
-			surface_water[p.x] = {}
-			flight_heights[p.x] = p.y
-		surface_water[p.x][p.y] = true
-		if p.y < flight_heights.get(p.x,0):
+		surface_water[p.x] = surface_water.get(p.x,0)+1
+		if surface_water[p.x] == 1 or p.y < flight_heights.get(p.x,0):
 			flight_heights[p.x] = p.y
 	elif surface_water.has(p.x):
-		surface_water[p.x].erase(p.y)
-		if surface_water[p.x].is_empty():
+		surface_water[p.x] -= 1
+		if surface_water[p.x] == 0:
 			surface_water.erase(p.x)
 		if flight_heights.get(p.x,780) == p.y:
 			flight_heights.erase(p.x)
 
+func water_top(x: int) -> int:
+	if not flight_heights.has(x):
+		for y in 780:
+			if water.has_water(x,y):
+				flight_heights[x] = y
+				return y
+	return flight_heights.get(x,780)
 
 func water_changed(p: Vector2i, wet: bool):
 	if p.y < 780:
@@ -465,6 +478,38 @@ func update_light():
 func _exit_tree():
 	GameAudio.set_underground(false)
 
+# Save files already contain every fluid and sand cell. These queues are
+# derived state and are rebuilt by populate() on load.
+func nearby_chunk(key: Vector2i) -> bool:
+	return focus_chunks.is_empty() or focus_window.has_point(key) or water.in_range_of_player(key,focus_chunks)
+
+func park_distant(p: Vector2i) -> bool:
+	var key := p/128
+	if nearby_chunk(key):
+		return false
+	if not dormant.has(key):
+		dormant[key] = {}
+	dormant[key][p] = true
+	return true
+
+func stream_motion():
+	var centers := []
+	for pos in simulation_focus():
+		centers.append(Vector2i(pos)/128)
+	if centers == focus_chunks and focus_window == terrain.previous_window:
+		return
+	focus_chunks = centers
+	focus_window = terrain.previous_window
+	for key in dormant.keys():
+		if not nearby_chunk(key):
+			continue
+		for p in dormant[key]:
+			if fluids.has(p):
+				moving[p] = true
+			elif terrain.get_terrain_material(p.x,p.y) == Ground.SAND:
+				loose[p] = true
+		dormant.erase(key)
+
 func _physics_process(delta):
 	tick += delta
 	if surface.is_empty():
@@ -477,7 +522,7 @@ func _physics_process(delta):
 		elif not trees_to_check.is_empty():
 			for i in mini(32,trees_to_check.size()):
 				var tree = trees_to_check.pop_back()
-				if is_instance_valid(tree):
+				if is_instance_valid(tree) and (tree.burning or tree.near_fluid()):
 					tree.check_fire(self,water)
 		if not sand_batch.is_empty() and Time.get_ticks_usec() < deadline:
 			move_sand(deadline)
@@ -486,6 +531,7 @@ func _physics_process(delta):
 		return
 	tick = 0
 	step += 1
+	stream_motion()
 	events.tick()
 	var depth: float = player.position.y - terrain.surface_height(int(player.position.x))
 	GameAudio.set_underground(depth > (114 if GameAudio.underground else 160))
@@ -545,7 +591,7 @@ func move_sand(deadline := 0):
 			break
 		var p: Vector2i = sand_batch.pop_back()
 		loose.erase(p)
-		if events.rubble.has(p):
+		if park_distant(p) or events.rubble.has(p):
 			continue
 		if terrain.get_terrain_material(p.x,p.y) != Ground.SAND:
 			continue
@@ -665,9 +711,9 @@ func continue_fluids(budget_usec := FLUID_BUDGET_USEC):
 
 func process_fluid_batch():
 	var flow := FLOW if fluid_step % 2 else FLOW_LEFT
-	var wet: Dictionary = water.water_pixels
+	var wet = water.water_pixels
 	for p: Vector2i in fluid_batch:
-		if not pending_fluids.erase(p):
+		if not pending_fluids.erase(p) or park_distant(p):
 			continue
 		var kind: int = fluids.get(p,0)
 		if not kind:
@@ -869,9 +915,7 @@ func flight_height(x: int) -> int:
 	for column in range(maxi(0,x-7),mini(surface.size(),x+8)):
 		ceiling = mini(ceiling,surface[column])
 		if surface_water.has(column):
-			if not flight_heights.has(column):
-				flight_heights[column] = surface_water[column].keys().min()
-			ceiling = mini(ceiling,flight_heights[column])
+			ceiling = mini(ceiling,water_top(column))
 	return ceiling
 
 func draw_cactus(base: Vector2, code: int):
@@ -926,7 +970,7 @@ func snapshot() -> Dictionary:
 		"picked":forage.picked.duplicate(),"collection":caves.collection.duplicate(),"plants":caves.plants.duplicate(),
 		"sea":generator.sea,"banks":generator.banks.duplicate(),"fossils":caves.fossils.duplicate(),"bolt":next_bolt,"flash":flash,"fluids":fluids.duplicate(),"step":step,"tick":tick}
 
-func valid(data, ground, wet: Dictionary, seed_id := 0) -> bool:
+func valid(data, ground, wet, seed_id := 0) -> bool:
 	if ground is Dictionary:
 		var reader = preload("res://environment/terrain_pages.gd").new()
 		reader.reset(seed_id,ground.blocks)

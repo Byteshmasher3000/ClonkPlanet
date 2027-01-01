@@ -26,7 +26,8 @@ const INCOMING_OFFSETS = [
 ]
 
 # Alle Wasserpixel bleiben fuer Spieler, Items, Lore und Generator erhalten.
-var water_pixels: Dictionary = {}
+const WaterPages = preload("res://environment/water_pages.gd")
+var water_pixels := WaterPages.new()
 
 # Nur Wasserpixel, deren Umgebung sich geaendert hat
 # oder die sich gerade bewegen, werden erneut simuliert.
@@ -38,6 +39,7 @@ var sprites := {}
 var window := Rect2i()
 var sleeping := {}
 var last_focus := []
+var last_window := Rect2i()
 var dirty_chunks: Dictionary = {}
 
 var work_batch := []
@@ -129,11 +131,12 @@ func wake_nearby(focus: Array[Vector2]):
 	var centers := []
 	for pos in focus:
 		centers.append(Vector2i(pos)/CHUNK_SIZE)
-	if last_focus == centers:
+	if last_focus == centers and last_window == window:
 		return
 	last_focus = centers
+	last_window = window
 	for key in sleeping.keys():
-		if in_range_of_player(key,centers):
+		if window.has_point(key) or in_range_of_player(key,centers):
 			active_pixels.merge(sleeping[key])
 			sleeping.erase(key)
 
@@ -180,7 +183,7 @@ func add_water(x: int, y: int, awake := true) -> bool:
 	if water_pixels.has(pos) or not _passable(pos):
 		return false
 
-	water_pixels[pos] = true
+	water_pixels.add(pos)
 	if awake:
 		enqueue(pos)
 		activate_water(pos + Vector2i.DOWN)
@@ -243,7 +246,7 @@ func move_water(from: Vector2i, to: Vector2i):
 	water_pixels.erase(from)
 	forget(from)
 
-	water_pixels[to] = true
+	water_pixels.add(to)
 	enqueue(to)
 	activate_water(to + Vector2i.DOWN)
 
@@ -326,7 +329,7 @@ func surface_outlet(pos: Vector2i, direction: int) -> Vector2i:
 # Belegte Ziele direkt überspringen, ohne Funktionsaufruf pro Nachbar.
 func get_flow_target(pos: Vector2i) -> Vector2i:
 	var target := pos + Vector2i.DOWN
-	var water_below := water_pixels.has(target)
+	var water_below: bool = water_pixels.has(target)
 	if not water_below and _passable(target):
 		return target
 
@@ -394,7 +397,7 @@ func simulate_water(focus: Array[Vector2] = []):
 			continue
 
 		var key := pos/CHUNK_SIZE
-		if not in_range_of_player(key,last_focus):
+		if not window.has_point(key) and not in_range_of_player(key,last_focus):
 			if not sleeping.has(key):
 				sleeping[key] = {}
 			sleeping[key][pos] = true
@@ -425,10 +428,11 @@ func create_chunk(key: Vector2i):
 	)
 
 	image.fill(Color.TRANSPARENT)
+	image.blit_rect(water_pixels.image(key),Rect2i(0,0,CHUNK_SIZE,CHUNK_SIZE),Vector2i(0,DEPTH_ROWS))
 
 	var above := key + Vector2i.UP
-	if chunk_images.has(above):
-		image.blit_rect(chunk_images[above], Rect2i(0, CHUNK_SIZE, CHUNK_SIZE, DEPTH_ROWS), Vector2i.ZERO)
+	if water_pixels.counts.has(above):
+		image.blit_rect(water_pixels.image(above), Rect2i(0, CHUNK_SIZE-DEPTH_ROWS, CHUNK_SIZE, DEPTH_ROWS), Vector2i.ZERO)
 
 	chunk_images[key] = image
 	if window.has_point(key):
@@ -438,6 +442,7 @@ func stream_view(view: Rect2):
 	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE
 	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE
 	var next := Rect2i(first,last-first)
+	water_pixels.stream(next)
 	if next == window:
 		return
 	window = next
@@ -446,11 +451,13 @@ func stream_view(view: Rect2):
 			sprites[key].queue_free()
 			sprites.erase(key)
 			chunk_textures.erase(key)
+			chunk_images.erase(key)
+			dirty_chunks.erase(key)
 	for y in range(first.y,last.y):
 		for x in range(first.x,last.x):
 			var key := Vector2i(x,y)
-			if chunk_images.has(key) and not sprites.has(key):
-				show_chunk(key)
+			if water_pixels.counts.has(key) and not sprites.has(key):
+				create_chunk(key)
 
 func show_chunk(key: Vector2i):
 	var tex := ImageTexture.create_from_image(chunk_images[key])
@@ -487,21 +494,15 @@ func draw_water_pixel(
 
 	var key := pos / CHUNK_SIZE
 
-	if not chunk_images.has(key):
-
-		if not visible_pixel:
-			return
-
-		create_chunk(key)
-
-	var image: Image = chunk_images[key]
-
-	var local_x = pos.x % CHUNK_SIZE
-	var local_y = pos.y % CHUNK_SIZE
-
-	var color := Color.WHITE if visible_pixel else Color.TRANSPARENT
-	image.set_pixel(local_x, local_y + DEPTH_ROWS, color)
-	dirty_chunks[key] = true
+	var local_x := pos.x % CHUNK_SIZE
+	var local_y := pos.y % CHUNK_SIZE
+	var color := Color(0,0,0,1) if visible_pixel else Color.TRANSPARENT
+	if window.has_point(key):
+		if not chunk_images.has(key) and visible_pixel:
+			create_chunk(key)
+		if chunk_images.has(key):
+			chunk_images[key].set_pixel(local_x,local_y+DEPTH_ROWS,color)
+			dirty_chunks[key] = true
 	var below := key + Vector2i.DOWN
 	if local_y >= CHUNK_SIZE - DEPTH_ROWS and chunk_images.has(below):
 		chunk_images[below].set_pixel(local_x, local_y + DEPTH_ROWS - CHUNK_SIZE, color)
@@ -633,22 +634,24 @@ func _input(event):
 func restore_water_positions(positions: Array[Vector2i], wake_all := true) -> bool:
 	if positions.size() > MAX_WATER_PIXELS:
 		return false
-	var target: Dictionary = {}
+	var target := WaterPages.new()
 	for pos in positions:
 		if target.has(pos) or not terrain.is_water_passable(pos.x, pos.y):
 			return false
-		target[pos] = true
+		target.add(pos)
 
+	var previous := water_pixels
+	water_pixels = target
 	# Nur geaenderte Pixel zeichnen; bestehende Chunks wiederverwenden.
-	for pos in water_pixels:
-		if not target.has(pos):
-			draw_water_pixel(pos, false)
-	for pos in target:
-		if not water_pixels.has(pos):
+	for key in previous.counts:
+		for pos in previous.positions(key):
+			if not target.has(pos):
+				draw_water_pixel(pos, false)
+	for pos in positions:
+		if not previous.has(pos):
 			draw_water_pixel(pos, true)
 
 	rain.clear()
-	water_pixels = target
 	reset_activity()
 	if wake_all:
 		# Legacy saves have no activity list. Enclosed cells sleep until

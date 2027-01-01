@@ -239,7 +239,7 @@ static func valid_fields(node, kind, values) -> bool:
 	return true
 
 
-static func water_index(state: Dictionary, seen: Dictionary) -> bool:
+static func water_index(state: Dictionary, seen) -> bool:
 	const Ground = preload("res://environment/terrain.gd")
 	var bounds := Rect2i(0, 0, Ground.WIDTH, Ground.HEIGHT)
 	var reader = Ground.Pages.new()
@@ -249,7 +249,10 @@ static func water_index(state: Dictionary, seen: Dictionary) -> bool:
 			return false
 		if reader.read(pos.x,pos.y) != Ground.MaterialType.LUFT:
 			return false
-		seen[pos] = true
+		if seen is Dictionary:
+			seen[pos] = true
+		else:
+			seen.add(pos)
 	for pos in state.active:
 		if not seen.has(pos):
 			return false
@@ -292,7 +295,7 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 			return false
 	if state.water.size() > world.get_node("Water").MAX_WATER_PIXELS:
 		return false
-	var seen := {}
+	var seen = preload("res://environment/water_pages.gd").new()
 	if freshly_captured:
 		# Beim Aufnehmen existiert der Index bereits. Der Schreibthread prüft
 		# anschließend alle kopierten Positionen, bevor er eine Datei anlegt.

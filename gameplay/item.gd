@@ -49,6 +49,12 @@ func _physics_process(delta):
 		velocity = Vector2.ZERO
 		return
 
+	# Resting cargo remains addressable by storage and save systems.
+	if grounded and velocity.is_zero_approx() and terrain.previous_window.has_area() and not terrain.previous_window.has_point(Vector2i(global_position)/128):
+		var partner = get_parent().get_node_or_null("Partner")
+		if not partner or partner.global_position.distance_squared_to(global_position) > 1024*1024:
+			return
+
 	if pickup_timer <= 0.0:
 		var player = get_parent().get_node_or_null("Player")
 		if player and not player.is_dead and not is_instance_valid(player.inside):

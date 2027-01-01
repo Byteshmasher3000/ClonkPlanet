@@ -326,6 +326,7 @@ func check_pump(world):
 	sapling.growth = 1.0
 	pump._physics_process(0.11)
 	assert(not pump.pumping and pump.requested_power == 0.0)
+	water.stream_view(Rect2(128,128,128,128))
 	assert(water.add_water(200, 127))
 	assert(water.add_water(200, 128))
 	var image: Image = water.chunk_images[Vector2i(1, 1)]

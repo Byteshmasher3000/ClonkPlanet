@@ -48,6 +48,10 @@ func run():
 	for i in 1800:
 		pages.read(i%180*128,(50+i/180)*128)
 	assert(pages.pages.size() <= pages.CACHE)
+	for i in 70:
+		pages.stream(Rect2i(0,0,8,6))
+	assert(pages.pages.size() <= 8*6+32)
+	assert(not pages.pages.has(target/128) and not pages.pages.has(sentinel/128))
 	assert(t.get_terrain_material(target.x,target.y) == t.MaterialType.ZIEGEL)
 	assert(t.get_terrain_material(sentinel.x,sentinel.y) == t.MaterialType.GOLD)
 	var fresh = t.Pages.new()

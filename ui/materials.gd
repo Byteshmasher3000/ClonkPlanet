@@ -40,10 +40,10 @@ const SOURCES := {
 	G.WASSEREIMER: "Fülle einen leeren Eimer an einem Gewässer.",
 	G.LAVAEIMER: "Fülle einen leeren Eimer an einem Lavavorkommen."
 }
-var search := LineEdit.new()
-var group := OptionButton.new()
-var list := ItemList.new()
-var info := RichTextLabel.new()
+var search: LineEdit
+var group: OptionButton
+var list: ItemList
+var info: RichTextLabel
 var recipes := {}
 var uses := {}
 var ids := Goods.DATA.keys()
@@ -52,6 +52,10 @@ var selected := G.HOLZ
 func open(builder):
 	if not recipes.is_empty():
 		return
+	search = LineEdit.new()
+	group = OptionButton.new()
+	list = ItemList.new()
+	info = RichTextLabel.new()
 	size_flags_vertical = SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",24)
 	var sidebar := VBoxContainer.new()

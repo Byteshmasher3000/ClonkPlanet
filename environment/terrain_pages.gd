@@ -11,6 +11,8 @@ const VERSION := 1
 var seed_id := 0
 var overview := {}
 var pages := {}
+var keep := Rect2i()
+var remote := {}
 var stored := {}
 var dirty := {}
 var last_key := Vector2i(-1,-1)
@@ -20,6 +22,8 @@ func reset(value: int, blocks := {}):
 	seed_id = value
 	overview.clear()
 	pages.clear()
+	keep = Rect2i()
+	remote.clear()
 	dirty.clear()
 	stored = blocks.duplicate()
 	last_key = Vector2i(-1,-1)
@@ -97,6 +101,8 @@ func page(key: Vector2i) -> PackedByteArray:
 		if pages.size() >= CACHE:
 			trim()
 		pages[key] = stored[key].decompress(CELLS,CODEC) if stored.has(key) else natural(key)
+	if keep.has_area() and not keep.has_point(key):
+		remote[key] = true
 	last_page = pages[key]
 	last_key = key
 	return last_page
@@ -105,10 +111,36 @@ func flush(key: Vector2i):
 	if dirty.erase(key):
 		stored[key] = pages[key].compress(CODEC)
 
+# The renderer loads one chunk beyond the camera. Retain one more ring
+# for reversals, plus a bounded working set for remote production and LAN.
+func stream(window: Rect2i):
+	if keep != window:
+		keep = window
+		remote.clear()
+		for key in pages:
+			if not keep.has_point(key):
+				remote[key] = true
+	if remote.size() <= 32:
+		return
+	var budget := 12
+	for key in remote.keys():
+		flush(key)
+		pages.erase(key)
+		remote.erase(key)
+		if key == last_key:
+			last_key = Vector2i(-1,-1)
+			last_page = PackedByteArray()
+		budget -= 1
+		if budget == 0:
+			break
+
 func trim():
 	# Ein Block wird bei der Verdrängung nur nach Änderungen komprimiert.
 	var keys := pages.keys()
 	for i in range(keys.size()/2):
+		if keep.has_point(keys[i]):
+			continue
+		remote.erase(keys[i])
 		flush(keys[i])
 		pages.erase(keys[i])
 	last_key = Vector2i(-1,-1)

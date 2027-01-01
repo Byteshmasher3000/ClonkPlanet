@@ -132,8 +132,8 @@ func run():
 	var source := Vector2i(320,110)
 	var destination := Vector2i(370,110)
 	for hot in [false,true]:
-		var fluid: Dictionary = n.fluids if hot else water.water_pixels
-		var before := fluid.size()
+		var fluid = n.fluids if hot else water.water_pixels
+		var before: int = fluid.size()
 		for i in 16:
 			var cell := source + Vector2i(i,0)
 			if hot:

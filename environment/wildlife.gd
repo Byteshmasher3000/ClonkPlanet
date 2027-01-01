@@ -115,7 +115,7 @@ func seed_world():
 			continue
 		if not n.surface_water.has(x):
 			continue
-		var y: int = n.surface_water[x].keys().min()
+		var y: int = n.water_top(x)
 		if fish < 13 and n.water.has_water(x,y+7):
 			spawn(FISH,Vector2(x,y+7))
 			fish += 1

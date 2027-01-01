@@ -1,6 +1,7 @@
 extends Sprite2D
 
 # Meldet nur Wechsel zwischen Luft und festem Terrain.
+signal window_changed(bounds: Rect2i)
 signal excavated(point: Vector2i)
 signal pixel_changed(pos: Vector2i, material: int)
 signal solidity_changed(pos: Vector2i, solid: bool)
@@ -97,12 +98,15 @@ func stream_view(view: Rect2):
 	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE
 	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE
 	var window := Rect2i(first,last-first).intersection(Rect2i(0,0,ceili(float(WIDTH)/CHUNK_SIZE),ceili(float(HEIGHT)/CHUNK_SIZE)))
+	materials.stream(window.grow(1))
 	if window == previous_window or not shader_material:
 		return
 	previous_window = window
+	window_changed.emit(window)
+	var reuse := []
 	for key in sprites.keys():
 		if not window.has_point(key):
-			sprites[key].queue_free()
+			reuse.append(sprites[key])
 			sprites.erase(key)
 			dirty_chunks.erase(key)
 	for y in range(window.position.y,window.end.y):
@@ -110,13 +114,20 @@ func stream_view(view: Rect2):
 			var key := Vector2i(x,y)
 			if sprites.has(key):
 				continue
-			var tile := Sprite2D.new()
+			var tile: Sprite2D
+			if not reuse.is_empty():
+				tile = reuse.pop_back()
+				tile.texture.update(page_image(key))
+			else:
+				tile = Sprite2D.new()
+				tile.texture = ImageTexture.create_from_image(page_image(key))
+				tile.centered = false
+				tile.material = shader_material
+				add_child(tile)
 			tile.position = Vector2(key*CHUNK_SIZE)
-			tile.centered = false
-			tile.texture = ImageTexture.create_from_image(page_image(key))
-			tile.material = shader_material
-			add_child(tile)
 			sprites[key] = tile
+	for tile in reuse:
+		tile.queue_free()
 
 const BIOMES = ["Wiesen", "Mischwald", "Dünen", "Schneeberge"]
 const TOP = [Color("#78ad46"),Color("#388250"),Color("#f9d889"),Color("#eefaff")]

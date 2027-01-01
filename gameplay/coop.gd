@@ -436,7 +436,7 @@ func frame(number: int, packet: PackedByteArray):
 	terrain.update_chunks()
 	for p in state.water:
 		if state.water[p]:
-			water.water_pixels[p] = true
+			water.water_pixels.add(p)
 		else:
 			water.water_pixels.erase(p)
 		water.draw_water_pixel(p,state.water[p])
@@ -505,7 +505,11 @@ func sync_objects(state: Dictionary):
 				obj.mode = record.values.mode
 			world.add_child(obj)
 		Snapshot.apply_fields(obj,record.kind,record.values)
-		obj.visible = record.shown
+		# Tree visibility belongs to this client's camera, not the host.
+		if record.kind == "tree":
+			obj.stream_tree(terrain.previous_window)
+		else:
+			obj.visible = record.shown
 		if record.has("damage"):
 			buildings.building_states[obj] = record.damage
 		if record.has("energy") and power.storages.has(obj):
