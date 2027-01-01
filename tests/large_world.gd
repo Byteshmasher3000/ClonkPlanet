@@ -25,7 +25,7 @@ func run():
 	var caves = $"../Nature".caves
 	var wildlife = $"../Nature".wildlife
 	assert(wildlife.wild_count() <= wildlife.WILD_LIMIT)
-	assert(wildlife.beasts.any(func(a): return a.kind == wildlife.FISH and a.pos.x > 18000))
+	assert(wildlife.all_animals().any(func(a): return a.kind == wildlife.FISH and a.pos.x > 18000))
 	for section in 4:
 		assert(caves.plants.keys().any(func(p): return p.x/6000 == section and p.y > 6144))
 		assert(caves.vaults.values().any(func(p): return p.x/6000 == section and p.y > 6144))
@@ -45,8 +45,13 @@ func run():
 	var sentinel := Vector2i(12800,11520)
 	t.set_terrain_material(target.x,target.y,t.MaterialType.ZIEGEL)
 	t.set_terrain_material(sentinel.x,sentinel.y,t.MaterialType.GOLD)
+	var resident := int(pages.pages.size())
 	for i in 1800:
 		pages.read(i%180*128,(50+i/180)*128)
+	assert(pages.pages.size() == resident)
+	# Exercise eviction separately. Point queries no longer instantiate chunks.
+	for i in 1800:
+		pages.page(Vector2i(i%180,50+i/180))
 	assert(pages.pages.size() <= pages.CACHE)
 	for i in 70:
 		pages.stream(Rect2i(0,0,8,6))

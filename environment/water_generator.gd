@@ -72,6 +72,7 @@ func generate_water_world():
 	terrain.track_terrain_changes = true
 	generate_pools()
 	terrain.depths.fill(world)
+	terrain.materials.finish_planning()
 	# Generated basins are at rest. Digging and pumps wake their neighbours.
 	water.reset_activity()
 	if screen:
@@ -252,7 +253,7 @@ func create_lake(
 			if terrain.get_terrain_material(x,y) not in [ground.ERDE, ground.GRAS, ground.SCHNEE, ground.SAND]:
 				bottom = y
 				break
-			terrain.set_terrain_material(x,y,ground.LUFT)
+		terrain.generate_column(x,surface,bottom,ground.LUFT)
 
 		var snow: bool = terrain.biome(x) == 3
 		var dry: bool = terrain.biome(x) == 2
@@ -424,15 +425,13 @@ func try_cave_lake(path: PackedVector2Array, hot: bool) -> bool:
 			var arch := sqrt(maxf(0, 1.0 - pow(float(dx) / (radius + 14), 2)))
 			var roof := roundi(arch * (height + 9 * sin(dx * 0.14 + phase) - 16 * pow(absf(sin(dx * 0.19)), 12)))
 			var bottom := roundi(depth * maxf(0, 1.0 - pow(float(dx) / radius, 2)))
-			for y in range(center.y - roof, center.y + bottom):
-				if y < center.y and terrain.get_terrain_material(x,y) != terrain.MaterialType.ERDE:
-					continue
-				terrain.set_terrain_material(x,y,terrain.MaterialType.LUFT)
-				if y >= center.y:
-					if hot:
-						nature.fluids[Vector2i(x,y)] = nature.LAVA
-					else:
-						water.add_water(x,y,false)
+			terrain.carve_column(x,center.y-roof,center.y)
+			terrain.carve_column(x,center.y,center.y+bottom,true)
+			for y in range(center.y,center.y+bottom):
+				if hot:
+					nature.fluids[Vector2i(x,y)] = nature.LAVA
+				else:
+					water.add_water(x,y,false)
 		lake_centers.append(center)
 		return true
 	return false
@@ -535,6 +534,9 @@ func sealed(p: Vector2i) -> bool:
 	return true
 
 func carve(center: Vector2i, rx: int, ry: int):
+	if terrain.materials.planning and not terrain.track_terrain_changes and rx > 0 and ry > 0 and rx < 96 and ry < 96 and center.y-ry >= 768:
+		terrain.materials.plan_hollow(center,rx,ry)
+		return
 	for dx in range(-rx,rx+1):
 		var h := roundi(ry * sqrt(1.0 - pow(float(dx)/rx,2)))
 		terrain.carve_column(center.x + dx, center.y-h, center.y+h+1)

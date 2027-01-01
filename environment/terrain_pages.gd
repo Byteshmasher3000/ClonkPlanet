@@ -8,6 +8,14 @@ const CELLS := SIDE*SIDE
 const CACHE := 768
 const CODEC := FileAccess.COMPRESSION_ZSTD
 const VERSION := 1
+# Plans contain ordered vertical runs. The low 21 bits encode local x,
+# first y and inclusive last y (7 bits each), then material and soil mask.
+const SOIL_ONLY := 1<<26
+const PLAN_LIMIT := 32768
+var planning := false
+var plans := {}
+var links := {}
+var reactive := {}
 var seed_id := 0
 var overview := {}
 var pages := {}
@@ -25,7 +33,20 @@ func reset(value: int, blocks := {}):
 	keep = Rect2i()
 	remote.clear()
 	dirty.clear()
-	stored = blocks.duplicate()
+	planning = false
+	plans.clear()
+	links.clear()
+	reactive.clear()
+	stored.clear()
+	for key in blocks:
+		if blocks[key] is PackedInt32Array:
+			plans[key] = blocks[key]
+			for run in plans[key]:
+				if run >= 0 and ((run>>21)&31) in [8,10]:
+					reactive[key] = true
+					break
+		else:
+			stored[key] = blocks[key]
 	last_key = Vector2i(-1,-1)
 	last_page = PackedByteArray()
 
@@ -94,13 +115,121 @@ func fissure(y: int,sector: int) -> int:
 	var phase := seed_id%71+sector*47
 	return sector*2048+1024+roundi(258*sin(y*0.003+phase)+46*sin(y*0.014+phase))
 
+# Lazily index just the columns requested by placement checks. No full
+# pixel buffer is needed to test a lake floor, a mining site or a map pin.
+func index_for(key: Vector2i) -> PackedInt32Array:
+	if not links.has(key):
+		var head := PackedInt32Array()
+		if not planning and links.size() >= 256:
+			links.clear()
+		head.resize(SIDE+1)
+		head.fill(-1)
+		links[key] = head
+	var index: PackedInt32Array = links[key]
+	var runs: PackedInt32Array = plans[key]
+	for i in range(index.size()-SIDE-1,runs.size()):
+		var x := SIDE if runs[i]<0 else runs[i]&127
+		index.append(index[x])
+		index[x] = i
+	return index
+
+func plan_run(key: Vector2i, x: int, top: int, end: int, kind: int, soil: bool):
+	if not plans.has(key):
+		plans[key] = PackedInt32Array()
+	var runs: PackedInt32Array = plans[key]
+	var flags := (kind<<21) | (SOIL_ONLY if soil else 0)
+	if not runs.is_empty() and (runs[-1]&127) == x and (runs[-1]>>21) == (flags>>21) and ((runs[-1]>>14)&127)+1 == top:
+		runs[-1] += (end-top)<<14
+	else:
+		runs.append(flags | x | (top<<7) | ((end-1)<<14))
+	if kind == 8 or kind == 10:
+		reactive[key] = true
+	overview.erase(key)
+	if pages.erase(key) and last_key == key:
+		last_key = Vector2i(-1,-1)
+
+# Negative commands describe an entire hollow. Slot SIDE indexes these
+# separately so point queries can merge them in original write order.
+func plan_hollow(center: Vector2i, rx: int, ry: int):
+	for cy in range((center.y-ry)>>7, ((center.y+ry)>>7)+1):
+		for cx in range((center.x-rx)>>7, ((center.x+rx)>>7)+1):
+			var key := Vector2i(cx,cy)
+			if cx < 0 or cy < 0 or cx*SIDE >= WIDTH or cy*SIDE >= HEIGHT:
+				continue
+			var p := center-key*SIDE
+			if not plans.has(key):
+				plans[key] = PackedInt32Array()
+			plans[key].append(-1-(p.x+96+320*(p.y+96+320*(rx+96*ry))))
+
+static func hollow_height(code: int, x: int) -> int:
+	var dx := x-(code%320-96)
+	var rx := code/102400%96
+	if absi(dx)>rx:
+		return -1
+	return roundi((code/9830400)*sqrt(1.0-pow(float(dx)/rx,2)))
+
+func planned_cell(key: Vector2i,x: int,y: int) -> int:
+	var runs: PackedInt32Array = plans[key]
+	var index := index_for(key)
+	var i := index[x&127]
+	var row := y&127
+	var soil := 1
+	var shape := index[SIDE]
+	while i >= 0 or shape >= 0:
+		if shape > i:
+			var code := -1-runs[shape]
+			if absi(row-(code/320%320-96)) <= hollow_height(code,x&127):
+				soil = 0
+			shape = index[SIDE+1+shape]
+			continue
+		var run := runs[i]
+		if row >= ((run>>7)&127) and row <= ((run>>14)&127):
+			var kind := (run>>21)&31
+			if not (run&SOIL_ONLY):
+				return soil if kind == 1 else kind
+			if kind != 1:
+				soil = kind
+		i = index[SIDE+1+i]
+	var base := natural_cell(key,x,y)
+	return soil if base == 1 else base
+
+func build_page(key: Vector2i) -> PackedByteArray:
+	var data := natural(key)
+	if plans.has(key):
+		for run: int in plans[key]:
+			if run < 0:
+				var code := -1-run
+				var cy := code/320%320-96
+				var cx := code%320-96
+				var rx := code/102400%96
+				for x in range(maxi(0,cx-rx),mini(mini(SIDE,WIDTH-key.x*SIDE),cx+rx+1)):
+					var h := hollow_height(code,x)
+					for y in range(maxi(0,cy-h),mini(SIDE,cy+h+1)):
+						if data[y*SIDE+x] == 1:
+							data[y*SIDE+x] = 0
+				continue
+			var kind := (run>>21)&31
+			var offset := run&16383
+			var stop := ((run>>14)&127)*SIDE+SIDE
+			while offset < stop:
+				if not (run&SOIL_ONLY) or data[offset] == 1:
+					data[offset] = kind
+				offset += SIDE
+		links.erase(key)
+	return data
+
+func finish_planning():
+	planning = false
+	links.clear()
+	overview.clear()
+
 func page(key: Vector2i) -> PackedByteArray:
 	if key == last_key:
 		return last_page
 	if not pages.has(key):
 		if pages.size() >= CACHE:
 			trim()
-		pages[key] = stored[key].decompress(CELLS,CODEC) if stored.has(key) else natural(key)
+		pages[key] = stored[key].decompress(CELLS,CODEC) if stored.has(key) else build_page(key)
 	if keep.has_area() and not keep.has_point(key):
 		remote[key] = true
 	last_page = pages[key]
@@ -147,22 +276,38 @@ func trim():
 
 func edit(key: Vector2i) -> PackedByteArray:
 	var data := page(key)
+	plans.erase(key)
+	links.erase(key)
 	dirty[key] = true
 	overview.erase(key)
 	return data
 
 func read(x: int,y: int) -> int:
-	return page(Vector2i(x>>7,y>>7))[(y&127)*SIDE+(x&127)]
+	var key := Vector2i(x>>7,y>>7)
+	if key == last_key:
+		return last_page[(y&127)*SIDE+(x&127)]
+	if not pages.has(key) and plans.has(key):
+		return planned_cell(key,x,y)
+	if not pages.has(key) and not stored.has(key):
+		return natural_cell(key,x,y)
+	return page(key)[(y&127)*SIDE+(x&127)]
 
 func put(x: int,y: int,value: int):
+	if planning:
+		column(x,y,y+1,value)
+		return
 	var data := edit(Vector2i(x>>7,y>>7))
 	data[(y&127)*SIDE+(x&127)] = value
 
 func column(x: int,top: int,bottom: int,value: int,soil_only := false):
 	while top < bottom:
 		var key := Vector2i(x>>7,top>>7)
-		var data := edit(key)
 		var end := mini(bottom,(key.y+1)*SIDE)
+		if planning and not dirty.has(key) and not stored.has(key):
+			plan_run(key,x&127,top&127,end-key.y*SIDE,value,soil_only)
+			top = end
+			continue
+		var data := edit(key)
 		var offset := (top&127)*SIDE+(x&127)
 		for y in range(top,end):
 			if not soil_only or data[offset] == 1:
@@ -173,7 +318,9 @@ func column(x: int,top: int,bottom: int,value: int,soil_only := false):
 func snapshot() -> Dictionary:
 	for key in dirty.keys():
 		flush(key)
-	return {version=VERSION,blocks=stored.duplicate()}
+	var blocks := stored.duplicate()
+	blocks.merge(plans)
+	return {version=VERSION,blocks=blocks}
 
 static func valid(data, kinds: int) -> bool:
 	if not data is Dictionary or data.get("version") != VERSION or not data.get("blocks") is Dictionary:
@@ -182,6 +329,18 @@ static func valid(data, kinds: int) -> bool:
 		if not key is Vector2i or key.x < 0 or key.y < 0 or key.x*SIDE >= WIDTH or key.y*SIDE >= HEIGHT:
 			return false
 		var packed = data.blocks[key]
+		if packed is PackedInt32Array:
+			if packed.is_empty() or packed.size() > PLAN_LIMIT:
+				return false
+			for run in packed:
+				if run < 0:
+					var code: int = -1-run
+					if code/102400%96 == 0 or code/9830400 < 1 or code/9830400 >= 96:
+						return false
+					continue
+				if run >= SOIL_ONLY*2 or ((run>>21)&31) >= kinds or ((run>>7)&127) > ((run>>14)&127) or key.x*SIDE+(run&127) >= WIDTH:
+					return false
+			continue
 		if not packed is PackedByteArray or packed.is_empty() or packed.size() > CELLS+256:
 			return false
 		var raw: PackedByteArray = packed.decompress(CELLS,CODEC)
@@ -196,9 +355,11 @@ static func valid(data, kinds: int) -> bool:
 			return false
 	return true
 
-func keys_written() -> Array:
+func keys_written(include_plans := true) -> Array:
 	var keys := stored.duplicate()
 	keys.merge(dirty)
+	if include_plans:
+		keys.merge(plans)
 	return keys.keys()
 
 # Nur für ältere binäre Layer-Dateien und die Migration kleinerer Karten.
@@ -221,7 +382,27 @@ func flatten(size := Vector2i(WIDTH,HEIGHT)) -> PackedByteArray:
 
 func surface(x: int) -> int:
 	for cy in range(HEIGHT/SIDE):
-		var data := page(Vector2i(x>>7,cy))
+		var key := Vector2i(x>>7,cy)
+		if not pages.has(key) and not stored.has(key):
+			if not plans.has(key) and cy < 6:
+				continue
+			if plans.has(key) and cy < 6:
+				var index := index_for(key)
+				var i := index[x&127]
+				var best := SIDE
+				while i >= 0:
+					var run: int = plans[key][i]
+					var top := (run>>7)&127
+					var end := ((run>>14)&127)+1
+					if top < best and planned_cell(key,x,cy*SIDE+top) != 0:
+						best = top
+					if end < best and planned_cell(key,x,cy*SIDE+end) != 0:
+						best = end
+					i = index[SIDE+1+i]
+				if best < SIDE:
+					return cy*SIDE+best
+				continue
+		var data := page(key)
 		for y in SIDE:
 			if data[y*SIDE+(x&127)] != 0:
 				return cy*SIDE+y
@@ -236,9 +417,16 @@ func sample(x: int,y: int) -> int:
 	if cells.has(index):
 		return cells[index]
 	var value: int
-	if stored.has(key) or dirty.has(key):
+	if stored.has(key) or dirty.has(key) or plans.has(key):
 		value = read(x,y)
-	elif y < 768:
+	else:
+		value = natural_cell(key,x,y)
+	cells[index] = value
+	return value
+
+func natural_cell(key: Vector2i,x: int,y: int) -> int:
+	var value: int
+	if y < 768:
 		value = 0
 	elif key.x < 47 and key.y < 48:
 		value = 1
@@ -252,7 +440,6 @@ func sample(x: int,y: int) -> int:
 				var span := vein(code,x&127)
 				if (y&127) >= span.x and (y&127) < span.y:
 					value = ore_type(key.y,code)
-	cells[index] = value
 	return value
 
 func count(kind: int) -> int:

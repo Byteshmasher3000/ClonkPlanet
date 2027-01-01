@@ -184,18 +184,10 @@ func populate(seed_animals := true):
 	focus_chunks.clear()
 	focus_window = Rect2i()
 	ice.clear()
-	var ground = terrain.materials
-	for key in ground.keys_written():
-		var tile: PackedByteArray = ground.page(key)
-		for material in [Ground.SAND,Ground.EIS]:
-			var index := tile.find(material)
-			while index >= 0:
-				var p: Vector2i = key*ground.SIDE+Vector2i(index%ground.SIDE,index/ground.SIDE)
-				if material == Ground.EIS:
-					ice[p] = true
-				elif not terrain.is_solid(p.x,p.y+1):
-					loose[p] = true
-				index = tile.find(material,index+1)
+	pending_ground = terrain.materials.reactive.duplicate()
+	for key in terrain.materials.keys_written(false):
+		pending_ground[key] = true
+	ground_queue.clear()
 	forage.seed_surface(self)
 	forage.rebuild(caves)
 	if seed_animals:
@@ -492,6 +484,29 @@ func park_distant(p: Vector2i) -> bool:
 	dormant[key][p] = true
 	return true
 
+var pending_ground := {}
+var ground_queue := []
+
+func activate_ground():
+	ground_queue.clear()
+	for key in pending_ground:
+		if nearby_chunk(key):
+			ground_queue.append(key)
+
+func scan_ground(key: Vector2i):
+	pending_ground.erase(key)
+	var ground = terrain.materials
+	var tile: PackedByteArray = ground.page(key)
+	for material in [Ground.SAND,Ground.EIS]:
+		var index := tile.find(material)
+		while index >= 0:
+			var p: Vector2i = key*ground.SIDE+Vector2i(index%ground.SIDE,index/ground.SIDE)
+			if material == Ground.EIS:
+				ice[p] = true
+			elif not terrain.is_solid(p.x,p.y+1):
+				loose[p] = true
+			index = tile.find(material,index+1)
+
 func stream_motion():
 	var centers := []
 	for pos in simulation_focus():
@@ -500,6 +515,8 @@ func stream_motion():
 		return
 	focus_chunks = centers
 	focus_window = terrain.previous_window
+	wildlife.stream_population()
+	activate_ground()
 	for key in dormant.keys():
 		if not nearby_chunk(key):
 			continue
@@ -514,6 +531,8 @@ func _physics_process(delta):
 	tick += delta
 	if surface.is_empty():
 		return
+	if not ground_queue.is_empty():
+		scan_ground(ground_queue.pop_back())
 	if tick < 0.12:
 		var deadline := Time.get_ticks_usec()+NATURE_BUDGET_US
 		if climate_due:
@@ -1072,7 +1091,9 @@ func restore(data: Dictionary):
 	forage.picked = data.get("picked",{}).duplicate()
 	caves.collection = data.get("collection",{}).duplicate()
 	if data.has("plants"):
-		caves.plants = data.plants.duplicate()
+		caves.plants.clear()
+		for point in data.plants:
+			caves.plants.add(point)
 	else:
 		caves.seed_legacy_plants()
 	water.rain = data.get("rain",{}).duplicate()

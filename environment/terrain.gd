@@ -230,6 +230,7 @@ func calculate_height(x: int) -> int:
 func generate_terrain(screen = null):
 	configure_map()
 	materials.reset(map_seed)
+	materials.planning = true
 	for x in range(WIDTH):
 		if screen and x % 480 == 0:
 			await screen.advance(8 + int(32.0*x/WIDTH), "Berge und Täler formen")
@@ -568,7 +569,7 @@ func is_inside(x: int, y: int) -> bool:
 	return x >= 0 and x < WIDTH and y >= 0 and y < HEIGHT
 
 func _process(_delta):
-	if ready_map:
+	if ready_map and not materials.planning:
 		if not shader_material:
 			rebuild_palette()
 		stream_view(get_canvas_transform().affine_inverse()*get_viewport_rect())

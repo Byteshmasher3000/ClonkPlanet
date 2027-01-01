@@ -8,8 +8,78 @@ const PREY := [HARE,DEER,SHEEP,HEN]
 const LIMIT := 196
 const WILD_LIMIT := 60
 
+# Dormant wild populations use per-chunk records. Farm animals remain
+# available to production. Save games and LAN keep the existing schema.
+var cold := {}
+var cold_count := 0
+var cold_species := {}
+
+func reset_cold():
+	cold.clear()
+	cold_count = 0
+	cold_species.clear()
+
+func all_animals() -> Array:
+	var result := beasts.duplicate()
+	for bytes in cold.values():
+		result.append_array(bytes_to_var(bytes.decompress_dynamic(1048576,FileAccess.COMPRESSION_DEFLATE)))
+	return result
+
+func wake_chunk(key: Vector2i):
+	if not cold.has(key):
+		return
+	var group: Array = bytes_to_var(cold[key].decompress_dynamic(1048576,FileAccess.COMPRESSION_DEFLATE))
+	cold.erase(key)
+	for a in group:
+		cold_count -= 1
+		cold_species[a.kind] -= 1
+		if cold_species[a.kind] == 0:
+			cold_species.erase(a.kind)
+		beasts.append(a)
+
+func stream_population():
+	if world.get_node("Coop").joining:
+		return
+	var fishing := []
+	for site in get_tree().get_nodes_in_group("factories"):
+		if site.model == site.FISHERY:
+			fishing.append(Vector2i(site.position)/128)
+	var regions := {}
+	for center in n.focus_chunks:
+		regions[center] = 18
+	for center in fishing:
+		regions[center] = maxi(regions.get(center,0),2)
+	for key in cold.keys():
+		if active_chunk(key,regions):
+			wake_chunk(key)
+	var keep := []
+	var groups := {}
+	for a in beasts:
+		var key := Vector2i(a.pos)/128
+		if a.pen or active_chunk(key,regions):
+			keep.append(a)
+			continue
+		groups.get_or_add(key,[]).append(a)
+		cold_species[a.kind] = cold_species.get(a.kind,0)+1
+		cold_count += 1
+	for key in groups:
+		var group: Array = groups[key]
+		if cold.has(key):
+			group.append_array(bytes_to_var(cold[key].decompress_dynamic(1048576,FileAccess.COMPRESSION_DEFLATE)))
+		cold[key] = var_to_bytes(group).compress(FileAccess.COMPRESSION_DEFLATE)
+	beasts = keep
+
+func active_chunk(key: Vector2i, regions: Dictionary) -> bool:
+	if ground.previous_window.has_point(key):
+		return true
+	for center: Vector2i in regions:
+		var d := (center-key).abs()
+		if maxi(d.x,d.y) <= regions[center]:
+			return true
+	return false
+
 func wild_count() -> int:
-	return beasts.reduce(func(total,a): return total + int(not a.pen),0)
+	return cold_count + beasts.reduce(func(total,a): return total + int(not a.pen),0)
 
 # Ältere, überfüllte Welten ausdünnen, ohne ganze Arten oder Hofbestände zu verlieren.
 func thin_wildlife():
@@ -50,11 +120,12 @@ func spawn(k: int, p: Vector2, pen := false, young := false) -> Dictionary:
 		yield_at=0.0,attack=0.0,angry=0.0,hp=2 if k in [WOLF,FOX] else 1}
 	if k in [BOAR,BEAR,SHARK]:
 		a.hp = 3
-	if beasts.size() < LIMIT:
+	if beasts.size()+cold_count < LIMIT:
 		beasts.append(a)
 	return a
 
 func seed_world():
+	reset_cold()
 	next_call = 0.0
 	beasts.clear()
 	rng.seed = ground.map_seed + 538
@@ -125,7 +196,7 @@ func seed_world():
 	thin_wildlife()
 
 func snapshot() -> Dictionary:
-	return {animals=beasts.duplicate(true),state=rng.state,meal=next_meal}
+	return {animals=all_animals().duplicate(true),state=rng.state,meal=next_meal}
 
 func valid(data) -> bool:
 	if not data is Dictionary or not data.get("animals") is Array or data.animals.size() > LIMIT or not data.get("state") is int or not data.get("meal") is float or not is_finite(data.meal):
@@ -142,6 +213,7 @@ func valid(data) -> bool:
 	return true
 
 func restore(data: Dictionary):
+	reset_cold()
 	next_call = 0.0
 	beasts = data.animals.duplicate(true)
 	thin_wildlife()
@@ -262,6 +334,10 @@ func source(site, output: int) -> Dictionary:
 		return {}
 	var k: int = PRODUCTS.find_key(output)
 	if k == FISH:
+		var center := Vector2i(site.position)/128
+		for key in cold.keys():
+			if (key-center).length_squared() <= 8:
+				wake_chunk(key)
 		var fish := closest(site.position,[FISH],180)
 		return fish if not fish.is_empty() and n.water.has_water(int(fish.pos.x),int(fish.pos.y)) else {}
 	for a in beasts:
@@ -285,7 +361,7 @@ func _process(delta):
 func migrate():
 	if world.journey.current in [7,8,9,10]:
 		return
-	var present := {}
+	var present := cold_species.duplicate()
 	for a in beasts:
 		present[a.kind] = true
 	for x in range(60,ground.WIDTH-60,61):
@@ -374,9 +450,9 @@ func feed(a: Dictionary, sites: Array):
 				a.food = minf(100,a.food+10)
 	if not a.pen and a.pos.y < 780 and world.population.near_village(int(a.pos.x)):
 		return
-	if n.season() in [0,1] and a.food >= 65 and n.clock >= maxf(a.adult,a.birth) and (beasts.size() < 150 if a.pen else wild_count() < WILD_LIMIT):
+	if n.season() in [0,1] and a.food >= 65 and n.clock >= maxf(a.adult,a.birth) and (beasts.size()+cold_count < 150 if a.pen else wild_count() < WILD_LIMIT):
 		var cap := 18 if a.pen else (15 if a.kind == FISH else 7)
-		if beasts.filter(func(other): return other.kind == a.kind and (a.pen or not other.pen)).size() >= cap:
+		if cold_species.get(a.kind,0)+beasts.filter(func(other): return other.kind == a.kind and (a.pen or not other.pen)).size() >= cap:
 			a.birth = n.clock+120.0
 			return
 		var mate := closest(a.pos,[a.kind],165,a)

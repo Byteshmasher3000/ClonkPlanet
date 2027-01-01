@@ -18,7 +18,7 @@ const GEMS := [Color("#52e6f4"), Color("#c59aff"), Color("#69eeba"), Color("#ffa
 var fossils := {}
 var reveal_time := {}
 var collection := {}
-var plants := {}
+var plants := preload("res://environment/plant_sites.gd").new()
 
 func fossil_anchor(cell: Vector2i) -> Vector2i:
 	var code := hash(Vector3i(cell.x, cell.y, terrain.map_seed))
@@ -122,7 +122,7 @@ func seed_plants(data):
 			var value := hash(Vector3i(x,y,terrain.map_seed))
 			var height := 7+value%16 if region == 0 else 18
 			if region in [0,1] and (value%3 == 0) == (region == 0) and data.read(x,y-height) == 0 and not nature.water.has_water(x,y-3):
-				plants[Vector2i(x,y)] = true
+				plants.add(Vector2i(x,y))
 	seed_outer_plants(data)
 
 func seed_outer_plants(data):
@@ -138,7 +138,7 @@ func seed_outer_plants(data):
 			if region not in [0,1] or (value%3 == 0) != (region == 0):
 				continue
 			if data.sample(x,y) != 0 and data.sample(x,y-1) == 0 and data.sample(x,y-18) == 0 and not nature.water.has_water(x,y-3):
-				plants[Vector2i(x,y)] = true
+				plants.add(Vector2i(x,y))
 
 func seed_legacy_plants():
 	# For older saves reconstruct natural galleries, excluding player-cut tunnels.

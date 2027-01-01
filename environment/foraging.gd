@@ -6,7 +6,7 @@ const REGROW := {G.FROSTBLUME:210.0, G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAU
 const GIANT_OFFSETS := [-100,-36,50]
 var giants := {}
 var sites := preload("res://environment/spatial_index.gd").new()
-var roots := {}
+var roots := preload("res://environment/plant_sites.gd").new()
 var picked := {}
 
 func seed_surface(nature):
@@ -26,7 +26,7 @@ func seed_surface(nature):
 			plant = G.ELIXIER if index%10 == 0 else G.HEILKRAUT
 		if route.current == 10:
 			plant = G.LEUCHTPILZ
-		roots[Vector2i(x,y)] = plant
+		roots.add(Vector2i(x,y),plant)
 		index += 1
 
 func rebuild(caves):
@@ -46,7 +46,7 @@ func rebuild(caves):
 func crop(nature,p: Vector2i) -> int:
 	if nature.season() == 3 and nature.temperature(p.x) < 0 and nature.terrain.biome(p.x) == 3 and hash(p)%4 == 0:
 		return G.FROSTBLUME
-	return roots[p]
+	return roots.kind_at(p)
 
 func stage(p: Vector2i, clock: float) -> int:
 	if ready_at(p,clock):
