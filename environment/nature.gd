@@ -119,7 +119,7 @@ func _ready():
 
 	update_light()
 
-func populate():
+func populate(seed_animals := true):
 	shadow_dirty = true
 	flight_heights.clear()
 	surface_water.clear()
@@ -162,7 +162,8 @@ func populate():
 				index = tile.find(material,index+1)
 	forage.seed_surface(self)
 	forage.rebuild(caves)
-	wildlife.seed_world()
+	if seed_animals:
+		wildlife.seed_world()
 	flowers.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
@@ -267,7 +268,7 @@ func on_terrain(p: Vector2i, solid: bool):
 		shadow_dirty = true
 	wake_fluids(p)
 	if not solid:
-		if caves.plants.erase(p) and not forage.roots.has(p):
+		if caves.plants.erase(p) and not forage.roots.has(p) and not forage.giants.has(p):
 			forage.sites.erase(p)
 	if solid:
 		erase_fluid(p)

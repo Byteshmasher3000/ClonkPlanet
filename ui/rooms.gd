@@ -854,7 +854,7 @@ func create_market():
 	for child in trade_list.get_children():
 		trade_list.remove_child(child)
 		child.queue_free()
-	var entries: Array = range(market.orders.size()) if orders_open else market.offers.keys()
+	var entries: Array = range(market.orders.size()) if orders_open else market.assortment(player.inside)
 	if interior.visible and not orders_open:
 		var region = market.region(player.inside)
 		var goods: Array = region.goods + region.wanted

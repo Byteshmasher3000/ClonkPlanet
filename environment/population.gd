@@ -113,6 +113,12 @@ func generate_villages(rng: RandomNumberGenerator, first := 0):
 		spawn(Walker.VILLAGER,center,zone*2+rng.randi_range(0,1))
 	build_houses()
 
+func near_village(x: int) -> bool:
+	for village in villages:
+		if absi(x-village.x) < 225:
+			return true
+	return false
+
 func seed_trader_and_animals(rng: RandomNumberGenerator):
 	# A trader also covers the starting area, including small starting islands.
 	for x in range(120,50,-1):
@@ -122,7 +128,7 @@ func seed_trader_and_animals(rng: RandomNumberGenerator):
 	for start in range(370,world.terrain.WIDTH,ceili(world.terrain.WIDTH/5.0)):
 		for attempt in 14:
 			var x := start+rng.randi_range(0,170)
-			if dry(x):
+			if dry(x) and not near_village(x):
 				spawn(Walker.HARE if rng.randf()<0.58 else Walker.FOX,x,rng.randi_range(0,9999))
 				break
 

@@ -34,13 +34,26 @@ static func paint(c,a: Dictionary,p: Vector2,time: float,asleep: bool):
 		c.draw_circle(Vector2(-2,-6),8,coat)
 		c.draw_circle(Vector2(6,-4),5,shadow)
 		c.draw_string(ThemeDB.fallback_font,Vector2(-1,-16),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,10,CREAM)
-	elif k in [c.FISH,c.SHARK]:
+	elif k == c.SHARK:
+		var dark := Color("#172939")
+		var tail := Vector2(-14,beat*1.6)
+		c.draw_colored_polygon([tail+Vector2(-9,-10),tail+Vector2(-4,0),tail+Vector2(-7,7),tail+Vector2(4,0)],dark)
+		c.draw_colored_polygon([Vector2(-7,-3),Vector2(-8,-13),Vector2(2,-4)],dark)
+		c.draw_colored_polygon([tail,Vector2(-5,-5),Vector2(5,-6),Vector2(13,-4),Vector2(18,-1),Vector2(12,4),Vector2(2,6),Vector2(-7,3)],Color("#45677a"))
+		c.draw_colored_polygon([tail,Vector2(-5,-5),Vector2(5,-6),Vector2(13,-4),Vector2(2,-3)],dark)
+		c.draw_colored_polygon([tail,Vector2(3,1),Vector2(17,-1),Vector2(12,4),Vector2(2,6),Vector2(-7,3)],Color("#c1dada"))
+		c.draw_colored_polygon([Vector2(-1,1),Vector2(-9,10),Vector2(4,2)],dark)
+		for x in [3,5,7]:
+			c.draw_line(Vector2(x,-2),Vector2(x-1,1),dark,0.85)
+		c.draw_colored_polygon([Vector2(8,0),Vector2(17,-1),Vector2(13,3),Vector2(10,3)],Color("#491827"))
+		for x in [9,11,13,15]:
+			c.draw_colored_polygon([Vector2(x,-0.4),Vector2(x+1,1.5),Vector2(x+1.8,-0.6)],Color.WHITE)
+		c.draw_circle(Vector2(11,-2.5),1.6,dark)
+		c.draw_circle(Vector2(11.4,-2.4),0.85,Color("#ff6537"))
+	elif k == c.FISH:
 		c.draw_colored_polygon([Vector2(-6,0),Vector2(-14,-5+beat),Vector2(-13,5+beat)],shadow)
 		c.draw_colored_polygon([Vector2(-9,0),Vector2(-2,-5),Vector2(7,-3),Vector2(12,0),Vector2(4,4),Vector2(-2,4)],coat)
 		c.draw_line(Vector2(-4,2),Vector2(7,2),CREAM,2)
-		if k == c.SHARK:
-			c.draw_colored_polygon([Vector2(-4,-3),Vector2(-3,-10),Vector2(3,-3)],shadow)
-			c.draw_line(Vector2(5,1),Vector2(10,0),INK,1)
 		c.draw_circle(Vector2(6,-1),1.3,INK)
 	elif k == c.BAT:
 		for s in [-1,1]:

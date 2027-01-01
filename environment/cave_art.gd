@@ -562,8 +562,9 @@ func draw_biome(r):
 	var bone := Color("#e2cd9b")
 	match r.k:
 		Deep.SPORE:
-			for i in [-100,-36,50]:
-				if terrain.is_solid(p.x+i,p.y):
+			for i in nature.forage.GIANT_OFFSETS:
+				var base := Vector2i(r.p)+Vector2i(i,0)
+				if nature.forage.open_site(nature,base) and nature.forage.ready_at(base,nature.clock):
 					mushroom(p+Vector2(i,0),2.6+sin(i)*0.7,abs(i))
 		Deep.GEM,Deep.POWER:
 			var tint := Color("#85ecff") if r.k == Deep.GEM else Color("#bc88ff")

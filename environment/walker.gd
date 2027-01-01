@@ -15,6 +15,7 @@ var facing := 1
 var departure := 0.0
 var helped := false
 var stride := 0.0
+var heard := false
 var walking := false
 var pending_time := 0.0
 @onready var town = get_parent()
@@ -90,6 +91,13 @@ func advance(delta: float):
 	var radius := 240 if role == MERCHANT else (90 if animal else 18)
 	var sheltered: bool = town.nature.weather == 2 or town.nature.daylight<0.24
 	var near := position.distance_to(town.player.position)
+	if near > 90:
+		heard = false
+	if animal and not heard and near < 55 and not town.player.inside and not town.player.is_dead:
+		var fauna = town.nature.wildlife
+		if town.nature.clock >= fauna.next_call:
+			fauna.animal_call(fauna.HARE if role == HARE else fauna.FOX)
+			heard = true
 	var fleeing := animal and near < 46
 	walking = fposmod(town.nature.clock+code*3.71,10)>1.8
 	if role == GUEST:

@@ -7,6 +7,7 @@ func _enter_tree():
 func _ready():
 	call_deferred("run")
 
+const Research = preload("res://gameplay/research.gd")
 const Goods = preload("res://data/goods.gd")
 const Plans = preload("res://data/blueprints.gd")
 const Production = preload("res://data/production.gd")
@@ -33,7 +34,7 @@ func check_catalogs():
 		for recipe in recipes:
 			check_cost(recipe.inputs)
 			assert(Goods.DATA.has(recipe.output) and recipe.amount > 0)
-			assert(recipe.seconds > 0 and recipe.tier in range(1,8))
+			assert(recipe.seconds > 0 and recipe.tier in range(1,Research.NAMES.size()+1))
 
 func run():
 	check_catalogs()
@@ -49,13 +50,31 @@ func run():
 	var terrain = $"../Terrain"
 	var original: Vector2 = player.global_position
 	var result := 0
+	var hits := []
 	var start := Time.get_ticks_usec()
 	for i in 2000:
-		player.global_position = terrain.to_global(Vector2((i*73)%5900, (i*37)%4300))
-		result += nature.forage.nearest(player).kind
+		player.global_position = terrain.to_global(Vector2((i*73)%terrain.WIDTH, (i*37)%terrain.HEIGHT))
+		var hit = nature.forage.nearest(player)
+		hits.append(hit)
+		result += hit.kind
 	player.global_position = original
 	print("foraging_us=",Time.get_ticks_usec()-start," checksum=",result," plants=",nature.caves.plants.size())
-	assert(result == 1684)
+	# Neue Sammelstellen verändern die Prüfsumme. Mit linearer Suche vergleichen.
+	var forage = nature.forage
+	var points := PackedVector2Array()
+	for group in [forage.roots,nature.caves.plants,forage.giants]:
+		for p in group:
+			if forage.open_site(nature,p) and forage.ready_at(p,nature.clock):
+				points.append(p)
+	for i in hits.size():
+		var origin := Vector2((i*73)%terrain.WIDTH,(i*37)%terrain.HEIGHT)
+		var best := 625.0
+		for point in points:
+			best = minf(best,origin.distance_squared_to(point))
+		if best == 625.0:
+			assert(hits[i].kind == -1)
+		else:
+			assert(hits[i].kind >= 0 and origin.distance_squared_to(hits[i].point) == best)
 	var cart = preload("res://gameplay/cart.gd").new()
 	cart.cargo.fill(1)
 	start = Time.get_ticks_usec()
@@ -64,6 +83,9 @@ func run():
 		weight += cart.get_cargo_weight()
 	print("cargo_us=",Time.get_ticks_usec()-start," weight=",weight)
 	cart.free()
-	assert(is_equal_approx(weight,2400000.0))
+	var expected := 0.0
+	for id in Goods.CARGO_TYPES:
+		expected += Goods.DATA[id].weight
+	assert(is_equal_approx(weight,expected*20000))
 	print("PASS scaling")
 	get_tree().quit()

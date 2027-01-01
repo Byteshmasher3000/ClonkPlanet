@@ -77,9 +77,10 @@ func generate_water_world():
 	if screen:
 		await screen.advance(94, "Siedlungen und Natur beleben")
 	$"../Nature".caves.seed_plants(terrain.materials)
-	$"../Nature".populate()
+	$"../Nature".populate(false)
 	$"../Nature".caves.vaults = preload("res://environment/treasures.gd").sites(terrain)
 	world.population.generate()
+	$"../Nature".wildlife.seed_world()
 
 	terrain.update_chunks()
 	water.update_chunks()

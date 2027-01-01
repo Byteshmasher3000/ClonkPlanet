@@ -17,8 +17,12 @@ func _ready():
 	call_deferred("run")
 
 func run():
+	assert(fauna.make_call(fauna.WOLF,false).data.size() == 23040)
+	assert(fauna.make_call(fauna.SHARK,true).data.count(0) < 5600)
 	var counts := {}
 	for a in fauna.beasts:
+		if a.kind <= fauna.HEN and a.pos.y < 780:
+			assert(not world.population.near_village(int(a.pos.x)))
 		counts[fauna.NAMES[a.kind]] = counts.get(fauna.NAMES[a.kind],0)+1
 	print(counts)
 	assert(fauna.wild_count() <= fauna.WILD_LIMIT)

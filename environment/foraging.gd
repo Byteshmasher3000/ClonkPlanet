@@ -3,6 +3,8 @@ extends RefCounted
 const G = preload("res://gameplay/item.gd").ItemType
 const CROPS := [G.BEEREN,G.GETREIDE,G.HEILKRAUT]
 const REGROW := {G.FROSTBLUME:210.0, G.BEEREN:90.0, G.GETREIDE:120.0, G.HEILKRAUT:150.0, G.LEUCHTPILZ:180.0}
+const GIANT_OFFSETS := [-100,-36,50]
+var giants := {}
 var sites := preload("res://environment/spatial_index.gd").new()
 var roots := {}
 var picked := {}
@@ -30,6 +32,13 @@ func seed_surface(nature):
 func rebuild(caves):
 	hint_frame = -1
 	sites.cells.clear()
+	giants.clear()
+	for room in caves.terrain.depths.rooms:
+		if room.k == caves.Deep.SPORE:
+			for dx in GIANT_OFFSETS:
+				var base: Vector2i = room.p + Vector2i(dx,0)
+				giants[base] = true
+				sites.add(base)
 	for points in [roots,caves.plants]:
 		for p in points:
 			sites.add(p)
@@ -76,7 +85,7 @@ func nearest(player) -> Dictionary:
 			continue
 		if roots.has(p):
 			kind = crop(nature,p)
-		elif nature.caves.region_at(p.x,p.y) == 1:
+		elif giants.has(p) or nature.caves.region_at(p.x,p.y) == 1:
 			kind = G.LEUCHTPILZ
 		else:
 			kind = G.STERNKRISTALL if rare(p,nature.terrain.map_seed) or nature.terrain.depths.at(p.x,p.y) == nature.caves.Deep.POWER else G.LICHTKRISTALL
@@ -107,8 +116,8 @@ func gather(player) -> String:
 	return "+1 " + world.get_node("HUD").rooms.ITEMS[kind]
 
 func draw(nature, view: Rect2):
-	for p: Vector2i in roots:
-		if not view.has_point(p) or not open_site(nature,p):
+	for p: Vector2i in sites.query(view):
+		if not roots.has(p) or not open_site(nature,p):
 			continue
 		var base := Vector2(p)
 		var ripe := ready_at(p,nature.clock)

@@ -88,6 +88,10 @@ func run():
 	player.position = trader.position
 	rooms.enter()
 	assert(player.inside == trader and player.visible and rooms.kind == "markets")
+	var cargo = world.market.assortment(trader)
+	assert(cargo.size() == 12 and rooms.trade_rows.size() == cargo.size())
+	assert(cargo.has(0) and cargo.has(2) and cargo == world.market.assortment(trader))
+	assert(world.market.transact(trader,world.market.day,"buy",1) == "Ware nicht verfügbar")
 	var coins = world.market.coins
 	rooms.trade_rows[0].buy.pressed.emit()
 	assert(world.market.coins < coins and player.count_items(2) == 1)

@@ -55,6 +55,7 @@ func spawn(k: int, p: Vector2, pen := false, young := false) -> Dictionary:
 	return a
 
 func seed_world():
+	next_call = 0.0
 	beasts.clear()
 	rng.seed = ground.map_seed + 538
 	spring = floori(n.clock/(4*n.DAY))
@@ -65,7 +66,7 @@ func seed_world():
 	var counts := [0,0,0,0]
 	for x in range(170,ground.WIDTH-50,615):
 		var y: int = n.surface[x]
-		if y > 760 or y < 20 or n.water.has_water(x,y-2):
+		if world.population.near_village(x) or y > 760 or y < 20 or n.water.has_water(x,y-2):
 			continue
 		if world.journey.current == 10 or (world.journey.current == 2 and x%2 == 0):
 			spawn(BEETLE if world.journey.current == 10 else BAT,Vector2(x,y-10))
@@ -141,6 +142,7 @@ func valid(data) -> bool:
 	return true
 
 func restore(data: Dictionary):
+	next_call = 0.0
 	beasts = data.animals.duplicate(true)
 	thin_wildlife()
 	rng.state = data.state
@@ -288,7 +290,7 @@ func migrate():
 		present[a.kind] = true
 	for x in range(60,ground.WIDTH-60,61):
 		var y: int = n.surface[x]
-		if y > 740 or y < 15 or n.water.has_water(x,y-1):
+		if world.population.near_village(x) or y > 740 or y < 15 or n.water.has_water(x,y-1):
 			continue
 		var habitat: Array = [[HARE,SHEEP,COW],[BOAR,FOX,DEER,WOLF],[],[BEAR,WOLF]][ground.biome(x)]
 		for k in habitat:
@@ -353,6 +355,8 @@ func feed(a: Dictionary, sites: Array):
 			if a.kind == BOAR and site.model == site.FIELD and site.progress > 0:
 				site.progress = maxf(0,site.progress-0.18)
 				a.food = minf(100,a.food+10)
+	if not a.pen and a.pos.y < 780 and world.population.near_village(int(a.pos.x)):
+		return
 	if n.season() in [0,1] and a.food >= 65 and n.clock >= maxf(a.adult,a.birth) and (beasts.size() < 150 if a.pen else wild_count() < WILD_LIMIT):
 		var cap := 18 if a.pen else (15 if a.kind == FISH else 7)
 		if beasts.filter(func(other): return other.kind == a.kind and (a.pen or not other.pen)).size() >= cap:
@@ -366,12 +370,65 @@ func feed(a: Dictionary, sites: Array):
 			var child := spawn(a.kind,a.pos,a.pen,true)
 			child.home = a.home
 
+var voice: AudioStreamPlayer
+var clips := {}
+var next_call := 0.0
+const PITCH := [930,320,104,235,77,470,365,136,640,180,62,1650,90,1200]
+
+func animal_call(k: int, attack := false):
+	if AudioServer.get_driver_name() == "Dummy" or (not attack and n.clock < next_call):
+		return
+	if voice == null:
+		voice = AudioStreamPlayer.new()
+		voice.bus = "Effects"
+		add_child(voice)
+	next_call = n.clock + (2.5 if attack else 5.0)
+	var key := k + (32 if attack else 0)
+	if not clips.has(key):
+		clips[key] = make_call(k,attack)
+	voice.stream = clips[key]
+	voice.volume_db = -6 if attack else -15
+	voice.play()
+
+func make_call(k: int, attack: bool) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 16000
+	var samples := 5600 if attack else (11520 if k in [WOLF,COW,SHEEP] else 4160)
+	var bytes := PackedByteArray()
+	bytes.resize(samples*2)
+	var random := RandomNumberGenerator.new()
+	random.seed = k+1
+	var phase := 0.0
+	var hiss := 0.0
+	var rough := attack or k in [BEAR,BOAR]
+	for i in samples:
+		var t := float(i)/samples
+		hiss = lerpf(hiss,random.randf_range(-1,1),0.32)
+		var bend := 1.4-t*0.8 if rough else 0.85+0.32*sin(PI*t)+0.05*sin(31*t)
+		phase += TAU*PITCH[k]*bend/clip.mix_rate
+		var tone := sin(phase)+0.38*sin(2*phase)+0.2*sin(3*phase)
+		if rough:
+			tone = tone*(0.48+0.3*sin(87*t))+hiss*1.35
+		if k in [FISH,SHARK]:
+			tone = hiss*1.7+0.24*sin(phase)
+		var env := smoothstep(0,0.06,t)*(1-smoothstep(0.38,1,t))
+		bytes.encode_s16(i*2,roundi(tone*env*10500))
+	clip.data = bytes
+	return clip
+
 func move(a: Dictionary):
 	var k: int = a.kind
 	var pos: Vector2 = a.pos
 	var to_player: Vector2 = player.position-pos
 	var active: bool = not player.is_dead and not is_instance_valid(player.inside)
 	var danger: bool = (k == WOLF and n.daylight < 0.25) or (k == BEAR and player.position.distance_to(a.home)<92) or (k == BOAR and a.angry > n.clock) or (k == SHARK and player.swimming)
+	if active and to_player.length_squared() < 60*60:
+		if not a.get("heard",false) and n.clock >= next_call:
+			animal_call(k)
+			a.heard = true
+	elif a.has("heard") and to_player.length_squared() > 90*90:
+		a.erase("heard")
 	var speed := 2.0
 	var vertical := 0.0
 	if rng.randf()<0.034:
@@ -405,6 +462,7 @@ func move(a: Dictionary):
 		speed = 10
 		vertical = clampf(to_player.y,-6,6)
 		if to_player.length()<21 and a.attack <= n.clock:
+			animal_call(k,true)
 			player.take_damage(18 if k in [BEAR,SHARK] else 10)
 			a.attack = n.clock+2.2
 	elif k in [WOLF,FOX,SHARK] and a.food < 90:

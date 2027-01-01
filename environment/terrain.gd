@@ -73,7 +73,11 @@ func rebuild_palette():
 	var deep := ["684336","534754","634044","493343","563949","303144","46282b","673734","89757d","505568","493c44","a95135","d57744"]
 	for x in colors.get_width():
 		for kind in MaterialType.size():
-			colors.set_pixel(x,kind,material_base_color(kind,x*8,500))
+			var tint := material_base_color(kind,x*8,500)
+			# Die Alpha-Komponente der Graszeile speichert die lokale Geländehöhe.
+			if kind == MaterialType.GRAS:
+				tint.a = surface_height(x*8)/1020.0
+			colors.set_pixel(x,kind,tint)
 		for i in deep.size():
 			colors.set_pixel(x,21+i,Color(deep[i]))
 	shader_material.set_shader_parameter("palette",ImageTexture.create_from_image(colors))

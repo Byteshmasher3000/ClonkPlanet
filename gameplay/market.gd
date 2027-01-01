@@ -35,6 +35,20 @@ func sync(world):
 		var amount := rng.randi_range(2,4-i)+2*(2-i)
 		orders.append({id=id,amount=amount,reward=ceili(offers[id].sell*amount*1.25)})
 
+const G = preload("res://data/goods.gd").ItemType
+const BASICS := [G.HOLZ,G.STEIN,G.KOHLE,G.ERDE,G.SAND,G.SETZLING,G.BRETT,G.ZIEGEL,G.BROT]
+
+func assortment(post) -> Array:
+	if not post.is_in_group("locals") or post.role != post.MERCHANT:
+		return offers.keys()
+	var result := BASICS.duplicate()
+	var terrain = post.world.terrain
+	var random := Worlds.generator(terrain.map_seed,terrain.profile,3700+day)
+	var pool := POOLS[2].duplicate()
+	for i in 3:
+		result.append(pool.pop_at(random.randi_range(0,pool.size()-1)))
+	return result
+
 func snapshot() -> Dictionary:
 	return {coins=coins,day=day,completed=completed}
 
@@ -128,7 +142,7 @@ func transact(post, quoted_day: int, action: String, key: int) -> String:
 		coins += payout
 		world.get_node("HUD").journal.earned += payout
 		return "Geliefert · +%d Münzen" % payout
-	if not offers.has(key):
+	if not offers.has(key) or (roaming and key not in assortment(post)):
 		return "Ware nicht verfügbar"
 	var price = quote(post,key)
 	if action == "sell":

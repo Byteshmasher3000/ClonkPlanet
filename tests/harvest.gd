@@ -45,7 +45,12 @@ func run():
 	player.health = 60
 	player.use_hand()
 	assert(player.health == 68 and player.count_items(G.BEEREN) == 0)
-	var gathered := {}
+	var giant: Vector2i = f.giants.keys().filter(func(p): return f.open_site(nature,p))[0]
+	player.position = Vector2(giant)
+	assert(f.nearest(player).point == giant and f.nearest(player).kind == G.LEUCHTPILZ)
+	assert(f.gather(player).begins_with("+1"))
+	assert(not f.ready_at(giant,nature.clock) and f.ready_at(giant,nature.clock+180))
+	var gathered := {G.LEUCHTPILZ:giant}
 	for p in caves.plants:
 		player.position = Vector2(p)
 		var site = f.nearest(player)
