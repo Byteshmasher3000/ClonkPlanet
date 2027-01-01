@@ -1,14 +1,46 @@
 extends Node
 
+class TestWorld extends Node:
+	var journey := {current=0}
+	var reserve_worker
+
 func _ready():
+	var world := TestWorld.new()
 	var water := preload("res://environment/water.gd").new()
 	var terrain := preload("res://environment/terrain.gd").new()
 	var nature := preload("res://environment/nature.gd").new()
 	terrain.materials.reset(0)
+	# Die Testbecken liegen unterhalb der natürlich gefüllten Erdschicht.
+	for x in range(1470,1730):
+		terrain.materials.column(x,990,1060,terrain.MaterialType.LUFT)
+	for x in range(2450,2551):
+		terrain.materials.column(x,1190,1220,terrain.MaterialType.LUFT)
 	water.terrain = terrain
 	water.nature = nature
+	world.add_child(nature)
 	nature.terrain = terrain
 	nature.water = water
+	# Entfernte Tropfen schlafen zeitweise, der zweite Spieler weckt sie sofort.
+	var far := Vector2i(3200,40)
+	assert(water.add_water(far.x,far.y))
+	water.water_tick = 1
+	water.simulate_water([Vector2.ZERO])
+	assert(water.active_pixels.has(far) and water.has_water(far.x,far.y))
+	water.simulate_water([Vector2.ZERO,Vector2(far)])
+	assert(water.has_water(far.x,far.y+1))
+	water.water_tick = 8
+	water.simulate_water([Vector2.ZERO])
+	assert(water.has_water(far.x,far.y+2))
+	water.update_chunks()
+	assert(water.chunk_textures.is_empty())
+	var view := Rect2(3180,0,100,100)
+	water.stream_view(view)
+	assert(water.chunk_textures.has(far/128))
+	water.stream_view(Rect2(0,0,100,100))
+	assert(water.chunk_textures.is_empty())
+	water.stream_view(view)
+	assert(water.chunk_textures[far/128].get_image().get_pixel(0,42+water.DEPTH_ROWS).a > 0)
+	water.remove_water(far.x,far.y+2)
 	# Terrain, Öl und Lava blockieren auch beim schnellen Nachbartest.
 	var drop := Vector2i(12,12)
 	terrain.materials.put(12,13,terrain.MaterialType.STEIN)
@@ -197,7 +229,8 @@ func _ready():
 	nature.sky.free()
 	nature.tint.free()
 	nature.rock_mask.free()
-	nature.free()
+	nature.wildlife.free()
+	world.free()
 	water.free()
 	terrain.free()
 	get_tree().quit()

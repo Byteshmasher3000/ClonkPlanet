@@ -32,7 +32,7 @@ func run():
 	n.clock += n.DAY
 	e.melt()
 	assert(water.has_water(1450,150))
-	for i in 100:
+	for i in range(1+n.ice.size()/96):
 		if water.has_water(1400,150):
 			break
 		n.phase_changes()
@@ -121,7 +121,7 @@ func run():
 		center.x += 1
 	var chest = center+n.caves.Treasure.CHEST
 	t.set_terrain_material(chest.x,chest.y,g.LUFT)
-	n.caves.fossils[chest] = 4
+	n.caves.add_find(chest,4)
 	var coins = world.market.coins
 	assert(n.caves.collect(chest).contains("25"))
 	assert(n.caves.collect(chest).is_empty() and world.market.coins == coins+25)

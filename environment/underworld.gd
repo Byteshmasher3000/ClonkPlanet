@@ -8,10 +8,20 @@ var legacy_bottom := 0
 var regional := true
 var rooms := []
 var grid := {}
+var centers := preload("res://environment/spatial_index.gd").new()
+var by_center := {}
+
+func nearby(area: Rect2) -> Array:
+	var result := []
+	for p in centers.query(area):
+		result.append(by_center[p])
+	return result
 
 func layout(t):
 	rooms.clear()
 	grid.clear()
+	centers.cells.clear()
+	by_center.clear()
 	add_region(t,Vector2i.ZERO,81)
 	if not regional:
 		legacy_halls(t)
@@ -40,6 +50,8 @@ func add_region(t,offset: Vector2i,stream: int):
 				continue
 			var room := {p=p,w=w,h=h,k=kind}
 			rooms.append(room)
+			centers.add(p)
+			by_center[p] = room
 			for y in range((p.y-h-65)/256,(p.y+h+65)/256+1):
 				grid[Vector2i(p.x/1000,y)] = room
 
@@ -57,6 +69,8 @@ func legacy_halls(t):
 			var p := Vector2i(col*1000+local.randi_range(340,660),level+local.randi_range(-65,65))
 			var room := {p=p,w=local.randi_range(164,290),h=local.randi_range(90,145),k=kind}
 			rooms.append(room)
+			centers.add(p)
+			by_center[p] = room
 			for y in range((p.y-room.h-65)/256,(p.y+room.h+65)/256+1):
 				grid[Vector2i(col,y)] = room
 
@@ -68,7 +82,7 @@ func at(x: int,y: int) -> int:
 	return r.k if y >= r.p.y-r.h-10 and y <= r.p.y+bottom else -1
 
 func intersects(area: Rect2i) -> bool:
-	for r in rooms:
+	for r in nearby(Rect2(area).grow(440)):
 		var bounds := Rect2i(r.p.x-r.w,r.p.y-r.h-10,r.w*2+1,r.h+110)
 		if bounds.intersects(area):
 			return true

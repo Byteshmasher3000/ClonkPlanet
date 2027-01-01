@@ -34,6 +34,9 @@ var active_pixels: Dictionary = {}
 
 var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
+var sprites := {}
+var window := Rect2i()
+var water_tick := 0
 var dirty_chunks: Dictionary = {}
 
 var work_batch := []
@@ -53,13 +56,15 @@ func _ready():
 
 
 func _physics_process(delta):
+	stream_view(get_canvas_transform().affine_inverse() * get_viewport_rect())
 	simulation_timer += delta
 
 	if simulation_timer >= SIMULATION_INTERVAL:
 		simulation_timer = 0.0
 
 		if not active_pixels.is_empty():
-			simulate_water()
+			water_tick += 1
+			simulate_water(nature.simulation_focus())
 
 	# Auch beim Bauen oder Entfernen von ruhendem Wasser
 	# muessen geaenderte Texturen aktualisiert werden.
@@ -301,7 +306,7 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 
 
 # Nur aktive Wasserpixel simulieren.
-func simulate_water():
+func simulate_water(focus: Array[Vector2] = []):
 	if active_pixels.is_empty():
 		return
 
@@ -336,6 +341,17 @@ func simulate_water():
 		if not water_pixels.has(pos):
 			continue
 
+		# Entfernte Pixel bleiben in der Warteschlange, auch beim Speichern.
+		if not focus.is_empty() and water_tick % 8 != 0:
+			var nearby := false
+			for center in focus:
+				if center.distance_squared_to(Vector2(pos)) <= 900*900:
+					nearby = true
+					break
+			if not nearby:
+				active_pixels[pos] = true
+				continue
+
 		var target := get_flow_target(pos)
 
 		if target != pos:
@@ -366,9 +382,30 @@ func create_chunk(key: Vector2i):
 	if chunk_images.has(above):
 		image.blit_rect(chunk_images[above], Rect2i(0, CHUNK_SIZE, CHUNK_SIZE, DEPTH_ROWS), Vector2i.ZERO)
 
-	var tex = ImageTexture.create_from_image(
-		image
-	)
+	chunk_images[key] = image
+	if window.has_point(key):
+		show_chunk(key)
+
+func stream_view(view: Rect2):
+	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE
+	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE
+	var next := Rect2i(first,last-first)
+	if next == window:
+		return
+	window = next
+	for key in sprites.keys():
+		if not window.has_point(key):
+			sprites[key].queue_free()
+			sprites.erase(key)
+			chunk_textures.erase(key)
+	for y in range(first.y,last.y):
+		for x in range(first.x,last.x):
+			var key := Vector2i(x,y)
+			if chunk_images.has(key) and not sprites.has(key):
+				show_chunk(key)
+
+func show_chunk(key: Vector2i):
+	var tex := ImageTexture.create_from_image(chunk_images[key])
 
 	var sprite = Sprite2D.new()
 
@@ -389,7 +426,7 @@ func create_chunk(key: Vector2i):
 
 	add_child(sprite)
 
-	chunk_images[key] = image
+	sprites[key] = sprite
 	chunk_textures[key] = tex
 
 
@@ -454,6 +491,8 @@ func update_chunks():
 
 	for key in dirty_chunks:
 
+		if not chunk_textures.has(key):
+			continue
 		var tex: ImageTexture = chunk_textures[key]
 		var image: Image = chunk_images[key]
 

@@ -284,7 +284,8 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 		return false
 	if state.get("dimensions",Vector2i(terrain.WIDTH,terrain.HEIGHT)) != Vector2i(terrain.WIDTH,terrain.HEIGHT):
 		return false
-	if not terrain.Pages.valid(state.get("terrain"),terrain.MaterialType.size()):
+	# Beim Speichern prüft write_slot die komprimierten Seiten im Schreibthread.
+	if not freshly_captured and not terrain.Pages.valid(state.get("terrain"),terrain.MaterialType.size()):
 		return false
 	for key in ["water", "active", "objects", "cables"]:
 		if not state.get(key) is Array:

@@ -299,7 +299,20 @@ func migrate():
 				present[k] = true
 				break
 
+var movement_tick := 0
+const DISTANT_INTERVAL := 5
+
+func movement_due(home: Vector2, pos: Vector2, focus: Array[Vector2]) -> bool:
+	if (movement_tick + int(home.x)) % DISTANT_INTERVAL == 0:
+		return true
+	for center in focus:
+		if center.distance_squared_to(pos) <= 900*900:
+			return true
+	return false
+
 func advance():
+	movement_tick += 1
+	var focus: Array[Vector2] = n.simulation_focus()
 	var year := floori(n.clock/(4*n.DAY))
 	if year > spring:
 		spring = year
@@ -322,7 +335,8 @@ func advance():
 			continue
 		if meal:
 			feed(a,sites)
-		move(a)
+		if movement_due(a.home,a.pos,focus):
+			move(a)
 	beasts = beasts.filter(func(a): return a.hp > 0 and a.food > 0)
 
 func feed(a: Dictionary, sites: Array):

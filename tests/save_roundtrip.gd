@@ -10,6 +10,19 @@ func run():
 	if DirAccess.make_dir_recursive_absolute(SaveManager.slot_directory) != OK:
 		get_tree().quit(2)
 		return
+	# Kleines Archiv im bisherigen Format muss weiterhin lesbar sein.
+	var legacy_path := SaveManager.slot_directory+"old.save"
+	var old := FileAccess.open(legacy_path,FileAccess.WRITE)
+	var sample := {water=[Vector2i(1,2)],active=[],terrain={blocks={}}}
+	var raw := var_to_bytes(sample)
+	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
+	old.store_32(SaveManager.WORLD_MAGIC)
+	old.store_32(2)
+	old.store_32(raw.size())
+	old.store_buffer(SaveManager.digest(packed))
+	old.store_buffer(packed)
+	old.close()
+	assert(SaveManager.read_slot(legacy_path) == sample)
 	var world = get_parent()
 	var hud = world.get_node("HUD")
 	var event := InputEventKey.new()

@@ -6,6 +6,8 @@ const GRADES := ["Klassisch","Selten","Legendär"]
 const GRADE_COLORS := [Color("#8de0c1"),Color("#c6a5ff"),Color("#ffcc62")]
 var vaults := {}
 var chambers := {}
+var chamber_index := preload("res://environment/spatial_index.gd").new()
+var fossil_index := preload("res://environment/spatial_index.gd").new()
 var hint_until := -1.0
 
 const REGIONS := ["Kristallgrotte", "Pilzwald", "Schiefer", "Felskammer", "Tropfsteine"]
@@ -66,10 +68,22 @@ func description(point: Vector2i) -> String:
 	var years := rng.randi_range(68, 245) if hash(point)%2 else rng.randi_range(55, 390)
 	return "%s%s  ·  ca. %d Mio. Jahre" % [prefix,names[rng.randi_range(0,3)],years]
 
+func rebuild_details():
+	chamber_index.cells.clear()
+	fossil_index.cells.clear()
+	for center in chambers:
+		chamber_index.add(center)
+	for p in fossils:
+		fossil_index.add(p)
+
+func add_find(p: Vector2i, value):
+	fossils[p] = value
+	fossil_index.add(p)
+
 func nearest_find(origin: Vector2) -> Vector2i:
 	var best := Vector2i(-1,-1)
 	var distance := 26.0
-	for p in fossils:
+	for p: Vector2i in fossil_index.query(Rect2(origin-Vector2(26,26),Vector2(52,52))):
 		var d := origin.distance_to(Vector2(p))
 		if d < distance and not terrain.is_solid(p.x,p.y):
 			distance = d
@@ -82,6 +96,7 @@ func collect(origin: Vector2) -> String:
 		return ""
 	collection[p] = fossils[p]
 	fossils.erase(p)
+	fossil_index.erase(p)
 	reveal_time.erase(p)
 	get_tree().call_group("museums","queue_redraw")
 	if find_kind(p) >= 4 and is_ruin(p-Treasure.CHEST):
@@ -145,7 +160,7 @@ func uncover(point: Vector2i):
 		if room.k == Deep.MINE and offset == Vector2i(95,-13):
 			map_until = nature.clock+12
 		if room.k == Deep.BONE and offset == Vector2i(0,5) and not collection.has(point):
-			fossils[point] = true
+			add_find(point,true)
 			reveal_time[point] = nature.clock
 	var key := point/Treasure.CELL
 	if vaults.has(key):
@@ -153,10 +168,11 @@ func uncover(point: Vector2i):
 		var gap := (point-center).abs()
 		if gap.x <= 40 and gap.y <= 23-maxi(0,gap.x-26):
 			vaults.erase(key)
+			chamber_index.add(center)
 			chambers[center] = true
 			Treasure.carve(terrain,center)
 			var chest := center+Treasure.CHEST
-			fossils[chest] = 4+hash(center)%3
+			add_find(chest,4+hash(center)%3)
 			reveal_time[chest] = nature.clock
 			hint_until = -1
 		elif gap.x < 73 and gap.y < 55:
@@ -164,7 +180,7 @@ func uncover(point: Vector2i):
 	if point.y >= 1250 and point.x%5 == 0 and not collection.has(point) and not fossils.has(point):
 		var tile := point/Treasure.GEM_CELL
 		if point == Treasure.gem_anchor(tile,terrain.map_seed):
-			fossils[point] = 1+hash(point)%3
+			add_find(point,1+hash(point)%3)
 			reveal_time[point] = nature.clock
 			return
 	# A buried find is tied to one pixel in its stratum, never to exposed cave walls.
@@ -173,7 +189,7 @@ func uncover(point: Vector2i):
 	var cell := Vector2i(point.x / 384, point.y / 144)
 	if point != fossil_anchor(cell) or collection.has(point) or fossils.has(point):
 		return
-	fossils[point] = true
+	add_find(point,true)
 	reveal_time[point] = nature.clock
 
 func draw_fossil(point: Vector2i):
@@ -238,21 +254,19 @@ func _draw():
 	if view.end.y < 680:
 		return
 	draw_motes()
-	for room in terrain.depths.rooms:
-		if view.grow(440).has_point(room.p) and not terrain.is_solid(room.p.x,room.p.y-10):
+	for room in terrain.depths.nearby(view.grow(440)):
+		if not terrain.is_solid(room.p.x,room.p.y-10):
 			draw_biome(room)
 	var built: Array[Rect2] = []
-	for center in chambers:
-		if view.grow(50).has_point(center):
-			draw_chamber(center)
-			built.append(Rect2(Vector2(center)-Vector2(41,24),Vector2(83,49)))
+	for center: Vector2i in chamber_index.query(view.grow(50)):
+		draw_chamber(center)
+		built.append(Rect2(Vector2(center)-Vector2(41,24),Vector2(83,49)))
 	for rig in get_tree().get_nodes_in_group("transport"):
 		if view.grow(65).has_point(rig.global_position):
 			var height := 65 if rig.mode == 0 else 28
 			built.append(Rect2(rig.global_position-Vector2(29,height), Vector2(58,height+6)))
-	for point in fossils:
-		if view.grow(20).has_point(point):
-			draw_fossil(point)
+	for point: Vector2i in fossil_index.query(view.grow(20)):
+		draw_fossil(point)
 	# In der Ferne die bekannten Standorte nutzen, statt alle Höhlenkanten
 	# erneut zu suchen. Die Umgebung der Spielfigur bleibt detailliert.
 	if get_canvas_transform().x.length() < 0.8:
@@ -547,9 +561,10 @@ func _physics_process(delta):
 		var center: Vector2i = r.p+Vector2i(116,-23)
 		if chambers.has(center):
 			return
+		chamber_index.add(center)
 		chambers[center] = true
 		var chest := center+Treasure.CHEST
-		fossils[chest] = 4+hash(center)%3
+		add_find(chest,4+hash(center)%3)
 		reveal_time[chest] = nature.clock
 		for x in range(r.p.x+78,r.p.x+85):
 			for y in range(r.p.y-47,r.p.y):

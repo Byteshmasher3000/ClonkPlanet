@@ -40,6 +40,7 @@ func run():
 		assert(initial_plants.has(site))
 	var discovery = n.snapshot()
 	n.caves.fossils.clear()
+	n.caves.rebuild_details()
 	n.restore(discovery)
 	assert(n.caves.fossils.has(point))
 	var name_before: String = n.caves.description(point)
@@ -77,7 +78,7 @@ func run():
 		n.request_light(Vector2(i*50,1300),Color.CYAN)
 	n.update_light()
 	assert(n.lamps.size() == 8 and n.lamps.back().enabled)
-	n.phase_changes()
+	n.freeze_edges(n.frost_edges.size())
 	assert(terrain.get_terrain_material(lake.x,lake.y) == terrain.MaterialType.EIS and not water.water_pixels.has(lake))
 	n.hour = 12.0
 	n.update_light()
@@ -98,7 +99,10 @@ func run():
 	n.player.position = old_position
 	n.update_light()
 	assert(not n.lamps[0].shadow_enabled)
-	n.phase_changes()
+	for i in range(1+n.ice.size()/96):
+		n.phase_changes()
+		if water.has_water(lake.x,lake.y):
+			break
 	assert(water.water_pixels.has(lake) and not terrain.is_solid(lake.x,lake.y))
 	var hot_spot := Vector2i(3500,120)
 	n.fluids[hot_spot] = n.LAVA

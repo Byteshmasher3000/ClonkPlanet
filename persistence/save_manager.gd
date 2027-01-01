@@ -37,7 +37,9 @@ const AUTO_SLOT = 0
 const AUTO_INTERVAL = 300.0
 const BACKUPS = 3
 const SLOT_STRIDE = SLOT_COUNT + 1
-const FORMAT_VERSION = 2
+const FORMAT_VERSION = 3
+const SECTION_POINTS := 32768
+const REGION_PAGES := 8
 const MAX_BYTES = 134217728 # Aktive Welt samt komprimierten Reisezielen
 var elapsed := 0.0
 var slot_directory := SAVE_DIRECTORY
@@ -127,15 +129,10 @@ func save_game(world, slot: int) -> bool:
 
 
 static func write_slot(path: String, state: Dictionary) -> bool:
-	if not Snapshot.water_index(state, {}):
+	const Ground = preload("res://environment/terrain.gd")
+	if not Ground.Pages.valid(state.get("terrain"),Ground.MaterialType.size()) or not Snapshot.water_index(state, {}):
 		return false
 	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
-		return false
-	var raw := var_to_bytes(state)
-	if raw.size() > MAX_BYTES:
-		return false
-	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	if packed.is_empty() or packed.size() > MAX_BYTES:
 		return false
 	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
@@ -143,11 +140,9 @@ static func write_slot(path: String, state: Dictionary) -> bool:
 		return false
 	file.store_32(WORLD_MAGIC)
 	file.store_32(FORMAT_VERSION)
-	file.store_32(raw.size())
-	file.store_buffer(digest(packed))
-	file.store_buffer(packed)
+	var ok := write_sections(file,state)
 	file.flush()
-	var ok := file.get_error() == OK and file.get_length() == packed.size() + 44
+	ok = ok and file.get_error() == OK and file.get_position() == file.get_length() and file.get_length() <= MAX_BYTES
 	file.close()
 	var dir := DirAccess.open(path.get_base_dir())
 	if ok and dir != null and backup_previous(dir, path):
@@ -180,11 +175,103 @@ static func backup_previous(dir: DirAccess, path: String) -> bool:
 	return true
 
 
+# Jede Region enthält höchstens 8x8 Terrainseiten. Die Wasserreihenfolge
+# bleibt erhalten, damit nach dem Laden dieselben Pixel zuerst fließen.
+static func write_sections(file: FileAccess,state: Dictionary) -> bool:
+	var header := state.duplicate()
+	header.terrain = state.terrain.duplicate()
+	header.terrain.blocks = {}
+	header.water = []
+	header.active = []
+	var regions := {}
+	for key: Vector2i in state.terrain.blocks:
+		var region := key / REGION_PAGES
+		if not regions.has(region):
+			regions[region] = {}
+		regions[region][key] = state.terrain.blocks[key]
+	var count := 1 + regions.size()
+	for field in ["water","active"]:
+		count += ceili(state[field].size()/float(SECTION_POINTS))
+	file.store_32(count)
+	var remaining := MAX_BYTES
+	var index := 0
+	for field in ["header","blocks","water","active"]:
+		var size: int = 1 if field == "header" else (regions.size() if field == "blocks" else ceili(state[field].size()/float(SECTION_POINTS)))
+		var keys := regions.keys() if field == "blocks" else []
+		for i in size:
+			var part
+			if field == "header":
+				part = header
+			elif field == "blocks":
+				part = regions[keys[i]]
+			else:
+				part = state[field].slice(i*SECTION_POINTS,(i+1)*SECTION_POINTS)
+			var raw := var_to_bytes([index,count,field,part])
+			remaining -= raw.size()
+			if remaining < 0:
+				return false
+			var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
+			if packed.is_empty():
+				return false
+			file.store_32(raw.size())
+			file.store_32(packed.size())
+			file.store_buffer(digest(packed))
+			file.store_buffer(packed)
+			if file.get_error() != OK:
+				return false
+			index += 1
+	return index == count
+
+static func read_sections(file: FileAccess) -> Dictionary:
+	var count := file.get_32()
+	if count < 1 or count > 4096:
+		return {}
+	var state := {}
+	var remaining := MAX_BYTES
+	for index in count:
+		if file.get_length()-file.get_position() < 40:
+			return {}
+		var size := file.get_32()
+		var length := file.get_32()
+		var checksum := file.get_buffer(32)
+		if size < 1 or size > remaining or length < 1 or length > file.get_length()-file.get_position():
+			return {}
+		remaining -= size
+		var packed := file.get_buffer(length)
+		if checksum != digest(packed):
+			return {}
+		var raw := packed.decompress(size,FileAccess.COMPRESSION_ZSTD)
+		if raw.size() != size:
+			return {}
+		var part = bytes_to_var(raw)
+		if not part is Array or part.size() != 4 or part[0] != index or part[1] != count:
+			return {}
+		var data = part[3]
+		if index == 0:
+			if part[2] != "header" or not data is Dictionary or not data.get("terrain") is Dictionary or not data.terrain.get("blocks") is Dictionary or not data.get("water") is Array or not data.get("active") is Array:
+				return {}
+			state = data
+		elif part[2] == "blocks" and data is Dictionary:
+			var before: int = state.terrain.blocks.size()
+			state.terrain.blocks.merge(data)
+			if state.terrain.blocks.size() != before+data.size():
+				return {}
+		elif part[2] in ["water","active"] and data is Array and data.size() <= SECTION_POINTS:
+			state[part[2]].append_array(data)
+		else:
+			return {}
+	return state if file.get_position() == file.get_length() else {}
+
 static func read_slot(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() <= 44 or file.get_length() > MAX_BYTES + 44:
 		return {}
-	if file.get_32() != WORLD_MAGIC or file.get_32() != FORMAT_VERSION:
+	if file.get_32() != WORLD_MAGIC:
+		return {}
+	var version := file.get_32()
+	if version == FORMAT_VERSION:
+		return read_sections(file)
+	if version != 2:
 		return {}
 	var size := file.get_32()
 	if size <= 0 or size > MAX_BYTES:

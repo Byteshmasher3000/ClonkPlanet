@@ -40,6 +40,7 @@ var loose := {}
 var ice := {}
 const Ground = preload("res://environment/terrain.gd").MaterialType
 var flowers: Array[Vector2i] = []
+var flower_index := preload("res://environment/spatial_index.gd").new()
 var animals: Array[Vector2] = []
 var surface := PackedInt32Array()
 var flight_heights := {}
@@ -119,6 +120,13 @@ func _ready():
 
 	update_light()
 
+func simulation_focus() -> Array[Vector2]:
+	var focus: Array[Vector2] = [player.position]
+	var partner = get_node_or_null("../Partner")
+	if is_instance_valid(partner):
+		focus.append(partner.position)
+	return focus
+
 func populate(seed_animals := true):
 	shadow_dirty = true
 	flight_heights.clear()
@@ -165,6 +173,7 @@ func populate(seed_animals := true):
 	if seed_animals:
 		wildlife.seed_world()
 	flowers.clear()
+	flower_index.cells.clear()
 	animals.clear()
 	for x in range(24,terrain.WIDTH-20,13):
 		var y := surface[x]
@@ -178,6 +187,7 @@ func populate(seed_animals := true):
 			chance = 0.9
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:
 			flowers.append(Vector2i(x,y))
+			flower_index.add(Vector2i(x,y))
 	for x in range(290,terrain.WIDTH-100,1426):
 		animals.append(Vector2(x,surface[x]-40))
 	queue_redraw()
@@ -508,6 +518,17 @@ func thaw(p: Vector2i):
 	terrain.set_terrain_material(p.x,p.y,Ground.LUFT)
 	water.add_water(p.x,p.y)
 
+# Begrenzte Stichprobe statt einer Kopie aller Eis- und Uferpixel.
+# Unveränderte Stellen wandern ans Ende, damit alle Regionen drankommen.
+func phase_batch(points: Dictionary, budget: int) -> Array[Vector2i]:
+	var batch: Array[Vector2i] = []
+	var limit := maxi(384,budget)
+	for p in points:
+		batch.append(p)
+		if batch.size() >= limit:
+			break
+	return batch
+
 func phase_changes():
 	var heat_budget := 24
 	for p in thermal_edges.keys():
@@ -526,8 +547,11 @@ func phase_changes():
 	if terrain.profile == Worlds.SNOW and temperature(3200) <= 0:
 		freeze_edges(budget)
 		return
-	for p in ice.keys():
-		if temperature(p.x) > 0:
+	for p in phase_batch(ice,budget):
+		if temperature(p.x) <= 0:
+			ice.erase(p)
+			ice[p] = true
+		else:
 			thaw(p)
 			budget -= 1
 			if budget <= 0:
@@ -537,10 +561,12 @@ func phase_changes():
 func freeze_edges(budget: int):
 	if budget <= 0 or (season() != 3 and temperature(3200) >= 0):
 		return
-	for p in frost_edges.keys():
-		if temperature(p.x) >= 0 or not water.has_water(p.x, p.y) or water.active_pixels.has(p):
+	for p in phase_batch(frost_edges,budget):
+		if not frost_edges.has(p):
 			continue
-		if not water.can_flow_to(p + Vector2i.UP) or occupied(p):
+		if temperature(p.x) >= 0 or not water.has_water(p.x, p.y) or water.active_pixels.has(p) or not water.can_flow_to(p + Vector2i.UP) or occupied(p):
+			frost_edges.erase(p)
+			frost_edges[p] = true
 			continue
 		terrain.set_terrain_material(p.x,p.y,Ground.EIS)
 		budget -= 1
@@ -686,8 +712,8 @@ func draw_surface_details(view: Rect2):
 					continue
 				draw_line(base,base+Vector2.UP*29,Color("#453533"),2)
 				draw_colored_polygon(PackedVector2Array([base+Vector2(0,-29),base+Vector2(20,-24+sin(clock*3)*2),base+Vector2(0,-18)]),Color("#c84048"))
-	for p in flowers:
-		if not view.has_point(p) or surface[p.x] != p.y or water.has_water(p.x,p.y-1):
+	for p: Vector2i in flower_index.query(view):
+		if surface[p.x] != p.y or water.has_water(p.x,p.y-1):
 			continue
 		var cactus: bool = terrain.biome(p.x) == 2
 		var base := Vector2(p)
@@ -947,6 +973,7 @@ func restore(data: Dictionary):
 	caves.chambers = data.get("chambers",{}).duplicate()
 	caves.hint_until = -1
 	caves.fossils = data.get("fossils",{}).duplicate()
+	caves.rebuild_details()
 	caves.reveal_time.clear()
 	forage.picked = data.get("picked",{}).duplicate()
 	caves.collection = data.get("collection",{}).duplicate()

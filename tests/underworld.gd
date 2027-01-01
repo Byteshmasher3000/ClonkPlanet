@@ -15,6 +15,7 @@ func run():
 	var start: Vector2 = player.position
 	for r in t.depths.rooms:
 		var p: Vector2i = r.p
+		assert(t.depths.nearby(Rect2(Vector2(p)-Vector2.ONE,Vector2(2,2))) == [r])
 		counts[r.k] = counts.get(r.k,0)+1
 		var key := Vector3i(p.x/6000,p.y/6144,r.k)
 		by_region[key] = by_region.get(key,0)+1

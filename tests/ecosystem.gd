@@ -19,6 +19,17 @@ func _ready():
 func run():
 	assert(fauna.make_call(fauna.WOLF,false).data.size() == 23040)
 	assert(fauna.make_call(fauna.SHARK,true).data.count(0) < 5600)
+	var focus: Array[Vector2] = [Vector2.ZERO]
+	var distant := Vector2(2200,40)
+	var updates := 0
+	for tick in 5:
+		fauna.movement_tick = tick
+		assert(fauna.movement_due(Vector2.ZERO,Vector2(50,20),focus))
+		updates += int(fauna.movement_due(distant,distant,focus))
+	assert(updates == 1)
+	focus.append(distant)
+	assert(fauna.movement_due(distant,distant,focus))
+	fauna.movement_tick = 0
 	var counts := {}
 	for a in fauna.beasts:
 		if a.kind <= fauna.HEN and a.pos.y < 780:
