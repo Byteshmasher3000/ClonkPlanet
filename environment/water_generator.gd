@@ -63,12 +63,7 @@ func generate_water_world():
 	else:
 		generate_lakes()
 		generate_reservoirs()
-		if terrain.profile == Worlds.MIXED:
-			var start_sea := sea
-			surface_budget = 370000
-			for center in EXTRA_SEAS:
-				create_lake(center,720,68)
-			sea = start_sea
+		generate_outer_lakes()
 	terrain.track_terrain_changes = false
 	if screen:
 		await screen.advance(88, "Höhlenseen füllen")
@@ -101,7 +96,7 @@ func generate_water_world():
 # Seen erzeugen
 func generate_ocean():
 	for x in terrain.WIDTH:
-		var bottom: int = world.find_surface(x)
+		var bottom: int = terrain.materials.surface(x)
 		for y in range(Worlds.SEA_LEVEL,bottom):
 			water.add_water(x,y,false)
 	# Die zusammenhängende Wasserfläche ruht bis zur ersten Änderung.
@@ -181,10 +176,25 @@ func valley_center(origin: int, radius: int) -> int:
 			best = x
 	return best
 
+func generate_outer_lakes(output = null):
+	var start_sea := sea
+	var old_rng := rng
+	rng = Worlds.generator(terrain.map_seed,terrain.profile,84)
+	surface_budget = 370000 if output == null else preload("res://environment/water.gd").MAX_WATER_PIXELS
+	for center in EXTRA_SEAS:
+		if terrain.profile == Worlds.MIXED:
+			create_lake(center,720,68,output)
+		else:
+			var x: int = center/6000*6000+1320
+			create_lake(x,90,35,output)
+	sea = start_sea
+	rng = old_rng
+
 func create_lake(
 	center_x: int,
 	half_width: int,
-	depth: int
+	depth: int,
+	output = null
 ):
 
 	var ocean := half_width >= 300
@@ -194,24 +204,24 @@ func create_lake(
 	var right := center_x + half_width
 	var start := left - bank
 	var finish := right + bank
-	var mill: bool = world.test_buildings_on_start and terrain.profile == Worlds.MIXED and center_x < 1200
+	var mill: bool = output == null and world.test_buildings_on_start and terrain.profile == Worlds.MIXED and center_x < 1200
 	if mill:
 		# Preserve the mill foundation and keep the wheel in the water.
 		start = left - 2
-	var water_level := maxi(world.find_surface(left), world.find_surface(right)) + 1
+	var water_level := maxi(terrain.materials.surface(left), terrain.materials.surface(right)) + 1
 	if ocean:
 		water_level = 495 + roundi(6*sin(phase))
 		sea = Rect2i(left, water_level, half_width * 2, depth)
 	elif mill:
-		water_level = world.find_surface(left) + 2
+		water_level = terrain.materials.surface(left) + 2
 	else:
 		# Avoid cutting through the crest of a steep snow ridge.
 		for x in range(left, right + 1):
-			water_level = mini(water_level, world.find_surface(x) + 54)
+			water_level = mini(water_level, terrain.materials.surface(x) + 54)
 	banks.append(Rect2i(start,water_level,finish-start+1,depth))
 	var ground = terrain.MaterialType
 	for x in range(start, finish + 1):
-		var surface: int = world.find_surface(x)
+		var surface: int = terrain.materials.surface(x)
 		var inland := absi(x-center_x) - half_width
 		var beach := water_level - 0.23*inland
 		var bottom: int
@@ -255,10 +265,17 @@ func create_lake(
 				terrain.set_terrain_material(x,y,ground.SCHNEE if y < bottom+thickness else ground.ERDE)
 		if inland < 0:
 			for y in range(water_level, bottom):
+				if output != null:
+					if output.size() >= surface_budget:
+						break
+					output.append(Vector2i(x,y))
+					continue
 				if water.water_pixels.size() >= surface_budget:
 					break
 				water.add_water(x,y,false)
 
+	if output != null:
+		return
 	# Baeume im Seebecken entfernen
 	for tree in get_tree().get_nodes_in_group("trees"):
 
@@ -281,7 +298,7 @@ func generate_reservoirs():
 			terrain.WIDTH - 100
 		)
 
-		var surface = world.find_surface(x)
+		var surface = terrain.materials.surface(x)
 
 		if surface < 0:
 			continue

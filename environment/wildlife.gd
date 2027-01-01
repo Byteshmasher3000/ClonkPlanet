@@ -63,9 +63,7 @@ func seed_world():
 	if world.journey.current in [7,8,9]:
 		return
 	var counts := [0,0,0,0]
-	for x in range(170,ground.WIDTH-50,205):
-		if x >= 6000 and ((x-170)/205)%9 != 0:
-			continue
+	for x in range(170,ground.WIDTH-50,615):
 		var y: int = n.surface[x]
 		if y > 760 or y < 20 or n.water.has_water(x,y-2):
 			continue
@@ -80,7 +78,13 @@ func seed_world():
 		counts[b] += 1
 		spawn(k,Vector2(x,y))
 	var caves := [0,0,0]
-	for p in n.caves.plants:
+	var floors: Array = n.caves.plants.keys()
+	for i in floors.size():
+		if caves == [4,4,1]:
+			break
+		var j := rng.randi_range(i,floors.size()-1)
+		var p: Vector2i = floors[j]
+		floors[j] = floors[i]
 		var region: int = n.caves.region_at(p.x,p.y)
 		var type := 0 if region == 0 else (1 if caves[1] < 4 else 2)
 		if caves[type] < [4,4,1][type] and rng.randf() < 0.24:
@@ -89,12 +93,25 @@ func seed_world():
 	for i in 2:
 		for attempt in 50:
 			var p := Vector2i(rng.randi_range(100,ground.WIDTH-100),rng.randi_range(1600,ground.HEIGHT-150))
-			if ground.get_terrain_material(p.x,p.y) in [M.ERDE,M.STEIN]:
+			if ground.get_terrain_material(p.x,p.y) not in [M.ERDE,M.STEIN]:
+				continue
+			# Der erste Grabungsschritt muss in beiden Richtungen frei von Erz sein.
+			var clear := true
+			for dx in [-4,4]:
+				for dy in range(-2,3):
+					if ground.get_terrain_material(p.x+dx,p.y+dy) not in [M.ERDE,M.STEIN,M.LUFT]:
+						clear = false
+			if clear:
 				spawn(WORM,p)
 				break
 	var fish := 0
 	var sharks := 0
-	for x in range(30,ground.WIDTH-20,89):
+	# Die vier Kartenviertel abwechselnd prüfen, bevor das Fischlimit greift.
+	var span: int = ground.WIDTH/4
+	for i in range(ceili(span/89.0)*4):
+		var x := 30+(i%4)*span+(i/4)*89
+		if x >= ground.WIDTH-20:
+			continue
 		if not n.surface_water.has(x):
 			continue
 		var y: int = n.surface_water[x].keys().min()

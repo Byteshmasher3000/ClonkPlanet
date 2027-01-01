@@ -171,7 +171,8 @@ func populate():
 			continue
 		var chance := 0.21
 		if terrain.profile == Worlds.MIXED:
-			chance += 0.72*(smoothstep(890,1110,x)*(1-smoothstep(2080,2320,x)) + smoothstep(4160,4400,x)*(1-smoothstep(5030,5270,x)))
+			var local_x := x%6000
+			chance += 0.72*(smoothstep(890,1110,local_x)*(1-smoothstep(2080,2320,local_x)) + smoothstep(4160,4400,local_x)*(1-smoothstep(5030,5270,local_x)))
 		elif terrain.biome(x) == 1:
 			chance = 0.9
 		if hash(Vector2i(x,terrain.map_seed))%100 < chance*100 or x < 200:

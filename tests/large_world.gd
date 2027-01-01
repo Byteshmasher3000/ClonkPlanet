@@ -22,6 +22,24 @@ func run():
 	assert(t.WIDTH == 24000 and t.HEIGHT == 12288)
 	assert(not t.sprites.is_empty() and t.sprites.size() < 200)
 	var pages = t.materials
+	var caves = $"../Nature".caves
+	var wildlife = $"../Nature".wildlife
+	assert(wildlife.wild_count() <= wildlife.WILD_LIMIT)
+	assert(wildlife.beasts.any(func(a): return a.kind == wildlife.FISH and a.pos.x > 18000))
+	for section in 4:
+		assert(caves.plants.keys().any(func(p): return p.x/6000 == section and p.y > 6144))
+		assert(caves.vaults.values().any(func(p): return p.x/6000 == section and p.y > 6144))
+		assert(get_tree().get_nodes_in_group("trees").any(func(tree): return tree.position.x >= section*6000 and tree.position.x < (section+1)*6000))
+		if section > 0:
+			var coal := false
+			for x in range(section*6000,(section+1)*6000,10):
+				for y in range(100,185,5):
+					if pages.read(x,t.surface_height(x)+y) == t.MaterialType.KOHLE:
+						coal = true
+			assert(coal)
+	for x in range(6100,23999,61):
+		for y in range(896,12200,271):
+			assert(pages.sample(x,y) == pages.read(x,y))
 	var first = pages.snapshot()
 	var target := Vector2i(23999,12287)
 	var sentinel := Vector2i(12800,11520)

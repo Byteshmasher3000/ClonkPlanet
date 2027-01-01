@@ -62,7 +62,8 @@ func _ready():
 					gems += 1
 		print("Seed ",value," gems ",gems," vaults ",sites.size()," iron pixels ",terrain.materials.count(Terrain.MaterialType.EISEN))
 		assert(gems > 150 and gems < 300)
-		assert(sites.size() >= 5 and sites.size() <= 10)
+		assert(sites.size() >= 20 and sites.size() <= 51)
+		assert(sites.values().any(func(p): return p.x > 18000 and p.y > 6144))
 		assert(sites == Treasure.sites(terrain))
 		var contacts := seams(terrain)
 		print("Contacts ",contacts.size())

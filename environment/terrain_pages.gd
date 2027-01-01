@@ -36,22 +36,12 @@ func natural(key: Vector2i) -> PackedByteArray:
 	if key.x < 47 and key.y < 48:
 		return data
 	var code := hash(Vector3i(key.x,key.y,seed_id))
-	var depth := key.y*SIDE
-	if code%3 == 0:
-		var ore: int = [3,6,14,15,16][(code>>5)%5]
-		if depth >= 1152:
-			ore = [3,7,12,16,18][(code>>5)%5]
-		if depth >= 1920:
-			ore = [3,4,11,13,17,18,20][(code>>5)%7]
-		if depth >= 3328:
-			ore = [3,4,11,13,17,19,20][(code>>5)%7]
-		var cx := 36+(code>>8)%56
-		var cy := 34+(code>>16)%60
-		for dx in range(-31,32):
-			var radius := 3+roundi(10.0*(1.0-dx*dx/961.0))
-			var mid := cy+roundi(dx*sin(code)*0.45)
-			for y in range(mid-radius,mid+radius):
-				data[y*SIDE+cx+dx] = ore
+	if code%3 != 1:
+		var ore := ore_type(key.y,code)
+		for x in SIDE:
+			var span := vein(code,x)
+			for y in range(span.x,span.y):
+				data[y*SIDE+x] = ore
 	var band := key.y/4
 	var oy := key.y*SIDE
 	for x in SIDE:
@@ -65,6 +55,25 @@ func natural(key: Vector2i) -> PackedByteArray:
 		for x in range(maxi(0,center-10),mini(SIDE,center+10)):
 			data[y*SIDE+x] = 0
 	return data
+
+
+func ore_type(row: int, code: int) -> int:
+	var ores := [3,6,14,15,16]
+	if row >= 26:
+		ores = [3,4,11,13,17,19,20]
+	elif row >= 15:
+		ores = [3,4,11,13,17,18,20]
+	elif row >= 9:
+		ores = [3,7,12,16,18]
+	return ores[(code>>5)%ores.size()]
+
+func vein(code: int,x: int) -> Vector2i:
+	var dx := x-36-(code>>8)%56
+	if absi(dx)>31:
+		return Vector2i.ZERO
+	var radius := 3+roundi(10.0*(1.0-dx*dx/961.0))
+	var mid := 34+(code>>16)%60+roundi(dx*sin(code)*0.45)
+	return Vector2i(mid-radius,mid+radius)
 
 func gallery(x: int,band: int) -> Vector2i:
 	var code := hash(Vector2i(seed_id,band))
@@ -202,6 +211,12 @@ func sample(x: int,y: int) -> int:
 		var tunnel := gallery(x,y/512)
 		var dx := x-fissure(y,x/2048)
 		value = 0 if (y >= tunnel.x and y < tunnel.y) or (dx >= -10 and dx < 10) else 1
+		if value == 1:
+			var code := hash(Vector3i(key.x,key.y,seed_id))
+			if code%3 != 1:
+				var span := vein(code,x&127)
+				if (y&127) >= span.x and (y&127) < span.y:
+					value = ore_type(key.y,code)
 	cells[index] = value
 	return value
 

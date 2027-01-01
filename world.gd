@@ -197,13 +197,15 @@ func place_test_object(object: Node2D, x: int, half_width: int):
 	object.position = to_local(terrain.to_global(Vector2(x, y)))
 	add_child(object)
 
-func generate_trees():
+func generate_trees(first := 0):
 	var trees := Worlds.generator(terrain.map_seed,terrain.profile,3)
-	spawn_tree(65)
-	spawn_tree(525)
+	if first == 0:
+		spawn_tree(65)
+		spawn_tree(525)
+	var sites := population.occupied_sites() if first > 0 else PackedFloat32Array()
 	var x := 1820 if test_buildings_on_start and terrain.profile == Worlds.MIXED else 700
 	while x < terrain.WIDTH - 50:
-		if terrain.biome(x) != 2 and (terrain.profile != Worlds.OCEAN or find_surface(x) < Worlds.SEA_LEVEL) and terrain.get_terrain_material(x,find_surface(x)) != terrain.MaterialType.ZIEGEL:
+		if x >= first and (first == 0 or (population.clear_site(x,70,sites) and find_surface(x) == terrain.surface_height(x) and not $Water.has_water(x,find_surface(x)-1))) and terrain.biome(x) != 2 and (terrain.profile != Worlds.OCEAN or find_surface(x) < Worlds.SEA_LEVEL) and terrain.get_terrain_material(x,find_surface(x)) != terrain.MaterialType.ZIEGEL:
 			spawn_tree(x)
 		x += trees.randi_range(44, 80) if terrain.biome(x) == 1 else trees.randi_range(85, 145)
 

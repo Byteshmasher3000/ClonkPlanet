@@ -108,6 +108,22 @@ func seed_plants(data):
 			var height := 7+value%16 if region == 0 else 18
 			if region in [0,1] and (value%3 == 0) == (region == 0) and data.read(x,y-height) == 0 and not nature.water.has_water(x,y-3):
 				plants[Vector2i(x,y)] = true
+	seed_outer_plants(data)
+
+func seed_outer_plants(data):
+	# Direkt an möglichen Höhlenböden suchen, ohne die ganze Karte zu laden.
+	for col in ceili(terrain.WIDTH/21.0):
+		var x := col*21 + hash(Vector2i(col,terrain.map_seed))%10
+		if x >= terrain.WIDTH:
+			continue
+		for band in range(12 if x < 6016 else 2,terrain.HEIGHT/512):
+			var y: int = data.gallery(x,band).y
+			var region := region_at(x,y)
+			var value := hash(Vector3i(x,y,terrain.map_seed))
+			if region not in [0,1] or (value%3 == 0) != (region == 0):
+				continue
+			if data.sample(x,y) != 0 and data.sample(x,y-1) == 0 and data.sample(x,y-18) == 0 and not nature.water.has_water(x,y-3):
+				plants[Vector2i(x,y)] = true
 
 func seed_legacy_plants():
 	# For older saves reconstruct natural galleries, excluding player-cut tunnels.

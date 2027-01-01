@@ -36,7 +36,7 @@ func run():
 		for tree in get_tree().get_nodes_in_group("trees"):
 			assert(tree.is_spruce() == (t.biome(int(tree.position.x)) == 3))
 		var banks = world.get_node("WaterGenerator").banks
-		assert(banks.size() == (0 if id == Worlds.OCEAN else (2 if id in [Worlds.DESERT,Worlds.WEST] else (9 if id == Worlds.MIXED else 6))))
+		assert(banks.size() == (0 if id == Worlds.OCEAN else (5 if id in [Worlds.DESERT,Worlds.WEST] else 9)))
 		for bank in banks:
 			var water = world.get_node("Water")
 			var x: int = bank.get_center().x

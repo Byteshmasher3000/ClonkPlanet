@@ -24,26 +24,31 @@ static func sites(terrain) -> Dictionary:
 	var rng := Worlds.generator(terrain.map_seed,terrain.profile,17)
 	var result := {}
 	var data = terrain.materials
-	for row in range(2,7):
-		var remaining := rng.randi_range(1,2)
-		var columns := range(12)
-		while remaining > 0 and not columns.is_empty():
-			var col: int = columns.pop_at(rng.randi_range(0,columns.size()-1))
-			var cell := Vector2i(col,row)
-			for attempt in 24:
-				var center := cell*CELL+Vector2i(rng.randi_range(84,416),rng.randi_range(96,510))
-				var clear := true
-				for y in range(center.y-26,center.y+27):
-					for x in range(center.x-43,center.x+44):
-						if data.read(x,y) != terrain.MaterialType.ERDE:
-							clear = false
+	for section in range(terrain.WIDTH/6000):
+		for row in range(2,terrain.HEIGHT/CELL.y):
+			if section == 0 and row >= 7 and row < 10:
+				continue
+			if row >= 7 and row%2 != section%2:
+				continue
+			var remaining := rng.randi_range(1,2) if section == 0 and row < 7 else 1
+			var columns := range(section*12,section*12+12)
+			while remaining > 0 and not columns.is_empty():
+				var col: int = columns.pop_at(rng.randi_range(0,columns.size()-1))
+				var cell := Vector2i(col,row)
+				for attempt in 24:
+					var center := cell*CELL+Vector2i(rng.randi_range(84,416),rng.randi_range(96,510))
+					var clear := true
+					for y in range(center.y-26,center.y+27):
+						for x in range(center.x-43,center.x+44):
+							if data.read(x,y) != terrain.MaterialType.ERDE:
+								clear = false
+								break
+						if not clear:
 							break
-					if not clear:
+					if clear:
+						result[cell] = center
+						remaining -= 1
 						break
-				if clear:
-					result[cell] = center
-					remaining -= 1
-					break
 	return result
 
 static func carve(terrain, center: Vector2i):

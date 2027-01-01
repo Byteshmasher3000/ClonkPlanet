@@ -90,9 +90,15 @@ func generate():
 	var rng := Worlds.generator(world.terrain.map_seed,world.terrain.profile,70)
 	next_visit = nature.clock+rng.randf_range(70,115)
 	visit = 0
+	generate_villages(rng)
+	seed_trader_and_animals(rng)
+
+func generate_villages(rng: RandomNumberGenerator, first := 0):
 	var sites := occupied_sites()
 	var trees := get_tree().get_nodes_in_group("trees")
-	for region in range(ceili(world.terrain.WIDTH/6000.0)):
+	for region in range(first,ceili(world.terrain.WIDTH/6000.0)):
+		if villages.any(func(v): return v.x/6000 == region):
+			continue
 		var zone := region%4
 		var best := INF
 		var center := -1
@@ -106,6 +112,8 @@ func generate():
 		villages.append(Vector2i(center,zone))
 		spawn(Walker.VILLAGER,center,zone*2+rng.randi_range(0,1))
 	build_houses()
+
+func seed_trader_and_animals(rng: RandomNumberGenerator):
 	# A trader also covers the starting area, including small starting islands.
 	for x in range(120,50,-1):
 		if dry(x):
@@ -186,7 +194,7 @@ func snapshot() -> Dictionary:
 func valid(data) -> bool:
 	if not data is Dictionary or not data.get("villages") is Array or not data.get("people") is Array:
 		return false
-	if data.villages.size()>4 or data.people.size()>64 or not data.get("visit") is int or data.visit<0:
+	if data.villages.size()>7 or data.people.size()>64 or not data.get("visit") is int or data.visit<0:
 		return false
 	if not data.get("next") is float or not is_finite(data.next) or data.next<0:
 		return false

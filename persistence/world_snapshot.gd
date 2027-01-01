@@ -90,6 +90,7 @@ static func capture(world, live := false) -> Dictionary:
 		"combat": world.combat.snapshot(),
 		"market": world.market.snapshot(),
 		"population": world.population.snapshot(),
+		"outer_regions": true,
 		"legacy_bottom": world.get_node("Terrain").depths.legacy_bottom,
 		"dimensions": Vector2i(world.get_node("Terrain").WIDTH,world.get_node("Terrain").HEIGHT),
 		"profile": world.get_node("Terrain").profile,
@@ -444,12 +445,16 @@ static func expand_legacy(state: Dictionary,destination := -1) -> bool:
 		caves.terrain = extra
 		caves.rng = Worlds.generator(extra.map_seed,extra.profile,2)
 		caves.generate_caves()
+		if extra.profile != Worlds.OCEAN and state.get("nature") is Dictionary and state.nature.get("banks",[]) is Array:
+			caves.generate_outer_lakes(state.water)
+			state.nature.banks = state.nature.get("banks",[])+caves.banks
 		caves.free()
 		if extra.profile == Worlds.OCEAN:
 			for x in range(old_size.x,extra.WIDTH):
 				for y in range(Worlds.SEA_LEVEL,extra.surface_height(x)):
 					state.water.append(Vector2i(x,y))
 	extra.materials.overlay(state.terrain,old_size)
+	state.erase("outer_regions")
 	state.terrain = extra.materials.snapshot()
 	if old_size.y != 6144:
 		state.legacy_bottom = old_size.y
@@ -483,6 +488,24 @@ static func configure_terrain(terrain,state: Dictionary):
 	terrain.configure_map()
 	terrain.materials.reset(terrain.map_seed,state.terrain.blocks)
 	terrain.rebuild_palette()
+
+static func restore_outer_regions(world):
+	var terrain = world.terrain
+	var nature = world.get_node("Nature")
+	var caves = nature.caves
+	caves.seed_outer_plants(terrain.materials)
+	nature.forage.rebuild(caves)
+	var sites: Dictionary = caves.Treasure.sites(terrain)
+	for cell in sites:
+		if caves.vaults.size()+caves.chambers.size() >= 60:
+			break
+		var point: Vector2i = sites[cell]
+		if (point.x >= 6000 or point.y >= 6144) and not caves.chambers.has(point):
+			caves.vaults.get_or_add(cell,point)
+	var trees = world.get_tree().get_nodes_in_group("trees")
+	if not trees.any(func(tree): return not tree.is_queued_for_deletion() and tree.position.x >= 6000):
+		world.generate_trees(6000)
+	world.population.generate_villages(Worlds.generator(terrain.map_seed,terrain.profile,70),1)
 
 static func restore_contents(world,state: Dictionary) -> bool:
 	var terrain = world.get_node("Terrain")
@@ -552,6 +575,8 @@ static func restore_contents(world,state: Dictionary) -> bool:
 		if power.consumers.has(node):
 			power.set_demand(node, record.demand)
 	world.population.restore(state.get("population",{}))
+	if not state.get("outer_regions",false) and world.journey.current == 0:
+		restore_outer_regions(world)
 	var inventory = state.get("inventory", [state.carried, -1, -1])
 	for i in inventory.size():
 		if inventory[i] >= 0:

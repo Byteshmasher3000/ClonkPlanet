@@ -61,7 +61,22 @@ func intersects(area: Rect2i) -> bool:
 			return true
 	return false
 
+func outer_veins(t):
+	var m = t.MaterialType
+	var ores := [m.KOHLE,m.STEIN,m.LEHM,m.KALKSTEIN]
+	var rng := Worlds.generator(t.map_seed,t.profile,83)
+	for start in range(6020,t.WIDTH-180,150):
+		var x := start+rng.randi_range(0,35)
+		var length := rng.randi_range(74,138)
+		var depth := rng.randi_range(106,164)
+		var ore: int = ores[rng.randi_range(0,ores.size()-1)]
+		for dx in length:
+			var mid: int = t.surface_height(x+dx)+depth+roundi(7*sin(dx*0.075))
+			var radius := 2+roundi(11*sin(PI*dx/length))
+			t.materials.column(x+dx,mid-radius,mid+radius,ore,true)
+
 func veins(t):
+	outer_veins(t)
 	var m = t.MaterialType
 	var rng := Worlds.generator(t.map_seed,t.profile,82)
 	var bands := [[m.LEHM,m.SAND],[m.KALKSTEIN,m.KOHLE],[m.EISEN,m.KUPFER],[m.STEIN,m.SILBER],[m.GOLD,m.BAUXIT],[m.STEIN,m.DIAMANT],[m.STEIN,m.SCHWEFEL]]

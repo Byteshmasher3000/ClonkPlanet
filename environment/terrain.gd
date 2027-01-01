@@ -152,6 +152,10 @@ func configure_map():
 	if profile in [Worlds.KNIGHTS,Worlds.WEST]:
 		for x in (Worlds.KEEPS if profile == Worlds.KNIGHTS else Worlds.MINES):
 			landmarks.append(x + (layout.randi_range(-42,42) if map_seed >= 0 else 0))
+		var original := landmarks.duplicate()
+		for offset in range(6000,WIDTH,6000):
+			for x in original:
+				landmarks.append(offset+x)
 	# Das ursprüngliche Felsprofil bleibt auch beim Graben unverändert.
 	base_heights.resize(WIDTH)
 	for x in WIDTH:
