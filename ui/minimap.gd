@@ -12,7 +12,11 @@ var picture := Image.create_empty(RESOLUTION.x, RESOLUTION.y, false, Image.FORMA
 var map_texture := ImageTexture.create_from_image(picture)
 var refresh_in := 0.0
 var has_map := false
-var next_row := 0
+var dirty := {}
+var liquid_cells := {}
+var sparse_water := {}
+const Pages = preload("res://environment/terrain_pages.gd")
+const STRIDE := Vector2i(Pages.WIDTH,Pages.HEIGHT) / RESOLUTION
 var sample_water := false
 var enabled := true
 var show_buildings := true
@@ -24,6 +28,10 @@ var show_buildings := true
 
 func _ready():
 	name = "Minimap"
+	terrain.pixel_changed.connect(mark_terrain)
+	water.wet_changed.connect(mark_water)
+	nature.fluid_changed.connect(mark_liquid)
+	nature.map_reset.connect(reset_map)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Klick · Weltkarte öffnen\nRechtsklick · Gebäude ein-/ausblenden\nGrün · Lager     Gold · Produktion     Weiß · andere Gebäude"
@@ -53,36 +61,87 @@ func map_point(point: Vector2) -> Vector2:
 	var uv := point / Vector2(terrain.WIDTH, terrain.HEIGHT)
 	return size * (Vector2(0.5, 0.5) + (uv - Vector2(0.5, 0.5)) * MAP_SCALE)
 
-# Das Journal benötigt die ganze Karte sofort. Im Spiel werden die 30.000
-# Messpunkte verteilt und erst als fertiges Bild an die GPU übertragen.
-func refresh(rows := RESOLUTION.y):
-	if rows == RESOLUTION.y:
-		next_row = 0
-	if next_row == 0:
-		sample_water = water.water_pixels.size() > RESOLUTION.x * RESOLUTION.y
-	var end_row := mini(next_row + rows, RESOLUTION.y)
-	var data = terrain.materials
-	var stride := Vector2i(terrain.WIDTH, terrain.HEIGHT) / RESOLUTION
-	for y in range(next_row, end_row):
-		var depth := y*stride.y
-		for x in RESOLUTION.x:
-			var material: int = data.sample(x*stride.x,y*stride.y)
-			if material == Ground.ERDE and depth >= 2048:
-				picture.set_pixel(x,y,terrain.material_base_color(material,x*stride.x,depth).lightened(0.12) if depth >= 5248 else terrain.material_base_color(material,x*stride.x,depth))
-			elif sample_water and material == Ground.LUFT and water.has_water(x*stride.x, y*stride.y):
-				picture.set_pixel(x, y, Color("#369ee9"))
-			else:
-				picture.set_pixel(x, y, COLORS.get(material, Color("#554338")))
-	next_row = end_row % RESOLUTION.y
-	if next_row != 0:
+# Der Geländewert wird wie bisher am Rasterpunkt abgetastet.
+# Kleine Wasserbestände und Lava/Öl belegen dagegen die ganze Kartenkachel.
+func reset_map():
+	has_map = false
+	refresh_in = 0.0
+	dirty.clear()
+	liquid_cells.clear()
+	sparse_water.clear()
+
+func mark_terrain(p: Vector2i, _kind: int):
+	if has_map and p.x%STRIDE.x == 0 and p.y%STRIDE.y == 0:
+		dirty[p/STRIDE] = true
+
+func mark_water(p: Vector2i, wet: bool):
+	if not has_map:
 		return
-	if not sample_water:
-		for p in water.water_pixels:
-			picture.set_pixelv(p / stride, Color("#369ee9"))
-	for p in nature.fluids:
-		picture.set_pixelv(p / stride, Color("#ff6536") if nature.fluids[p] == nature.LAVA else Color("#211935"))
+	if sample_water:
+		if p.x%STRIDE.x == 0 and p.y%STRIDE.y == 0:
+			dirty[p/STRIDE] = true
+	else:
+		var cell := p/STRIDE
+		sparse_water[cell] = sparse_water.get(cell,0)+(1 if wet else -1)
+		if sparse_water[cell] <= 0:
+			sparse_water.erase(cell)
+		dirty[cell] = true
+
+func mark_liquid(p: Vector2i, kind: int):
+	if not has_map:
+		return
+	var cell := p/STRIDE
+	if kind == 0:
+		if liquid_cells.has(cell):
+			liquid_cells[cell].erase(p)
+			if liquid_cells[cell].is_empty():
+				liquid_cells.erase(cell)
+	else:
+		if not liquid_cells.has(cell):
+			liquid_cells[cell] = {}
+		liquid_cells[cell][p] = kind
+	dirty[cell] = true
+
+func paint_cell(cell: Vector2i):
+	var p := cell*STRIDE
+	var material: int = terrain.materials.sample(p.x,p.y)
+	var color: Color = COLORS.get(material,Color("#554338"))
+	if liquid_cells.has(cell):
+		var group: Dictionary = liquid_cells[cell]
+		color = Color("#ff6536") if group[group.keys().back()] == nature.LAVA else Color("#211935")
+	elif sparse_water.has(cell) or (sample_water and material == Ground.LUFT and water.has_water(p.x,p.y)):
+		color = Color("#369ee9")
+	elif material == Ground.ERDE and p.y >= 2048:
+		color = terrain.material_base_color(material,p.x,p.y)
+		if p.y >= 5248:
+			color = color.lightened(0.12)
+	picture.set_pixelv(cell,color)
+
+func refresh(limit := 0):
+	var dense: bool = water.water_pixels.size() > RESOLUTION.x*RESOLUTION.y
+	if not has_map or dense != sample_water:
+		reset_map()
+		sample_water = dense
+		has_map = true
+		if not dense:
+			for p in water.water_pixels:
+				mark_water(p,true)
+		for p in nature.fluids:
+			mark_liquid(p,nature.fluids[p])
+		for y in RESOLUTION.y:
+			for x in RESOLUTION.x:
+				paint_cell(Vector2i(x,y))
+		dirty.clear()
+	elif dirty.is_empty():
+		return
+	else:
+		var batch := dirty.keys()
+		if limit > 0 and batch.size() > limit:
+			batch.resize(limit)
+		for cell in batch:
+			paint_cell(cell)
+			dirty.erase(cell)
 	map_texture.update(picture)
-	has_map = true
 
 var target_zoom := 0.0
 var redraw_in := 0.0
@@ -113,10 +172,9 @@ func _process(delta):
 	if not visible:
 		return
 	refresh_in -= delta
-	if refresh_in <= 0 or next_row > 0:
-		if next_row == 0:
-			refresh_in = 1.0
-		refresh(5 if has_map else RESOLUTION.y)
+	if refresh_in <= 0:
+		refresh(512)
+		refresh_in = 0.25 if dirty.is_empty() else 0.05
 	redraw_in -= delta
 	if redraw_in <= 0.0 or target_zoom > 0.0:
 		redraw_in = 1.0/20.0

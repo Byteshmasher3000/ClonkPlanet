@@ -36,7 +36,8 @@ var chunk_images: Dictionary = {}
 var chunk_textures: Dictionary = {}
 var sprites := {}
 var window := Rect2i()
-var water_tick := 0
+var sleeping := {}
+var last_focus := []
 var dirty_chunks: Dictionary = {}
 
 var work_batch := []
@@ -62,8 +63,7 @@ func _physics_process(delta):
 	if simulation_timer >= SIMULATION_INTERVAL:
 		simulation_timer = 0.0
 
-		if not active_pixels.is_empty():
-			water_tick += 1
+		if not active_pixels.is_empty() or not sleeping.is_empty():
 			simulate_water(nature.simulation_focus())
 
 	# Auch beim Bauen oder Entfernen von ruhendem Wasser
@@ -86,10 +86,61 @@ func _passable(pos: Vector2i) -> bool:
 	return terrain.is_water_passable(pos.x, pos.y) and not nature.fluids.has(pos)
 
 
+# Schlafende Abschnitte behalten ihre offenen Bewegungen, bis ein Spieler
+# zurückkommt. Die Speicherdatei enthält weiterhin eine gemeinsame Liste.
+func reset_activity():
+	active_pixels.clear()
+	sleeping.clear()
+	last_focus.clear()
+
+func pending_positions() -> Array:
+	var result := active_pixels.keys()
+	for group in sleeping.values():
+		result.append_array(group.keys())
+	return result
+
+func pending(p: Vector2i) -> bool:
+	var key := p/CHUNK_SIZE
+	return active_pixels.has(p) or (sleeping.has(key) and sleeping[key].has(p))
+
+func enqueue(p: Vector2i):
+	var key := p/CHUNK_SIZE
+	if sleeping.has(key):
+		if not active_pixels.has(p):
+			sleeping[key][p] = true
+	else:
+		active_pixels[p] = true
+
+func forget(p: Vector2i):
+	active_pixels.erase(p)
+	var key := p/CHUNK_SIZE
+	if sleeping.has(key):
+		sleeping[key].erase(p)
+		if sleeping[key].is_empty():
+			sleeping.erase(key)
+
+func in_range_of_player(key: Vector2i, centers: Array) -> bool:
+	for center: Vector2i in centers:
+		if key.distance_squared_to(center) <= 64:
+			return true
+	return centers.is_empty()
+
+func wake_nearby(focus: Array[Vector2]):
+	var centers := []
+	for pos in focus:
+		centers.append(Vector2i(pos)/CHUNK_SIZE)
+	if last_focus == centers:
+		return
+	last_focus = centers
+	for key in sleeping.keys():
+		if in_range_of_player(key,centers):
+			active_pixels.merge(sleeping[key])
+			sleeping.erase(key)
+
 # Einen vorhandenen Wasserpixel fuer die Simulation vormerken.
 func activate_water(pos: Vector2i):
 	if water_pixels.has(pos):
-		active_pixels[pos] = true
+		enqueue(pos)
 
 
 # Nur die Nachbarn aktivieren, die in diese Position fliessen koennen.
@@ -102,7 +153,7 @@ func activate_incoming(pos: Vector2i):
 			continue
 		# Auch die neue obere Kante eines Wasserrückens kann abfließen.
 		if offset.y != 0 or water_pixels.has(source + Vector2i.UP) or water_pixels.has(source + Vector2i.DOWN):
-			active_pixels[source] = true
+			enqueue(source)
 
 
 # Reaktion auf Graben, Bauen und andere Terrain-Aenderungen.
@@ -131,7 +182,7 @@ func add_water(x: int, y: int, awake := true) -> bool:
 
 	water_pixels[pos] = true
 	if awake:
-		active_pixels[pos] = true
+		enqueue(pos)
 		activate_water(pos + Vector2i.DOWN)
 	draw_water_pixel(pos, true)
 
@@ -154,7 +205,7 @@ func rainfall(x: int, height: int) -> bool:
 func evaporate():
 	var budget := 2
 	for p in rain.keys():
-		if p.y >= nature.surface[p.x] or active_pixels.has(p):
+		if p.y >= nature.surface[p.x] or pending(p):
 			continue
 		var top: Vector2i = p
 		while water_pixels.has(top+Vector2i.UP):
@@ -178,7 +229,7 @@ func remove_water(x: int, y: int):
 
 	water_pixels.erase(pos)
 	rain.erase(pos)
-	active_pixels.erase(pos)
+	forget(pos)
 	draw_water_pixel(pos, false)
 
 	# Nachbarwasser kann in die freie Position nachruecken.
@@ -190,10 +241,10 @@ func move_water(from: Vector2i, to: Vector2i):
 	if not rain.is_empty() and rain.erase(from):
 		rain[to] = true
 	water_pixels.erase(from)
-	active_pixels.erase(from)
+	forget(from)
 
 	water_pixels[to] = true
-	active_pixels[to] = true
+	enqueue(to)
 	activate_water(to + Vector2i.DOWN)
 
 	draw_water_pixel(from, false)
@@ -307,6 +358,7 @@ func get_flow_target(pos: Vector2i) -> Vector2i:
 
 # Nur aktive Wasserpixel simulieren.
 func simulate_water(focus: Array[Vector2] = []):
+	wake_nearby(focus)
 	if active_pixels.is_empty():
 		return
 
@@ -341,16 +393,12 @@ func simulate_water(focus: Array[Vector2] = []):
 		if not water_pixels.has(pos):
 			continue
 
-		# Entfernte Pixel bleiben in der Warteschlange, auch beim Speichern.
-		if not focus.is_empty() and water_tick % 8 != 0:
-			var nearby := false
-			for center in focus:
-				if center.distance_squared_to(Vector2(pos)) <= 900*900:
-					nearby = true
-					break
-			if not nearby:
-				active_pixels[pos] = true
-				continue
+		var key := pos/CHUNK_SIZE
+		if not in_range_of_player(key,last_focus):
+			if not sleeping.has(key):
+				sleeping[key] = {}
+			sleeping[key][pos] = true
+			continue
 
 		var target := get_flow_target(pos)
 
@@ -601,13 +649,13 @@ func restore_water_positions(positions: Array[Vector2i], wake_all := true) -> bo
 
 	rain.clear()
 	water_pixels = target
-	active_pixels.clear()
+	reset_activity()
 	if wake_all:
 		# Legacy saves have no activity list. Enclosed cells sleep until
 		# a neighbour leaves or terrain changes.
 		for pos in positions:
 			if get_flow_target(pos) != pos:
-				active_pixels[pos] = true
+				enqueue(pos)
 	simulation_timer = 0.0
 	flow_direction = 1
 	update_chunks()

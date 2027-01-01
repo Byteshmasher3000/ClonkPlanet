@@ -293,6 +293,10 @@ func _draw():
 func is_spruce() -> bool:
 	return world.terrain.biome(int(position.x)) == 3
 
+func bird_disc(p: Vector2, radius: float, color: Color):
+	var half_size := Vector2.ONE*radius
+	draw_texture_rect(nature.sky.cloud_disc,Rect2(p-half_size,half_size*2),false,color)
+
 func draw_songbird(angle: float, size: Vector2):
 	if nature.weather or nature.daylight < 0.3 or nature.surface.is_empty():
 		return
@@ -307,10 +311,10 @@ func draw_songbird(angle: float, size: Vector2):
 	var side := 1 if cos(TAU*flight) > 0 else -1
 	draw_set_transform(p,0,Vector2(side,1))
 	draw_line(Vector2(-2,0),Vector2(-6,-1),Color("#28354a"),1.8)
-	draw_circle(Vector2.ZERO,3,Color("#344866"))
-	draw_circle(Vector2(1,1),2,Color("#ffac57"))
-	draw_circle(Vector2(2,-2),2.1,Color("#29334a"))
-	draw_circle(Vector2(2.6,-2.5),0.55,Color.WHITE)
+	bird_disc(Vector2.ZERO,3,Color("#344866"))
+	bird_disc(Vector2(1,1),2,Color("#ffac57"))
+	bird_disc(Vector2(2,-2),2.1,Color("#29334a"))
+	bird_disc(Vector2(2.6,-2.5),0.55,Color.WHITE)
 	draw_colored_polygon([Vector2(4,-2),Vector2(6,-1),Vector2(4,-0.5)],Color("#ffc95c"))
 	var lift := sin(nature.clock*19)*5 if flight > 0 else 0.5
 	draw_colored_polygon([Vector2(0,-1),Vector2(-5,lift),Vector2(-1,1.5)],Color("#7194a6"))

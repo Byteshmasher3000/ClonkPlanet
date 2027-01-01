@@ -1,5 +1,8 @@
 extends Node2D
 
+signal map_reset
+signal fluid_changed(p: Vector2i, kind: int)
+
 const MAX_FLUIDS := 12000
 const LAVA := 1
 const OIL := 2
@@ -13,6 +16,10 @@ var next_bolt := 4.0
 var wildlife := preload("res://environment/wildlife.gd").new()
 var clock := 0.0
 var tick := 0.0
+var sand_batch: Array[Vector2i] = []
+var trees_to_check := []
+var climate_due := false
+const NATURE_BUDGET_US := 1800
 var step := 0
 var fluids := {}
 var moving := {}
@@ -31,6 +38,7 @@ const NEIGHBORS := [
 ]
 var frost_edges := {}
 var thermal_edges := {}
+var new_contacts := {}
 var fluid_chunks := {}
 var fluid_cells := {}
 const FLOW := [Vector2i.DOWN, Vector2i(1,1), Vector2i(-1,1), Vector2i.RIGHT, Vector2i.LEFT]
@@ -78,7 +86,12 @@ var sky := preload("res://environment/sky.gd").new()
 @onready var water = $"../Water"
 @onready var player = $"../Player"
 
+const PlantArt = preload("res://environment/plant_art.gd")
+var plant_art: PlantArt
+
 func _ready():
+	plant_art = PlantArt.new()
+	plant_art.setup(self)
 	z_index = -1
 	wildlife.z_index = 2
 	add_child(wildlife)
@@ -128,6 +141,8 @@ func simulation_focus() -> Array[Vector2]:
 	return focus
 
 func populate(seed_animals := true):
+	map_reset.emit()
+	caves.edges.clear()
 	shadow_dirty = true
 	flight_heights.clear()
 	surface_water.clear()
@@ -143,6 +158,7 @@ func populate(seed_animals := true):
 	fluid_step = step
 	deferred_steps = 0
 	thermal_edges.clear()
+	new_contacts.clear()
 	fluid_chunks.clear()
 	fluid_cells.clear()
 	for cell in fluids:
@@ -154,6 +170,9 @@ func populate(seed_animals := true):
 		for x in terrain.WIDTH:
 			var y: int = terrain.materials.surface(x)
 			surface[x] = y if y >= 0 else terrain.HEIGHT
+	sand_batch.clear()
+	trees_to_check.clear()
+	climate_due = false
 	loose.clear()
 	ice.clear()
 	var ground = terrain.materials
@@ -194,10 +213,12 @@ func populate(seed_animals := true):
 
 # Separate buckets for drawing, without the wake-up margin.
 func erase_fluid(p: Vector2i):
-	fluids.erase(p)
+	if fluids.erase(p):
+		fluid_changed.emit(p,0)
 	moving.erase(p)
 	pending_fluids.erase(p)
 	thermal_edges.erase(p)
+	new_contacts.erase(p)
 	var key := Vector2i(p.x >> 6, p.y >> 6)
 	if fluid_cells.has(key):
 		fluid_cells[key].erase(p)
@@ -205,6 +226,7 @@ func erase_fluid(p: Vector2i):
 			fluid_cells.erase(key)
 
 func register_fluid(p: Vector2i):
+	fluid_changed.emit(p,fluids[p])
 	var key := Vector2i(p.x >> 6, p.y >> 6)
 	if not fluid_cells.has(key):
 		fluid_cells[key] = {}
@@ -274,6 +296,7 @@ func water_changed(p: Vector2i, wet: bool):
 			frost_edges[below] = true
 
 func on_terrain(p: Vector2i, solid: bool):
+	caves.invalidate_edge(p)
 	if Vector2(p).distance_squared_to(shadow_origin) < 160*160:
 		shadow_dirty = true
 	wake_fluids(p)
@@ -283,6 +306,10 @@ func on_terrain(p: Vector2i, solid: bool):
 	if solid:
 		erase_fluid(p)
 		var material: int = terrain.get_terrain_material(p.x,p.y)
+		if material in [Ground.SCHNEE,Ground.EIS]:
+			for d in [Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+				if thermal_edges.has(p+d*2):
+					new_contacts[p+d*2] = true
 		if material == Ground.SAND:
 			loose[p] = true
 		elif material == Ground.EIS:
@@ -443,21 +470,34 @@ func _physics_process(delta):
 	if surface.is_empty():
 		return
 	if tick < 0.12:
-		if not pending_fluids.is_empty():
-			continue_fluids()
+		var deadline := Time.get_ticks_usec()+NATURE_BUDGET_US
+		if climate_due:
+			climate_due = false
+			phase_changes(12)
+		elif not trees_to_check.is_empty():
+			for i in mini(32,trees_to_check.size()):
+				var tree = trees_to_check.pop_back()
+				if is_instance_valid(tree):
+					tree.check_fire(self,water)
+		if not sand_batch.is_empty() and Time.get_ticks_usec() < deadline:
+			move_sand(deadline)
+		if not pending_fluids.is_empty() and Time.get_ticks_usec() < deadline:
+			continue_fluids(deadline-Time.get_ticks_usec())
 		return
 	tick = 0
 	step += 1
 	events.tick()
 	var depth: float = player.position.y - terrain.surface_height(int(player.position.x))
 	GameAudio.set_underground(depth > (114 if GameAudio.underground else 160))
-	settle_sand()
-	if step % 8 == 0:
-		phase_changes()
-		for tree in get_tree().get_nodes_in_group("trees"):
-			tree.check_fire(self,water)
+	# Bewegung, Klima und Brandprüfung auf die folgenden Takte verteilen.
+	events.drop_rubble()
+	if sand_batch.is_empty():
+		prepare_sand()
+	climate_due = true
+	if step % 8 == 0 and trees_to_check.is_empty():
+		trees_to_check = get_tree().get_nodes_in_group("trees")
 	if not pending_fluids.is_empty() or not moving.is_empty():
-		simulate()
+		simulate(NATURE_BUDGET_US)
 	else:
 		deferred_steps = 0
 	if weather and step % 3 == 0 and water.water_pixels.size() < water.MAX_WATER_PIXELS - 1024:
@@ -488,14 +528,23 @@ func occupied(p: Vector2i) -> bool:
 
 func settle_sand():
 	events.drop_rubble()
-	var batch: Array[Vector2i] = []
+	if sand_batch.is_empty():
+		prepare_sand()
+	move_sand()
+
+func prepare_sand():
 	for p in loose:
-		batch.append(p)
-		if batch.size() >= 384:
+		sand_batch.append(p)
+		if sand_batch.size() >= 384:
 			break
-	for p in batch:
+	sand_batch.reverse()
+
+func move_sand(deadline := 0):
+	while not sand_batch.is_empty():
+		if deadline and sand_batch.size()%8 == 0 and Time.get_ticks_usec() >= deadline:
+			break
+		var p: Vector2i = sand_batch.pop_back()
 		loose.erase(p)
-	for p in batch:
 		if events.rubble.has(p):
 			continue
 		if terrain.get_terrain_material(p.x,p.y) != Ground.SAND:
@@ -522,19 +571,27 @@ func thaw(p: Vector2i):
 # Unveränderte Stellen wandern ans Ende, damit alle Regionen drankommen.
 func phase_batch(points: Dictionary, budget: int) -> Array[Vector2i]:
 	var batch: Array[Vector2i] = []
-	var limit := maxi(384,budget)
+	var limit := maxi(budget,mini(384,budget*4))
 	for p in points:
 		batch.append(p)
 		if batch.size() >= limit:
 			break
 	return batch
 
-func phase_changes():
-	var heat_budget := 24
-	for p in thermal_edges.keys():
+func phase_changes(budget := 96):
+	var heat_budget := maxi(1,budget/4)
+	# Frischer Schnee auf Lava reagiert sofort, unabhängig von der Kartengröße.
+	var contacts := phase_batch(new_contacts,budget)
+	for p in phase_batch(thermal_edges,budget):
+		if not new_contacts.has(p):
+			contacts.append(p)
+	for p in contacts:
+		new_contacts.erase(p)
 		if fluids.get(p) != LAVA or fluids.has(p + Vector2i.UP):
 			thermal_edges.erase(p)
 			continue
+		thermal_edges.erase(p)
+		thermal_edges[p] = true
 		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
 			var q: Vector2i = p + d * 2
 			if not terrain.is_solid(p.x+d.x,p.y+d.y) and terrain.get_terrain_material(q.x,q.y) in [Ground.SCHNEE,Ground.EIS]:
@@ -542,7 +599,6 @@ func phase_changes():
 				heat_budget -= 1
 		if heat_budget <= 0:
 			break
-	var budget := 96
 	# A uniformly frozen world cannot thaw any ice through ambient heat.
 	if terrain.profile == Worlds.SNOW and temperature(3200) <= 0:
 		freeze_edges(budget)
@@ -564,7 +620,7 @@ func freeze_edges(budget: int):
 	for p in phase_batch(frost_edges,budget):
 		if not frost_edges.has(p):
 			continue
-		if temperature(p.x) >= 0 or not water.has_water(p.x, p.y) or water.active_pixels.has(p) or not water.can_flow_to(p + Vector2i.UP) or occupied(p):
+		if temperature(p.x) >= 0 or not water.has_water(p.x, p.y) or water.pending(p) or not water.can_flow_to(p + Vector2i.UP) or occupied(p):
 			frost_edges.erase(p)
 			frost_edges[p] = true
 			continue
@@ -689,6 +745,10 @@ func draw_fluid_bucket(bucket: Dictionary, view: Rect2):
 				color = Color("#9485bf") if edge else Color("#302741")
 			draw_rect(Rect2(p,Vector2.ONE),color)
 
+func draw_disc(p: Vector2, radius: float, color: Color):
+	var half_size := Vector2.ONE*radius
+	draw_texture_rect(sky.cloud_disc,Rect2(p-half_size,half_size*2),false,color)
+
 func draw_surface_details(view: Rect2):
 	if view.position.y >= 800:
 		return
@@ -703,7 +763,7 @@ func draw_surface_details(view: Rect2):
 				var foot := base + Vector2(dx,mini(65,roundi(dx*0.52)))
 				draw_rect(Rect2(foot-Vector2(2,34),Vector2(4,34)),Color("#744126"))
 				draw_rect(Rect2(foot-Vector2(12,35),Vector2(24,4)),Color("#b77943"))
-				draw_circle(foot-Vector2(6,27),3,Color("#ffcc58"))
+				draw_disc(foot-Vector2(6,27),3,Color("#ffcc58"))
 	if terrain.profile == Worlds.KNIGHTS:
 		for x in terrain.landmarks:
 			for dx in [-55,55]:
@@ -712,11 +772,15 @@ func draw_surface_details(view: Rect2):
 					continue
 				draw_line(base,base+Vector2.UP*29,Color("#453533"),2)
 				draw_colored_polygon(PackedVector2Array([base+Vector2(0,-29),base+Vector2(20,-24+sin(clock*3)*2),base+Vector2(0,-18)]),Color("#c84048"))
+	var wide := get_canvas_transform().x.length() < 0.9
 	for p: Vector2i in flower_index.query(view):
 		if surface[p.x] != p.y or water.has_water(p.x,p.y-1):
 			continue
 		var cactus: bool = terrain.biome(p.x) == 2
 		var base := Vector2(p)
+		if wide and absf(p.x-player.position.x) > 360:
+			draw_line(base,base+Vector2.UP*(19 if cactus else 6),Color("#4a965c"),4 if cactus else 2)
+			continue
 		if cactus:
 			draw_cactus(base, hash(Vector2i(p.x,terrain.map_seed)))
 			continue
@@ -725,7 +789,7 @@ func draw_surface_details(view: Rect2):
 		var green := Color("#49845a")
 		draw_line(base,tip,green,1)
 		draw_line(base+Vector2(0,-3),base+Vector2(4,-7),green,1)
-		draw_circle(tip,2,[Color("#ffce56"),Color("#ffe6ed"),Color("#f77d74")][p.x%3])
+		draw_disc(tip,2,[Color("#ffce56"),Color("#ffe6ed"),Color("#f77d74")][p.x%3])
 	for a in animals:
 		var bird := int(a.x)%2 == 0
 		if bird:
@@ -746,9 +810,9 @@ func draw_surface_details(view: Rect2):
 			var w := 0.65+absf(sin(clock*10+a.x))*2
 			var tint: Color = [Color("#ffb246"),Color("#7ce4ff"),Color("#ff9bc3")][int(a.x)%3]
 			for side in [-1,1]:
-				draw_circle(pos+Vector2(w*side,-1),w,tint)
-				draw_circle(pos+Vector2(w*side,1.3),w*0.66,tint.darkened(0.18))
-				draw_circle(pos+Vector2(w*side,-1),w*0.36,Color("#fff6c1"))
+				draw_disc(pos+Vector2(w*side,-1),w,tint)
+				draw_disc(pos+Vector2(w*side,1.3),w*0.66,tint.darkened(0.18))
+				draw_disc(pos+Vector2(w*side,-1),w*0.36,Color("#fff6c1"))
 			draw_line(pos-Vector2.DOWN*2,pos+Vector2.DOWN*2,Color("#492c38"),1)
 
 func draw_flock(home: Vector2, view: Rect2):
@@ -766,11 +830,11 @@ func draw_flock(home: Vector2, view: Rect2):
 		var ink := Color("#233248")
 		for side in [-1,1]:
 			draw_colored_polygon([p,p+Vector2(side*3,wing-1),p+Vector2(side*6,wing*0.8),p+Vector2(side*3,wing+0.5),p+Vector2(0,1.3)],ink)
-		draw_circle(p,1.2,ink)
+		draw_disc(p,1.2,ink)
 
 
 func draw_meadow(view: Rect2):
-	var stride := 14 if get_canvas_transform().x.length() < 0.8 else 7
+	var stride := 21 if get_canvas_transform().x.length() < 0.9 else 7
 	var start := maxi(0,floori(view.position.x/stride)*stride)
 	var blades := PackedVector2Array()
 	var colors := PackedColorArray()
@@ -783,7 +847,7 @@ func draw_meadow(view: Rect2):
 		var code := hash(Vector2i(x,terrain.map_seed))
 		var base := Vector2(x,y)
 		var sway := sin(clock*2.1+x*0.09)*0.75 - wind_at(x)*1.6
-		for i in 3:
+		for i in (1 if stride == 21 else 3):
 			var root := base + Vector2(i-1,0)
 			var tip := root + Vector2(sway+i-1,-2-((code>>(i*3))%5))
 			blades.append(root)
@@ -812,7 +876,7 @@ func flight_height(x: int) -> int:
 
 func draw_cactus(base: Vector2, code: int):
 	var height := 20 + code%15
-	var flower: Color = [Color("#ff5262"),Color("#ff963e"),Color("#ff65a4")][(code>>6)%3]
+	var flower := (code>>6)%3
 	draw_set_transform(base,-0.012*wind_at(base.x))
 	draw_rect(Rect2(-8,-1,16,2),Color("#83482770"))
 	for side in [-1,1]:
@@ -821,25 +885,11 @@ func draw_cactus(base: Vector2, code: int):
 		var joint := Vector2(side*8,y)
 		draw_line(Vector2(0,y),joint,Color("#174b41"),6)
 		draw_line(Vector2(0,y-1),joint+Vector2.UP,Color("#5ea75b"),3)
-		cactus_stem(joint+Vector2.DOWN*2,length+3,2)
-	cactus_stem(Vector2.ZERO,height,3)
+		plant_art.stamp(self,plant_art.ARM+length-6,joint+Vector2.DOWN*2,Rect2(-5,-19,10,20))
+	plant_art.stamp(self,plant_art.TRUNK+height-20,Vector2.ZERO,Rect2(-6,-39,12,40))
 	var bloom := Vector2(-1,-height-2)
-	for i in 5:
-		draw_circle(bloom+Vector2.RIGHT.rotated(i*TAU/5)*2,1.8,flower)
-	draw_circle(bloom,1.4,Color("#ffe98c"))
+	plant_art.stamp(self,plant_art.BLOOM+flower,bloom,Rect2(-5,-5,10,10))
 	draw_set_transform(Vector2.ZERO)
-
-func cactus_stem(base: Vector2, height: int, radius: int):
-	var top := base-Vector2(0,height)
-	draw_circle(top,radius+0.5,Color("#174b41"))
-	draw_rect(Rect2(top-Vector2(radius,0),Vector2(radius*2+1,height)),Color("#174b41"))
-	draw_rect(Rect2(top-Vector2(radius-1,1),Vector2(radius*2-1,height)),Color("#418854"))
-	draw_line(top+Vector2(-1,-1),base+Vector2(-1,-1),Color("#9ad46b"),1.4)
-	for j in range(2,height-1,4):
-		var side := 1 if j%8 == 2 else -1
-		var tip := top+Vector2(side*radius,j)
-		draw_line(tip,tip+Vector2(side*1.6,-1.3),Color("#ffebaf"),0.8,true)
-		draw_circle(top+Vector2(1,j),0.55,Color("#f9eb98"))
 
 func draw_splashes(view: Rect2):
 	# Aufprallpunkte bleiben während eines Spritzers an derselben Weltposition.

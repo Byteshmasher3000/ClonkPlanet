@@ -119,38 +119,9 @@ func draw(nature, view: Rect2):
 	for p: Vector2i in sites.query(view):
 		if not roots.has(p) or not open_site(nature,p):
 			continue
-		var base := Vector2(p)
-		var ripe := ready_at(p,nature.clock)
-		var h: int = [3,6,9,12][stage(p,nature.clock)]
-		for i in [-1,0,1]:
-			var tip := base + Vector2(i*5,-h+absi(i)*3)
-			nature.draw_line(base,tip,Color("#376338"),2)
-			nature.draw_circle(tip+Vector2.DOWN*2,2.4,Color("#82ba45"))
-			if not ripe:
-				continue
-			match crop(nature,p):
-				G.ELIXIER:
-					for side in [-1,1]:
-						nature.draw_circle(tip+Vector2(side*2,-2),3,Color("#ce6be7"))
-					nature.draw_circle(tip,2,Color("#ffce60"))
-				G.LEUCHTPILZ:
-					nature.draw_circle(tip,6,Color(0.1,1,0.9,0.24))
-					nature.draw_circle(tip,3,Color("#5fffe3"))
-					nature.draw_circle(tip+Vector2.UP,1,Color.WHITE)
-				G.FROSTBLUME:
-					for j in 6:
-						nature.draw_circle(tip+Vector2.RIGHT.rotated(j*TAU/6)*3,1.7,Color("#88e8ff"))
-					nature.draw_circle(tip,2,Color.WHITE)
-				G.BEEREN:
-					nature.draw_circle(tip,3,Color("#8b2846"))
-					nature.draw_circle(tip-Vector2.ONE,2,Color("#ff6269"))
-				G.GETREIDE:
-					nature.draw_line(tip,tip+Vector2(i,-6),Color("#f9bd40"),3)
-					nature.draw_line(tip,tip+Vector2(-2,-4),Color("#fff08b"),1)
-				G.HEILKRAUT:
-					for side in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-						nature.draw_circle(tip+side*2,1.6,Color("#ecffeb"))
-					nature.draw_circle(tip,1.3,Color("#ffbb47"))
+		var growth := stage(p,nature.clock)
+		var kind := crop(nature,p) if growth == 3 else -1
+		nature.plant_art.plant(nature,Vector2(p),kind,growth)
 
 func valid(data,terrain) -> bool:
 	if not data is Dictionary:

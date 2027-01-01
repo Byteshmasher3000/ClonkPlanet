@@ -23,13 +23,15 @@ func _ready():
 	# Entfernte Tropfen schlafen zeitweise, der zweite Spieler weckt sie sofort.
 	var far := Vector2i(3200,40)
 	assert(water.add_water(far.x,far.y))
-	water.water_tick = 1
 	water.simulate_water([Vector2.ZERO])
-	assert(water.active_pixels.has(far) and water.has_water(far.x,far.y))
+	assert(water.active_pixels.is_empty() and water.pending(far) and water.has_water(far.x,far.y))
 	water.simulate_water([Vector2.ZERO,Vector2(far)])
 	assert(water.has_water(far.x,far.y+1))
-	water.water_tick = 8
-	water.simulate_water([Vector2.ZERO])
+	for i in 16:
+		water.simulate_water([Vector2.ZERO])
+	assert(water.pending_positions() == [far+Vector2i.DOWN])
+	assert(water.has_water(far.x,far.y+1) and water.active_pixels.is_empty())
+	water.simulate_water([Vector2(far)])
 	assert(water.has_water(far.x,far.y+2))
 	water.update_chunks()
 	assert(water.chunk_textures.is_empty())

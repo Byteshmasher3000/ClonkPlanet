@@ -96,7 +96,14 @@ func run():
 	cables.cables.append({"a": wind, "b": battery})
 	cables.cables.append({"a": wind, "b": workshop})
 	cables.update_networks()
+	var water = world.get_node("Water")
+	var focus: Array[Vector2] = [Vector2.ZERO]
+	var remote_drop := Vector2i(19000,90)
+	assert(water.add_water(remote_drop.x,remote_drop.y))
+	water.simulate_water(focus)
+	assert(water.pending(remote_drop) and not water.active_pixels.has(remote_drop))
 	var original = SaveManager.Snapshot.capture(world)
+	assert(original.active.has(remote_drop))
 	hud.save_button.pressed.emit()
 	assert(SaveManager.is_saving and hud.save_button.disabled and hud.load_button.disabled)
 	var result_first = await SaveManager.save_finished
@@ -139,6 +146,9 @@ func run():
 					if original.objects[i] != restored.objects[i]:
 						print(original.objects[i], restored.objects[i])
 		assert(original[key] == restored[key])
+	focus[0] = Vector2(remote_drop)
+	water.simulate_water(focus)
+	assert(water.has_water(remote_drop.x,remote_drop.y+1))
 	var young = get_tree().get_nodes_in_group("trees").back()
 	assert(young.growth == 0.25)
 	young._process(1.0)

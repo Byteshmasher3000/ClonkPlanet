@@ -10,6 +10,31 @@ func run():
 	var n = $"../Nature"
 	var water = $"../Water"
 	var player = $"../Player"
+	var mini = $"../HUD".minimap
+	mini.refresh()
+	var probe := Vector2i(120,64)
+	assert(mini.dirty.is_empty() and water.add_water(probe.x,probe.y))
+	assert(mini.dirty.size() == 1)
+	mini.refresh()
+	assert(mini.picture.get_pixelv(probe/mini.STRIDE).to_html(false) == "369ee9")
+	water.remove_water(probe.x,probe.y)
+	t.set_terrain_material(probe.x,probe.y,t.MaterialType.GRAS)
+	mini.refresh()
+	assert(mini.picture.get_pixelv(probe/mini.STRIDE).to_html(false) == "87b855")
+	t.set_terrain_material(probe.x,probe.y,t.MaterialType.LUFT)
+	n.fluids[probe] = n.OIL
+	n.register_fluid(probe)
+	mini.refresh()
+	assert(mini.picture.get_pixelv(probe/mini.STRIDE).to_html(false) == "211935")
+	n.erase_fluid(probe)
+	mini.refresh()
+	assert(mini.picture.get_pixelv(probe/mini.STRIDE).to_html(false) == "20364a")
+	var bounds := Rect2(300,1010,32,40)
+	n.caves.visible_edges(bounds)
+	var tile := Vector2i(1,4)
+	assert(n.caves.edges.has(tile) and n.caves.edges.has(tile+Vector2i.UP))
+	n.caves.invalidate_edge(Vector2i(300,1024))
+	assert(not n.caves.edges.has(tile) and not n.caves.edges.has(tile+Vector2i.UP))
 	var counts := {}
 	var by_region := {}
 	var start: Vector2 = player.position

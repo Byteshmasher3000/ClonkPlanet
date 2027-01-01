@@ -73,7 +73,7 @@ func generate_water_world():
 	generate_pools()
 	terrain.depths.fill(world)
 	# Generated basins are at rest. Digging and pumps wake their neighbours.
-	water.active_pixels.clear()
+	water.reset_activity()
 	if screen:
 		await screen.advance(94, "Siedlungen und Natur beleben")
 	$"../Nature".caves.seed_plants(terrain.materials)
@@ -101,7 +101,7 @@ func generate_ocean():
 		for y in range(Worlds.SEA_LEVEL,bottom):
 			water.add_water(x,y,false)
 	# Die zusammenhängende Wasserfläche ruht bis zur ersten Änderung.
-	water.active_pixels.clear()
+	water.reset_activity()
 
 func generate_lakes():
 

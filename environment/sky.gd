@@ -5,7 +5,16 @@ extends Node2D
 # Ein weicher Kreis für alle Wolken statt 270 neuer geglätteter Polygone pro Bild.
 var cloud_disc: Texture2D
 
+var ridges: Array[Node2D] = []
+var ridge_views := [Rect2(),Rect2()]
+var ridge_styles := [[],[]]
+
 func _ready():
+	for layer in 2:
+		var strip := Node2D.new()
+		strip.draw.connect(paint_ridges.bind(layer))
+		add_child(strip)
+		ridges.append(strip)
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.96, 1.0])
 	gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1,1,1,0)])
@@ -24,8 +33,13 @@ func disc_at(center: Vector2, radius: float, color: Color):
 
 func _draw():
 	if nature.surface.is_empty():
+		for strip in ridges:
+			strip.hide()
 		return
 	var screen := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if screen.end.y <= 800:
+		for strip in ridges:
+			strip.hide()
 	if screen.position.y >= 800:
 		draw_cavern(screen)
 		return
@@ -157,8 +171,8 @@ func draw_horizon(screen: Rect2, haze: Color, sun: float, storm: float):
 		var left := foot+Vector2.LEFT*126
 		var right := foot+Vector2.RIGHT*143
 		var ridge := peak.lerp(right,0.54)+Vector2(-46,0)
-		draw_colored_polygon([left,peak,right],shadow)
-		draw_colored_polygon([left,peak,ridge,foot],face)
+		draw_primitive([left,peak,right],[shadow],[])
+		draw_primitive([left,peak,ridge,foot],[face],[])
 		if nature.season() == 3 or (code%3 == 0 and nature.terrain.profile not in [Worlds.DESERT,Worlds.WEST]):
 			var cap := 0.34 if nature.season() == 3 else 0.17
 			draw_colored_polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
@@ -215,45 +229,71 @@ func draw_cavern(screen: Rect2):
 	draw_rect(Rect2(screen.position.x,top,screen.size.x,screen.end.y-top),base)
 	# Ohne Kontrast sind die Felsrippen exakt gleichfarbig wie der Hintergrund.
 	if fade == 0.0:
+		for strip in ridges:
+			strip.hide()
 		return
 	var segments := 6 if get_canvas_transform().x.length() < 0.8 else 16
 	for layer in 2:
 		var shift := screen.position * (0.78-layer*0.26)
 		var shade := base.darkened((0.26+layer*0.23)*fade)
-		var spacing := 108+layer*48
-		var first := floori((screen.position.x-shift.x)/spacing)-1
-		var last := ceili((screen.end.x-shift.x)/spacing)
-		for i in range(first,last):
-			var code := hash(Vector3i(i,layer,nature.terrain.map_seed))
-			var x := shift.x+i*spacing
-			var width := spacing*(0.14+(code%28)*0.01)
-			var mid := shift.y+floorf((screen.get_center().y-shift.y)/200)*200+code%193
-			var bands := ceili(screen.size.y/400)+1
-			for j in range(-bands,bands+1):
-				var y := mid+j*200
-				if y < top-100 or y > screen.end.y+100:
-					continue
-				var a := Vector2(x,maxf(800,y-104))
-				var b := Vector2(x,y+104)
-				if y <= 800:
-					continue
-				var left := PackedVector2Array()
-				var right := PackedVector2Array()
-				var ridge := PackedVector2Array()
-				for k in segments+1:
-					var t := float(k)/segments
-					var point := a.lerp(b,t)
-					var phase := point.y-shift.y
-					var noise := sin(phase*0.19+i)+0.4*sin(phase*0.57)
-					point.x += sin(phase*0.035+i)*width*0.31
-					var span := width*(1.0-0.65*sin(t*PI)+0.10*noise)
-					left.append(point-Vector2.RIGHT*span)
-					right.append(point+Vector2.RIGHT*span*(0.88-0.14*noise))
-					ridge.append(point-Vector2.RIGHT*span*0.56)
-				right.reverse()
-				ridge.reverse()
-				draw_colored_polygon(left+right,shade)
-				draw_colored_polygon(left+ridge,shade.lightened(0.045*fade))
+		# Lokale Geometrie verschiebt sich mit der Parallaxe. Erst am Rand
+		# des Puffers oder bei Farb- und Zoomwechseln neu zeichnen.
+		var strip := ridges[layer]
+		strip.position = shift
+		strip.show()
+		var local := Rect2(screen.position-shift,screen.size)
+		var cut := 800.0-shift.y if top < 1100 else -10000.0
+		var style := [nature.terrain.map_seed,segments,shade.to_rgba32(),snappedf(fade,0.01),cut]
+		if ridge_styles[layer] != style or not ridge_views[layer].encloses(local):
+			ridge_views[layer] = local.grow(160)
+			ridge_styles[layer] = style
+			strip.queue_redraw()
+
+func paint_ridges(layer: int):
+	if ridge_styles[layer].is_empty():
+		return
+	var strip := ridges[layer]
+	var screen: Rect2 = ridge_views[layer]
+	var top := screen.position.y
+	var style: Array = ridge_styles[layer]
+	var segments: int = style[1]
+	var shade := Color.hex(style[2])
+	var fade: float = style[3]
+	var cut: float = style[4]
+	var spacing := 108+layer*48
+	var first := floori(screen.position.x/spacing)-1
+	var last := ceili(screen.end.x/spacing)
+	for i in range(first,last):
+		var code := hash(Vector3i(i,layer,nature.terrain.map_seed))
+		var x := i*spacing
+		var width := spacing*(0.14+(code%28)*0.01)
+		var mid := floorf(screen.get_center().y/200)*200+code%193
+		var bands := ceili(screen.size.y/400)+1
+		for j in range(-bands,bands+1):
+			var y := mid+j*200
+			if y < top-100 or y > screen.end.y+100:
+				continue
+			var a := Vector2(x,maxf(cut,y-104))
+			var b := Vector2(x,y+104)
+			if y <= cut:
+				continue
+			var left := PackedVector2Array()
+			var right := PackedVector2Array()
+			var ridge := PackedVector2Array()
+			for k in segments+1:
+				var t := float(k)/segments
+				var point := a.lerp(b,t)
+				var phase := point.y
+				var noise := sin(phase*0.19+i)+0.4*sin(phase*0.57)
+				point.x += sin(phase*0.035+i)*width*0.31
+				var span := width*(1.0-0.65*sin(t*PI)+0.10*noise)
+				left.append(point-Vector2.RIGHT*span)
+				right.append(point+Vector2.RIGHT*span*(0.88-0.14*noise))
+				ridge.append(point-Vector2.RIGHT*span*0.56)
+			right.reverse()
+			ridge.reverse()
+			strip.draw_colored_polygon(left+right,shade)
+			strip.draw_colored_polygon(left+ridge,shade.lightened(0.045*fade))
 
 func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Color):
 	# Draw each entire silhouette before the next highlight to keep a shared shadow.

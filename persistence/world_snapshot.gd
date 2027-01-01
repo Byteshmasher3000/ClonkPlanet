@@ -100,7 +100,7 @@ static func capture(world, live := false) -> Dictionary:
 		"terrain": world.get_node("Terrain").materials.snapshot() if not live else null,
 		"nature": world.get_node("Nature").snapshot() if not live else null,
 		"water": water.water_pixels.keys() if not live else null,
-		"active": water.active_pixels.keys() if not live else null,
+		"active": water.pending_positions() if not live else null,
 		"objects": [], "cables": [],
 	}
 	for key in FIXED:

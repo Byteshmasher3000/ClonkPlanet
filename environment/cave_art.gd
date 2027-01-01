@@ -249,10 +249,82 @@ func region_at(x: int, y: int) -> int:
 		return [0,1,3,4,1,2,2,3,4,4,0,3][kind]
 	return hash(Vector3i(floori(x/245.0), floori(y/340.0), terrain.map_seed)) % REGIONS.size()
 
+# Zwölf Spalten pro Abschnitt. Nur die Gesteinskanten bleiben im Cache.
+# Wasser, Ernte, Bauwerke und Licht werden beim Zeichnen neu geprüft.
+const EDGE_TILE := Vector2i(252,256)
+var edges := {}
+var distant := false
+
+func invalidate_edge(p: Vector2i):
+	if p.y >= 672:
+		edges.erase(p/EDGE_TILE)
+		if p.y%EDGE_TILE.y == 0:
+			edges.erase(p/EDGE_TILE + Vector2i.UP)
+
+func scan_edges(key: Vector2i) -> Array:
+	var result := []
+	var data = terrain.materials
+	var first := maxi(672,key.y*EDGE_TILE.y)
+	var last := mini(terrain.HEIGHT-16,(key.y+1)*EDGE_TILE.y)
+	for col in range(key.x*12,key.x*12+12):
+		var x := col*21 + hash(Vector2i(col,terrain.map_seed))%10
+		if x < 0 or x >= terrain.WIDTH:
+			continue
+		for row in range(first,last,16):
+			var floor_edge: bool = data.read(x,row) == 0
+			if floor_edge == (data.read(x,row+16) == 0):
+				continue
+			var y := row+1
+			while (data.read(x,y) == 0) == floor_edge:
+				y += 1
+			result.append({x=x,y=y,floor_edge=floor_edge,value=hash(Vector3i(x,y,terrain.map_seed)),region=region_at(x,y)})
+	return result
+
+func visible_edges(area: Rect2) -> Array:
+	var first := Vector2i((area.position/Vector2(EDGE_TILE)).floor()).max(Vector2i.ZERO)
+	var last := Vector2i((area.end/Vector2(EDGE_TILE)).floor())
+	var result := []
+	for cx in range(first.x,last.x+1):
+		for cy in range(first.y,last.y+1):
+			var key := Vector2i(cx,cy)
+			if not edges.has(key):
+				if edges.size() >= 192:
+					edges.erase(edges.keys()[0])
+				edges[key] = scan_edges(key)
+			result.append_array(edges[key])
+	return result
+
+# Godot behält die Zeichenbefehle der sichtbaren, unbewegten Formen.
+# Alles, was dieser Durchgang nicht mehr zeichnet, verschwindet sofort.
+var retained := {}
+var visible_shapes := {}
+
+func keep_shape(key: Vector3i, variant, paint: Callable):
+	if visible_shapes.has(key):
+		return
+	var node: Node2D = retained.get(key)
+	if node == null or node.get_meta("variant") != variant:
+		node = Node2D.new()
+		node.set_meta("variant",variant)
+		node.draw.connect(paint.bind(node))
+		add_child(node)
+	else:
+		retained.erase(key)
+	visible_shapes[key] = node
+
 func _draw():
+	draw_visible()
+	for node in retained.values():
+		node.hide()
+		node.queue_free()
+	retained = visible_shapes
+	visible_shapes = {}
+
+func draw_visible():
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if view.end.y < 680:
 		return
+	distant = get_canvas_transform().x.length() < 0.9
 	draw_motes()
 	for room in terrain.depths.nearby(view.grow(440)):
 		if not terrain.is_solid(room.p.x,room.p.y-10):
@@ -269,72 +341,62 @@ func _draw():
 		draw_fossil(point)
 	# In der Ferne die bekannten Standorte nutzen, statt alle Höhlenkanten
 	# erneut zu suchen. Die Umgebung der Spielfigur bleibt detailliert.
-	if get_canvas_transform().x.length() < 0.8:
-		var detail := Rect2(nature.player.position-Vector2(640,360),Vector2(1280,720))
-		draw_distant_plants(view,detail.grow(32),built)
+	if distant:
+		var detail := Rect2(nature.player.position-Vector2(340,200),Vector2(680,400))
+		draw_distant_plants(view,detail.grow(64),built)
 		view = view.intersection(detail)
 		if not view.has_area() or view.end.y < 680:
 			return
-	var data = terrain.materials
-	var width: int = terrain.WIDTH
-	var first := maxi(672, floori((view.position.y-64)/16)*16)
-	var last := mini(terrain.HEIGHT-17, ceili(view.end.y+64))
-	# Sample only the visible area. Locate the exact edge between adjacent samples.
-	for col in range(maxi(0, floori(view.position.x/21)-2), ceili(view.end.x/21)+2):
-		var x := col*21 + hash(Vector2i(col, terrain.map_seed))%10
-		if x >= width:
-			break
-		for row in range(first, last, 16):
-			var index := row*width+x
-			var floor_edge: bool = data.read(x,row) == 0
-			if floor_edge == (data.read(x,row+16) == 0):
+	var bounds := view.grow(64)
+	for edge in visible_edges(bounds):
+		var x: int = edge.x
+		var y: int = edge.y
+		var p := Vector2(x,y)
+		if not bounds.has_point(p) or built.any(func(area): return area.has_point(p)):
+			continue
+		var floor_edge: bool = edge.floor_edge
+		var value: int = edge.value
+		var region: int = edge.region
+		var h := 7 + value%16
+		if not floor_edge:
+			if distant and value%3 != 0:
 				continue
-			var y := row
-			while (data.read(x,y) == 0) == floor_edge:
-				y += 1
-			var p := Vector2(x, y)
-			if built.any(func(area): return area.has_point(p)):
+			if value % (4 if region == 4 else 19) == 0:
+				dripstone(p, 1, h, value)
+			elif value%7 == 2 and draw_cascade(x,y,value):
 				continue
-			var value := hash(Vector3i(x, y, terrain.map_seed))
-			var region := region_at(x, y)
-			var h := 7 + value%16
-			if not floor_edge:
-				if value % (4 if region == 4 else 19) == 0:
-					dripstone(p, 1, h, value)
-				elif value%7 == 2 and draw_cascade(x,y,value):
+			elif value%9 == 1:
+				drip(p, value)
+			continue
+		if nature.water.has_water(x, y-3):
+			for i in 3:
+				var drift := 3*sin(nature.clock*1.6+i+x)
+				draw_line(p, p+Vector2(drift+4*i-4, -h+i*2), Color("#47bfa8"), 2)
+			continue
+		if region in [0,1] and (not plants.has(Vector2i(x,y)) or not nature.forage.ready_at(Vector2i(x,y),nature.clock)):
+			continue
+		match region:
+			0:
+				if value%3 != 0 or terrain.is_solid(x,y-h):
 					continue
-				elif value%9 == 1:
-					drip(p, value)
-				continue
-			if nature.water.has_water(x, y-3):
-				for i in 3:
-					var drift := 3*sin(nature.clock*1.6+i+x)
-					draw_line(p, p+Vector2(drift+4*i-4, -h+i*2), Color("#47bfa8"), 2)
-				continue
-			if region in [0,1] and (not plants.has(Vector2i(x,y)) or not nature.forage.ready_at(Vector2i(x,y),nature.clock)):
-				continue
-			match region:
-				0:
-					if value%3 != 0 or terrain.is_solid(x,y-h):
-						continue
-					var tint: Color = GEMS[(value >> 5)%GEMS.size()]
-					if nature.forage.rare(Vector2i(x,y),terrain.map_seed):
-						tint = Color("#d198ff")
-						var star := p-Vector2(0,h+5)
-						for ray in 3:
-							var v := Vector2.UP.rotated(ray*PI/3)*4
-							draw_line(star-v,star+v,Color("#ffe783"),1.5)
-					nature.request_light(p+Vector2.UP*h*0.5,tint)
-					glow(p+Vector2.UP*h*0.5, tint, h)
-					for i in range(-1, 2):
-						var length := h if i == 0 else 4+(value >> (4+i))%8
-						crystal(p+Vector2.RIGHT*i*3, Vector2(i*5, -length), tint)
-				1:
-					if value%3 != 0 and not terrain.is_solid(x,y-18):
-						mushroom(p, 0.8 + (value%7)*0.07, value)
-				4:
-					if value%5 == 0:
-						dripstone(p, -1, h, value)
+				var tint: Color = GEMS[(value >> 5)%GEMS.size()]
+				if nature.forage.rare(Vector2i(x,y),terrain.map_seed):
+					tint = Color("#d198ff")
+					var star := p-Vector2(0,h+5)
+					for ray in 3:
+						var v := Vector2.UP.rotated(ray*PI/3)*4
+						draw_line(star-v,star+v,Color("#ffe783"),1.5)
+				nature.request_light(p+Vector2.UP*h*0.5,tint)
+				glow(p+Vector2.UP*h*0.5, tint, h)
+				for i in range(-1, 2):
+					var length := h if i == 0 else 4+(value >> (4+i))%8
+					crystal(p+Vector2.RIGHT*i*3, Vector2(i*5, -length), tint)
+			1:
+				if value%3 != 0 and not terrain.is_solid(x,y-18):
+					mushroom(p, 0.8 + (value%7)*0.07, value)
+			4:
+				if value%5 == 0:
+					dripstone(p, -1, h, value)
 
 func draw_distant_plants(view: Rect2, detail: Rect2, built: Array[Rect2]):
 	for cell: Vector2i in nature.forage.sites.query(view):
@@ -414,20 +476,28 @@ func mushroom(p: Vector2, scale_factor: float, code: int):
 	var cap := Vector2(1,-10)
 	nature.request_light(p+cap*scale_factor,tint)
 	glow(cap,tint,12+pulse*2)
-	draw_colored_polygon([Vector2(-3,1),Vector2(-1,-5),Vector2(-2,-11),Vector2(3,-11),Vector2(2,-4),Vector2(3,1)], Color("#af8d96"))
-	draw_line(Vector2(-1,0),Vector2(0,-9),Color("#ffe7c0"),2,true)
-	draw_colored_polygon([Vector2(-3,-6),Vector2(4,-6),Vector2(1,-8)],Color("#f8be9f"))
-	draw_colored_polygon([Vector2(-8,-10),Vector2(-5,-15),Vector2(-1,-18),Vector2(4,-17),Vector2(8,-13),Vector2(10,-10),Vector2(4,-8),Vector2(-4,-8)],tint.darkened(0.47))
-	draw_colored_polygon([Vector2(-8,-10),Vector2(-4,-16),Vector2(0,-18),Vector2(4,-17),Vector2(7,-13),Vector2(9,-10),Vector2(1,-12)],tint)
+	keep_shape(Vector3i(int(p.x),int(p.y),1),Vector2(scale_factor,code%24),paint_cap.bind(p,scale_factor,tint))
+	draw_spores(p,tint)
+	draw_set_transform(Vector2.ZERO)
+
+func paint_cap(item: Node2D, p: Vector2, scale_factor: float, tint: Color):
+	var cap := Vector2(1,-10)
+	item.draw_set_transform(p,0,Vector2.ONE*scale_factor)
+	item.draw_colored_polygon([Vector2(-3,1),Vector2(-1,-5),Vector2(-2,-11),Vector2(3,-11),Vector2(2,-4),Vector2(3,1)], Color("#af8d96"))
+	item.draw_line(Vector2(-1,0),Vector2(0,-9),Color("#ffe7c0"),2,true)
+	item.draw_colored_polygon([Vector2(-3,-6),Vector2(4,-6),Vector2(1,-8)],Color("#f8be9f"))
+	item.draw_colored_polygon([Vector2(-8,-10),Vector2(-5,-15),Vector2(-1,-18),Vector2(4,-17),Vector2(8,-13),Vector2(10,-10),Vector2(4,-8),Vector2(-4,-8)],tint.darkened(0.47))
+	item.draw_colored_polygon([Vector2(-8,-10),Vector2(-4,-16),Vector2(0,-18),Vector2(4,-17),Vector2(7,-13),Vector2(9,-10),Vector2(1,-12)],tint)
 	for i in range(-3,4):
-		draw_line(Vector2(1,-9),cap+Vector2(i*2.6,-2+absf(i)*0.6),tint.lightened(0.52),0.7,true)
+		item.draw_line(Vector2(1,-9),cap+Vector2(i*2.6,-2+absf(i)*0.6),tint.lightened(0.52),0.7,true)
 	for dot in [Vector2(-3,-14),Vector2(1,-16),Vector2(5,-13)]:
-		draw_circle(dot,1.1,Color("#fff6dd"))
-	draw_line(Vector2(-4,-15),Vector2(-1,-17),Color.WHITE,1,true)
+		item.draw_circle(dot,1.1,Color("#fff6dd"))
+	item.draw_line(Vector2(-4,-15),Vector2(-1,-17),Color.WHITE,1,true)
+
+func draw_spores(p: Vector2,tint: Color):
 	for i in 3:
 		var t := fposmod(nature.clock*0.18+i*0.37+p.x*0.03,1)
 		draw_circle(Vector2(9*sin(i*7+p.x+t*3),-13-t*14),0.8,Color(tint,sin(t*PI)))
-	draw_set_transform(Vector2.ZERO)
 
 func dripstone(p: Vector2, side: int, height: int, code: int):
 	# A wide root needs solid rock and enough room for the tip.
@@ -441,18 +511,21 @@ func dripstone(p: Vector2, side: int, height: int, code: int):
 			break
 	if h < 10:
 		return
-	draw_set_transform(p,0,Vector2(1,side))
 	var tip := Vector2(code%5-2,h)
-	var ridge := Vector2(1,h*0.46)
-	draw_colored_polygon([Vector2(-7,-3),Vector2(7,-3),Vector2(4,5),tip,Vector2(-3,7)],Color("#795748"))
-	draw_colored_polygon([Vector2(-6,-2),Vector2(1,-2),ridge,tip,Vector2(-3,5)],Color("#bb926e"))
-	draw_line(Vector2(-3,0),ridge-Vector2(2,0),Color("#e0c49b"),1.4,true)
-	for i in 3:
-		var w := 6-i*1.4
-		draw_line(Vector2(-w,1+i*2),Vector2(w,2+i*2),Color("#987050"),1,true)
-	draw_set_transform(Vector2.ZERO)
+	keep_shape(Vector3i(int(p.x),int(p.y),side+4),tip,paint_stone.bind(p,side,tip))
 	if side > 0:
 		drip(p+tip,code)
+
+func paint_stone(item: Node2D, p: Vector2, side: int, tip: Vector2):
+	item.draw_set_transform(p,0,Vector2(1,side))
+	var h := tip.y
+	var ridge := Vector2(1,h*0.46)
+	item.draw_colored_polygon([Vector2(-7,-3),Vector2(7,-3),Vector2(4,5),tip,Vector2(-3,7)],Color("#795748"))
+	item.draw_colored_polygon([Vector2(-6,-2),Vector2(1,-2),ridge,tip,Vector2(-3,5)],Color("#bb926e"))
+	item.draw_line(Vector2(-3,0),ridge-Vector2(2,0),Color("#e0c49b"),1.4,true)
+	for i in 3:
+		var w := 6-i*1.4
+		item.draw_line(Vector2(-w,1+i*2),Vector2(w,2+i*2),Color("#987050"),1,true)
 
 func draw_motes():
 	var center: Vector2 = nature.player.position + Vector2.UP*17
@@ -533,12 +606,15 @@ func drip(start: Vector2, code: int):
 		draw_line(end,end+Vector2.UP*(1+t*3),blue,1.2,true)
 
 func crystal(p: Vector2, axis: Vector2, tint: Color):
+	keep_shape(Vector3i(int(p.x),int(p.y),2),[axis,tint],paint_crystal.bind(p,axis,tint))
+
+func paint_crystal(item: Node2D, p: Vector2, axis: Vector2, tint: Color):
 	var side := axis.orthogonal().normalized()*2.6
 	var ridge := p+axis*0.68
-	draw_colored_polygon([p-side,ridge-side,ridge,p], tint)
-	draw_colored_polygon([p,ridge,ridge+side,p+side],tint.darkened(0.42))
-	draw_colored_polygon([ridge-side,p+axis,ridge+side,ridge],tint.lightened(0.55))
-	draw_line(p-side,ridge-side,Color.WHITE,0.6,true)
+	item.draw_colored_polygon([p-side,ridge-side,ridge,p], tint)
+	item.draw_colored_polygon([p,ridge,ridge+side,p+side],tint.darkened(0.42))
+	item.draw_colored_polygon([ridge-side,p+axis,ridge+side,ridge],tint.lightened(0.55))
+	item.draw_line(p-side,ridge-side,Color.WHITE,0.6,true)
 
 func glow(p: Vector2, color: Color, radius: float):
 	for i in 9:
