@@ -219,6 +219,49 @@ func finish_planning():
 	planning = false
 	links.clear()
 
+# Private builders share no writable state with the live terrain. Join before
+# publishing pages, so edits, save/load and eviction remain main-thread only.
+func build_batch(keys: Array[Vector2i]):
+	for key in keys:
+		pages[key] = build_page(key)
+
+func prepare_window(window: Rect2i) -> int:
+	if planning or window.get_area() > CACHE or OS.get_processor_count() < 3:
+		return 0
+	var pending: Array[Vector2i] = []
+	for y in range(window.position.y,window.end.y):
+		for x in range(window.position.x,window.end.x):
+			var key := Vector2i(x,y)
+			if pages.has(key) or stored.has(key):
+				continue
+			if plans.has(key) or (y >= 6 and (x >= 47 or y >= 48)):
+				pending.append(key)
+	if pending.size() < 4:
+		return 0
+	var count := mini(4,mini(OS.get_processor_count()-1,pending.size()/2))
+	var builders := []
+	var tasks := []
+	for i in count:
+		var builder = get_script().new()
+		builder.seed_id = seed_id
+		var keys: Array[Vector2i] = []
+		for j in range(i,pending.size(),count):
+			var key := pending[j]
+			keys.append(key)
+			if plans.has(key):
+				builder.plans[key] = plans[key]
+		builders.append(builder)
+		tasks.append(WorkerThreadPool.add_task(builder.build_batch.bind(keys),true,"Terrain blocks"))
+	for task in tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	for j in pending.size():
+		var key := pending[j]
+		if pages.size() >= CACHE:
+			trim()
+		pages[key] = builders[j%count].pages[key]
+		links.erase(key)
+	return pending.size()
+
 func page(key: Vector2i) -> PackedByteArray:
 	if key == last_key:
 		return last_page

@@ -73,6 +73,12 @@ func run():
 		n.weather = weather
 		n.update_light()
 		assert(not n.lamps[0].enabled)
+		if weather:
+			n.weather_frame = -1
+			n.prepare_weather()
+			for x in [0,999,1000,2199,2200,3039,3040,4249,4250,5160,23999]:
+				assert(n.weather_biomes[x] == terrain.biome(x))
+				assert(bool(n.weather_snow[n.weather_biomes[x]]) == n.snowing(x))
 	n.weather = 0
 	var view: Rect2 = n.get_canvas_transform().affine_inverse() * n.get_viewport_rect()
 	n.request_light(view.end+Vector2(200,0),Color.CYAN)

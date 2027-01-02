@@ -96,6 +96,34 @@ Die Ergebnisse landen separat in `build/uncapped-results.csv` und
 `build/uncapped-run.log`. Deine gespeicherten Spieleinstellungen bleiben
 unverändert.
 
+Für die Wetteranalyse startet `res://tests/weather_profile.tscn` eine
+eigene Messung mit Grafik auf Hoch. Sie lässt das Gewitter weiterlaufen
+und blendet die Effekte abwechselnd aus und ein. Nach 60 Aufwärmbildern
+misst sie jeweils 240 Bilder. Die Konsole zeigt Mikrosekunden pro Bild.
+`rain` ist in `sky` enthalten, `splashes` in `nature`. Die Zeiten messen
+die Skriptaufrufe einschließlich Zeichenbefehlen, keine GPU-Zeit.
+Im Windows-Benchmark beschreibt `main_core_pct` die CPU-Zeit des ältesten
+Prozessthreads als Prozent eines logischen Prozessors.
+
+### Hintergrundaufgaben und Vergleichstest
+
+Ab drei logischen Prozessoren verwendet das Spiel Godots `WorkerThreadPool`.
+Bei mindestens vier aufwendigeren neuen Geländeblöcken teilen sich bis zu
+vier Aufgaben die Erzeugung. Bereits geladene und gespeicherte Blöcke bleiben
+im normalen Cache. Nur der Hauptthread übernimmt die Ergebnisse, bevor er
+Texturen aktualisiert. Der Wechsel zu einer neuen Welt kann daher keine
+alten Aufträge zurücklassen.
+
+Ab 200 Niederschlagspartikeln berechnet eine Aufgabe Regenlinien und
+Schneepositionen aus Kopien der sichtbaren Geländespalten. Gleichzeitig
+zeichnet der Hauptthread den Himmel. Vor der Darstellung des Niederschlags
+wartet er bei Bedarf auf das Ergebnis desselben Bildes. Die Zeitangabe
+`rain` umfasst dann nur die Übernahme einschließlich Wartezeit und Zeichnen.
+Die gesamte Zeit für den Himmel einschließlich Auftragsstart steht in `sky`.
+
+Mit `godot --headless --path . --script tests/threads.gd` vergleichst du
+die Geländedaten, Regenlinien und Schneepositionen mit der seriellen Berechnung.
+
 ### Leistungsanzeige
 
 Mit **F3** blendest du draußen die Leistungsanzeige ein und aus. Sie zeigt

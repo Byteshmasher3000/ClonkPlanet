@@ -16,10 +16,7 @@ var hidden_view := Rect2()
 var cloud_rects: Array[Rect2] = []
 const MAX_DROPS := 460
 const MAX_DENSITY := 1.6
-var particles: Array[Vector4] = []
-var rain := PackedVector2Array()
-var rain_colors := PackedColorArray()
-var snow_by_biome := {}
+var precipitation := preload("res://environment/precipitation.gd").new()
 var stars := PackedVector2Array()
 var bands := PackedVector2Array()
 
@@ -60,10 +57,10 @@ func _ready():
 				var half_size := Vector2.ONE*(r-band*0.9)
 				cloud_rects.append(Rect2(offset-half_size,half_size*2))
 	# Rain and snow share the same fixed slots, including during weather changes.
-	particles.resize(ceili(MAX_DROPS*MAX_DENSITY))
-	for i in particles.size():
+	precipitation.particles.resize(ceili(MAX_DROPS*MAX_DENSITY))
+	for i in precipitation.particles.size():
 		var depth := fposmod(i*0.75488,1.0)
-		particles[i] = Vector4(depth,lerpf(140,310,depth),fposmod(i*0.618034,1.0),fposmod(i*i*0.020947,1.0))
+		precipitation.particles[i] = Vector4(depth,lerpf(140,310,depth),fposmod(i*0.618034,1.0),fposmod(i*i*0.020947,1.0))
 	for layer in 2:
 		var strip := Node2D.new()
 		strip.draw.connect(paint_ridges.bind(layer))
@@ -104,6 +101,9 @@ func _draw():
 		if screen.end.y > 800:
 			draw_cavern(screen)
 		return
+	var wet: bool = nature.weather_visible and nature.weather and screen.position.y < 800 and nature.get_parent().journey.current not in [6,7,9]
+	if wet:
+		start_precipitation(screen,nature.clock,limit)
 	var start := screen.position
 	var size := screen.size
 	var time: float = nature.clock
@@ -204,7 +204,7 @@ func _draw():
 					draw_line(branch,fork,Color(0.8,0.9,1,1-k*0.16),1,true)
 					branch = fork
 			bolt = target
-	if nature.weather_visible and nature.weather and start.y < 800:
+	if wet:
 		draw_precipitation(screen,time,limit)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	var banks: Array = nature.generator.banks.filter(func(r): return r.position.x < right and r.end.x > left)
@@ -369,47 +369,24 @@ func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Colo
 			draw_texture_rect(cloud_disc,cloud_rects[j],false,tint)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
-func draw_precipitation(view: Rect2, time: float, limit: int):
+func start_precipitation(view: Rect2, time: float, limit: int):
 	var density := clampf(view.get_area()/225000.0,0.65,MAX_DENSITY)
 	var count := roundi(density * (250 if nature.weather == 1 else MAX_DROPS)*minf(nature.wind,1)*nature.get_parent().particle_density)
 	var breeze: float = nature.wind_at(view.get_center().x)
-	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
-	snow_by_biome.clear()
-	var used := 0
-	rain.resize(count*2)
-	rain_colors.resize(count)
-	var direction := Vector2(-0.15-0.12*breeze,1)
-	# Feste Periode statt Modulo mit der gerade wechselnden Sichtweite.
-	# Die Kamera verschiebt den Niederschlag, der Zoom würfelt ihn nicht neu.
-	var center := view.get_center()
-	var drift_time: float = time*0.06+nature.cloud_drift*0.09
-	for i in count:
-		var particle := particles[i]
-		var depth := particle.x
-		var drift := drift_time*particle.y
-		var x := view.position.x + view.size.x*fposmod(particle.z-(drift+center.x)/960.0,1.0)
-		if x < 0 or x >= nature.surface.size():
-			continue
-		if view.position.y >= nature.surface[int(x)]:
-			continue
-		var biome: int = nature.terrain.biome(int(x))
-		if not snow_by_biome.has(biome):
-			snow_by_biome[biome] = nature.snowing(int(x))
-		var snow: bool = snow_by_biome[biome]
-		var speed := lerpf(28,66,depth) if snow else lerpf(185,350,depth)
-		var y := view.position.y + view.size.y*fposmod(particle.w+(time*speed-center.y)/540.0,1.0)
-		if y >= limit or y >= nature.surface[int(x)]:
-			continue
-		if snow:
-			disc_at(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))
-		else:
-			var drop := Vector2(x,y)
-			rain[used*2] = drop
-			rain[used*2+1] = drop+direction*(4+7*depth)
-			rain_colors[used] = Color(0.78,0.9,1,0.23+depth*0.52)
-			used += 1
-	if used:
-		rain.resize(used*2)
-		rain_colors.resize(used)
-		draw_multiline_colors(rain,rain_colors,1.0)
+	nature.prepare_weather()
+	var first := clampi(floori(view.position.x),0,nature.surface.size())
+	var end := clampi(ceili(view.end.x),first,nature.surface.size())
+	var work := precipitation.compute.bind(view,time,limit,count,breeze,nature.cloud_drift,first,
+		nature.surface.slice(first,end),nature.weather_biomes.slice(first,end),nature.weather_snow.duplicate())
+	if count >= 200 and OS.get_processor_count() >= 3:
+		precipitation.task = WorkerThreadPool.add_task(work,true,"Precipitation")
+	else:
+		work.call()
 
+func draw_precipitation(_view: Rect2, _time: float, _limit: int):
+	# Horizon, trees and clouds were drawn while the pool computed the drops.
+	precipitation.finish()
+	for flake in precipitation.flakes:
+		disc_at(Vector2(flake.x,flake.y),0.7+flake.z,Color(1,1,1,0.5+flake.z*0.5))
+	if not precipitation.rain.is_empty():
+		draw_multiline_colors(precipitation.rain,precipitation.rain_colors,1.0)

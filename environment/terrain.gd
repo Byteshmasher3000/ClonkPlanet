@@ -105,6 +105,7 @@ func stream_view(view: Rect2):
 		return
 	previous_window = window
 	window_changed.emit(window)
+	materials.prepare_window(window)
 	var reuse := []
 	for key in sprites.keys():
 		if not window.has_point(key):

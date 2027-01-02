@@ -54,6 +54,18 @@ var flowers: Array[Vector2i] = []
 var flower_index := preload("res://environment/spatial_index.gd").new()
 var animals: Array[Vector2] = []
 var surface := PackedInt32Array()
+var weather_biomes := PackedByteArray()
+var weather_snow := PackedByteArray([0,0,0,0])
+var weather_frame := -1
+
+# Both draw passes share the same climate decision. Only the biome is static.
+func prepare_weather():
+	var frame := Engine.get_process_frames()
+	if frame == weather_frame:
+		return
+	weather_frame = frame
+	for biome in 4:
+		weather_snow[biome] = int(snow_in_biome(biome))
 var flight_heights := {}
 var surface_water := {}
 var daylight := 1.0
@@ -66,7 +78,10 @@ func season() -> int:
 	return floori(clock / DAY) % 4
 
 func snowing(x: int) -> bool:
-	return weather > 0 and (temperature(x) <= 0 or (terrain.biome(x) == 3 and season() != 1))
+	return weather > 0 and snow_in_biome(terrain.biome(x))
+
+func snow_in_biome(biome: int) -> bool:
+	return biome_temperature(biome) <= 0 or (biome == 3 and season() != 1)
 
 func wind_at(x: float) -> float:
 	var gust := 0.5 + 0.5 * sin(clock*2.7 + x*0.012 + sin(clock*0.9))
@@ -151,6 +166,10 @@ func simulation_focus() -> Array[Vector2]:
 	return focus
 
 func populate(seed_animals := true):
+	weather_biomes.resize(terrain.WIDTH)
+	for x in terrain.WIDTH:
+		weather_biomes[x] = terrain.biome(x)
+	weather_frame = -1
 	map_reset.emit()
 	caves.edges.clear()
 	shadow_dirty = true
@@ -604,9 +623,12 @@ func _physics_process(delta):
 		check_lava(get_parent().reserve_worker)
 
 func temperature(x: int) -> int:
+	return biome_temperature(terrain.biome(x))
+
+func biome_temperature(biome: int) -> int:
 	if get_parent().journey.current == 1:
 		return 65
-	return [12, 9, 26, -8][terrain.biome(x)] + roundi(daylight * 12) - weather * 2 + [0,10,-6,-26][season()]
+	return [12, 9, 26, -8][biome] + roundi(daylight * 12) - weather * 2 + [0,10,-6,-26][season()]
 
 func occupied(p: Vector2i) -> bool:
 	for actor in [player, get_node_or_null("../Partner"), get_parent().reserve_worker]:
@@ -980,6 +1002,7 @@ func draw_cactus(base: Vector2, code: int):
 	draw_set_transform(Vector2.ZERO)
 
 func draw_splashes(view: Rect2):
+	prepare_weather()
 	# Aufprallpunkte bleiben während eines Spritzers an derselben Weltposition.
 	var spacing := 26 if weather == 1 else 14
 	spacing = roundi(spacing/get_parent().particle_density)
@@ -989,10 +1012,10 @@ func draw_splashes(view: Rect2):
 		var phase := clock*3.4 + i*0.618
 		var t := fposmod(phase,1.0)
 		var x := i*spacing + posmod(i*37 + floori(phase)*17,spacing)
-		if x >= terrain.WIDTH or x < view.position.x or x >= view.end.x or surface[x] < view.position.y or snowing(x):
+		if x >= surface.size() or x < view.position.x or x >= view.end.x or surface[x] < view.position.y or weather_snow[weather_biomes[x]]:
 			continue
 		var y := surface[x]
-		var wet: bool = water.has_water(x,y-1)
+		var wet: bool = (y > 780 or surface_water.has(x)) and water.has_water(x,y-1)
 		if wet:
 			if terrain.profile == Worlds.OCEAN and water.has_water(x,Worlds.SEA_LEVEL):
 				y = Worlds.SEA_LEVEL
@@ -1005,9 +1028,10 @@ func draw_splashes(view: Rect2):
 		var tint := Color(0.75,0.91,1.0,0.85*(1.0-t))
 		if wet:
 			draw_line(p-Vector2.RIGHT*8*t,p+Vector2.RIGHT*8*t,tint,1.2)
-		for side in [-1,1]:
-			var drop := p + Vector2(side*5*t-wind*1.6*t,-(12+4*weather)*t*(1-t))
-			draw_line(drop,drop+Vector2(side,1),tint,1.1)
+		var center := p + Vector2(-wind*1.6*t,-(12+4*weather)*t*(1-t))
+		var dx := Vector2(5*t,0)
+		draw_line(center-dx,center-dx+Vector2(-1,1),tint,1.1)
+		draw_line(center+dx,center+dx+Vector2.ONE,tint,1.1)
 
 func snapshot() -> Dictionary:
 	return {"wildlife":wildlife.snapshot(),"rain":water.rain.duplicate(),"torches":atmosphere.torches.duplicate(),"events":events.snapshot(),"hour":hour,"weather":weather,"remaining":remaining,"clock":clock,"drift":cloud_drift,
