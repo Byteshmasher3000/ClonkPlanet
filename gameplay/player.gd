@@ -208,6 +208,12 @@ func use_hand():
 	elif carried_item:
 		drop_item()
 	else:
+		if not partner and not world.get_node("Coop").joining:
+			var rooms = world.get_node("HUD").rooms
+			var device = rooms.quick_target("devices")
+			if device:
+				rooms.pack_device(device)
+				return
 		var found: String = world.get_node("Nature").caves.collect(position + Vector2.UP * 12)
 		if found.is_empty():
 			pickup_item()
@@ -270,18 +276,30 @@ func use_bucket(target: Vector2i) -> bool:
 	return true
 
 
-func deploy_device():
-	var base := Vector2i(terrain.to_local(global_position))
-	for device in get_tree().get_nodes_in_group("devices"):
-		if not device.is_queued_for_deletion() and device.global_position.distance_to(global_position) < 20:
-			return
+func device_space_free(base: Vector2i) -> bool:
 	for x in range(base.x - 8, base.x + 8):
 		for y in range(base.y - 16, base.y):
 			if not terrain.is_inside(x,y) or terrain.is_solid(x,y):
-				return
+				return false
+	return true
+
+func deploy_device():
+	var base := Vector2i(terrain.to_local(global_position).floor())
+	var rise := 0
+	while rise <= STEP_HEIGHT and not device_space_free(base + Vector2i.UP * rise):
+		rise += 1
+	var display = world.get_node("TerrainBuilder")
+	if rise > STEP_HEIGHT:
+		display.show_status("Zu wenig Platz für das Gerät")
+		return
+	var spot := global_position + Vector2.UP * rise
+	for other in get_tree().get_nodes_in_group("devices"):
+		if not other.is_queued_for_deletion() and other.global_position.distance_to(spot) < 20:
+			display.show_status("Mehr Abstand zum anderen Gerät nötig")
+			return
 	var battery = carried_item.item_type == BATTERY
 	var device = (world.BATTERY_SCENE if battery else world.WATER_PUMP_SCENE).instantiate()
-	device.position = position
+	device.position = world.to_local(spot)
 	world.add_child(device)
 	if battery:
 		device.power_manager.storages[device].energy = carried_item.charge

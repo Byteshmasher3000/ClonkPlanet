@@ -24,7 +24,7 @@ static func in_front(building: Node2D, player: Node2D) -> bool:
 	if not is_instance_valid(player) or player.is_dead:
 		return false
 	var feet := building.to_local(player.global_position)
-	if absf(feet.y) > 10:
+	if absf(feet.y) > (24 if building.is_in_group("devices") else 10):
 		return false
 	var half_width := 32
 	if building.is_in_group("fluid_stations"):

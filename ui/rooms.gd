@@ -436,6 +436,20 @@ func clear_details():
 		child.queue_free()
 
 
+func quick_target(group: String):
+	if active or bag.visible or builder.build_mode or player.is_dead:
+		return null
+	var closest = null
+	var best := INF
+	for node in get_tree().get_nodes_in_group(group):
+		if node.is_queued_for_deletion() or not Display.in_front(node,player):
+			continue
+		var distance: float = node.global_position.distance_squared_to(player.global_position)
+		if distance < best:
+			closest = node
+			best = distance
+	return closest
+
 func nearby_vehicle():
 	if active or builder.build_mode or player.is_dead:
 		return null
@@ -758,6 +772,8 @@ func pack_caption() -> String:
 		return "Setzling - Rechtsklick"
 	if held:
 		return Bindings.caption(KEY_TAB) + "   %s  x%d" % [ITEMS[held.item_type], held.stack_count]
+	if quick_target("devices"):
+		return Bindings.caption(KEY_E) + " · Gerät einpacken"
 	if not active and world.get_node("Nature").caves.nearest_find(player.position + Vector2.UP * 12).x >= 0:
 		return Bindings.caption(KEY_E) + " · Fund bergen"
 	if not active:
@@ -1082,17 +1098,23 @@ func refresh_market():
 		row.info.add_theme_color_override("font_color",hud.INK if count else hud.MUTED)
 
 
-func pack_device():
-	var device = player.inside
-	var type = player.BATTERY if kind == "batteries" else player.PUMP
+func pack_device(device = player.inside):
+	if not is_instance_valid(device) or device.is_queued_for_deletion() or not device.is_in_group("devices"):
+		return
+	var type = player.BATTERY if device.is_in_group("batteries") else player.PUMP
 	if player.slot_for(type) < 0:
+		world.get_node("TerrainBuilder").show_status("Inventar voll")
 		return
 	var item = world.spawn_item(type, player.global_position)
 	if type == player.BATTERY:
 		item.charge = device.power_manager.get_storage_state(device).energy
-	player.store_item(item, true)
-	leave()
+	if not player.store_item(item, true):
+		world.recycle_item(item)
+		return
+	if active:
+		leave()
 	device.queue_free()
+	world.get_node("TerrainBuilder").show_status("%s · %s zum Aufstellen" % [ITEMS[type],Bindings.caption(KEY_E)])
 	var cables = world.get_node("CableManager")
 	if cables.selected_connection == device:
 		cables.selected_connection = null
@@ -1294,7 +1316,14 @@ func _input(event):
 			apply_expansion()
 		get_viewport().set_input_as_handled()
 		return
-	if key == KEY_F and not bag.visible and nearby_vehicle():
+	var plant = quick_target("coal_power_plants") if key == KEY_F else null
+	if plant and not (event.shift_pressed and nearby_vehicle()):
+		var fuel: String = ITEMS[plant.fuel_item()]
+		var message := "Vorrat voll" if plant.stored_coal >= plant.CAPACITY else "Kein %s im Inventar" % fuel
+		if plant.supply_coal():
+			message = "%s nachgelegt" % fuel
+		world.get_node("TerrainBuilder").show_status(message)
+	elif key == KEY_F and not bag.visible and nearby_vehicle():
 		open_cargo()
 	elif bag.visible and details.visible and is_instance_valid(vehicle):
 		if key in [KEY_ESCAPE,KEY_F,KEY_TAB]:
@@ -1332,9 +1361,10 @@ func _input(event):
 
 func _process(_delta):
 	var cart = nearby_vehicle()
+	var plant = quick_target("coal_power_plants")
 	freight.visible = cart != null and not bag.visible
 	if freight.visible:
-		freight.text = "%s · Fracht %d/%d" % [Bindings.caption(KEY_F),cart.get_total_cargo(),cart.CAPACITY]
+		freight.text = ("Umschalt+" if plant else "") + "%s · Fracht %d/%d" % [Bindings.caption(KEY_F),cart.get_total_cargo(),cart.CAPACITY]
 		freight.reset_size()
 		freight.position = cart.get_global_transform_with_canvas().origin - Vector2(freight.size.x/2,112)
 		freight.position = freight.position.clamp(bounds.position,bounds.end-freight.size)
@@ -1352,6 +1382,8 @@ func _process(_delta):
 			door.text = Bindings.caption(KEY_W)+" · "+target.caption()
 		elif target:
 			door.text = Bindings.caption(KEY_W) + " · " + (target.NAMES[target.model] if kind in ["factories","settlements"] else ("Treibstoffgenerator" if kind == "coal_power_plants" and target.generator else TYPES[kind])) + (" bedienen" if target.is_in_group("devices") else " betreten")
+		if plant:
+			door.text = "%s · %s\n%s · %s nachlegen" % [Bindings.caption(KEY_W),"Kraftwerk" if target == plant and not plant.generator else ("Generator" if target == plant else "Bedienen"),Bindings.caption(KEY_F),ITEMS[plant.fuel_item()]]
 		return
 	var b = player.inside
 	if not is_instance_valid(b) or b.is_queued_for_deletion() or player.is_dead:
@@ -1560,7 +1592,7 @@ func refresh(b):
 		"coal_power_plants":
 			status.text = "%d E   ·   %s %d / %d   ·   %d s Restzeit" % [b.current_power, ITEMS[b.fuel_item()], b.stored_coal, b.CAPACITY, b.burn_remaining]
 			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(b.fuel_item())
-			keys[KEY_F].disabled = player.count_items(b.fuel_item()) == 0 or b.stored_coal >= b.CAPACITY
+			keys[KEY_F].disabled = b.stored_coal >= b.CAPACITY or (player.count_items(b.fuel_item()) == 0 and world.rules.mode != world.rules.SANDBOX)
 		"batteries":
 			var state = b.power_manager.get_storage_state(b)
 			status.text = "%d / %d E   ·   Laden +%d   ·   Entladen −%d E/s" % [state.energy, state.capacity, state.charge_power, state.discharge_power]

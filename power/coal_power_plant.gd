@@ -37,9 +37,12 @@ func _exit_tree():
 	if is_instance_valid(power_manager):
 		power_manager.unregister_object(self)
 
-func supply_coal():
-	if stored_coal < CAPACITY and player.consume_items(fuel_item(), 1):
-		stored_coal += 1
+func supply_coal() -> bool:
+	if stored_coal >= CAPACITY or not player.consume_items(fuel_item(), 1):
+		return false
+	stored_coal += 1
+	queue_redraw()
+	return true
 
 
 func _physics_process(delta):

@@ -965,7 +965,7 @@ in einer frisch generierten Welt.
   fertige Waren und ein Teil der Baumaterialien fallen als Gegenstände
   heraus. Angeschlossene Kabel werden entfernt. Laufende Produktion und
   besetzte Gebäude verhindern den Abriss. Mobile Geräte wie die Batterie
-  weiterhin im Gerätemenü einpacken.
+  mit leerer Hand über **E** oder im Gerätemenü einpacken.
 
 - Im Baumenü kannst du nach Gebäuden und Materialien suchen, nach Produktion,
   Energie oder Transport filtern und mit **Baubar** nur finanzierbare Pläne anzeigen.
@@ -1137,10 +1137,14 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   auf Wasser oder Lava in Reichweite (48 Pixel) und drücke **E**, um 16
   zusammenhängende Pixel zu schöpfen. Ziele zum Ausgießen auf freien Platz
   und drücke erneut **E**. **Q** wirft den Eimer mitsamt Inhalt.
-  Wähle die Batterie oder Pumpe mit **Tab** und stelle es mit **E** an deinen Füßen auf.
-  Jede Batterie belegt einen eigenen Platz. **W** öffnet die Bedienung,
-  **E** im Gerätemenü packt das Gerät wieder ein. Die Ladung bleibt erhalten.
+  Wähle eine Batterie oder Pumpe mit **Tab** und stelle sie mit **E** an deinen Füßen auf.
+  Mit leerer Hand packst du das Gerät direkt mit **E** wieder ein. Alternativ
+  öffnet **W** die Bedienung und **E** packt das Gerät dort ein. Jede Batterie
+  belegt einen eigenen Platz und behält ihre Ladung.
   Nach dem Aufstellen müssen Kabel und Schläuche neu angeschlossen werden.
+- Vor dem Kohlekraftwerk legt **F** jeweils eine Kohle aus dem Inventar nach.
+  **W** zeigt Leistung, Vorrat und Restbrennzeit. Beim Generator funktioniert
+  das mit Treibstoff. Steht dort eine Lore, öffnet **Umschalt + F** die Fracht.
 - An der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
   Grün zeigt ein gültiges Leitungsziel. Klicken oder tippen setzt den Punkt.
   **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
