@@ -64,6 +64,31 @@ Unter **Erweiterte FPS-Einstellungen** kannst du niedrigere Limits für
 Stillstand, Kamerafahrten, Inventar, Pause und minimierte Fenster festlegen.
 Ohne Energiesparmodus gilt durchgehend die gewählte FPS-Begrenzung.
 
+### Grafikprofile vergleichen
+
+Starte den Benchmark in PowerShell vom Projektordner aus mit der normalen
+Godot-EXE. Die Konsolenvariante startet einen zweiten Prozess und würde die
+CPU- und RAM-Messung verfälschen.
+
+```powershell
+.\tests\profile_benchmark.ps1 -Godot "C:\Pfad\Godot_v4.8-stable_win64.exe"
+```
+
+Der Test startet eine eigene Mischwelt mit Seed 4185. Er schaltet die Profile
+nacheinander um und wiederholt die Messung in umgekehrter Reihenfolge.
+Nach einer Sekunde Aufwärmzeit folgen jeweils vier Sekunden Messzeit.
+Die Szenen zeigen die Welt bei Zoom 0,65, eine Kamerafahrt mit 900 Pixeln
+pro Sekunde bei Zoom 1,5, ein Gewitter und 80 zusätzliche Gebäude.
+Die Wetteroption des jeweiligen Profils bleibt aktiv. Energiesparend
+simuliert das Gewitter ohne sichtbaren Niederschlag und Blitze.
+
+Die Datei `build/profile-results.csv` enthält FPS, Framezeiten in Millisekunden,
+CPU-Anteil an der gesamten logischen Rechenkapazität und Arbeitsspeicher
+des Godot-Prozesses in MiB. `p95_ms` ist die Zeit, innerhalb der 95 Prozent
+der Bilder fertig waren. Die Ziffern 0, 1 und 2 stehen für Energiesparend,
+Ausgeglichen und Hoch. Die tatsächlich gerenderte Auflösung steht in
+`build/profile-run.log`. Die FPS-Grenzen bleiben eingeschaltet.
+
 ### Leistungsanzeige
 
 Mit **F3** blendest du draußen die Leistungsanzeige ein und aus. Sie zeigt
