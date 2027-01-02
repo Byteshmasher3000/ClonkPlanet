@@ -21,6 +21,18 @@ func run():
 	await picture("start")
 	assert(t.WIDTH == 24000 and t.HEIGHT == 12288)
 	assert(not t.sprites.is_empty() and t.sprites.size() < 200)
+	# Empty tiles must reappear on edits and disappear after the last pixel is removed.
+	var probe := Sprite2D.new()
+	var key := Vector2i(0,0)
+	t.upload_tile(probe,key)
+	assert(not probe.visible)
+	t.materials.put(0,0,t.MaterialType.STEIN)
+	t.upload_tile(probe,key)
+	assert(probe.visible and probe.texture != null)
+	t.materials.put(0,0,t.MaterialType.LUFT)
+	t.upload_tile(probe,key)
+	assert(not probe.visible)
+	probe.free()
 	var pages = t.materials
 	var caves = $"../Nature".caves
 	var wildlife = $"../Nature".wildlife

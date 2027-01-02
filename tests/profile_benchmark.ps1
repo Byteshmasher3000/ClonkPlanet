@@ -24,6 +24,7 @@ while (!$process.HasExited) {
 }
 $rows | Export-Csv "${prefix}process.csv" -NoTypeInformation
 if (!(Select-String 'PASS profile benchmark' "${prefix}run.log")) {throw 'Benchmark incomplete'}
+if (Select-String '^(SCRIPT )?ERROR:' "${prefix}run.log") {throw 'Godot reported errors. Discarding benchmark.'}
 $frames = Import-Csv "${prefix}frames.csv"
 $result = foreach ($frame in $frames) {
     $s = @($rows | Where-Object key -EQ $frame.key)

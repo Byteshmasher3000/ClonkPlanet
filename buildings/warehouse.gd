@@ -143,7 +143,6 @@ func change_stock(type: int, amount: int) -> bool:
 		ITEM_SAPLING: stored_saplings = next_stock
 	if is_node_ready():
 		world.stock_revision += 1
-	queue_redraw()
 	return true
 
 func deposit_item():
@@ -179,7 +178,6 @@ func withdraw_item(type: int):
 		item.queue_free()
 		return
 	player.store_item(item, true)
-	queue_redraw()
 
 func _draw():
 	draw_facade()
@@ -205,27 +203,5 @@ func draw_facade():
 	if terrain.profile in Worlds.THEMES:
 		preload("res://environment/theme_skins.gd").facade(self,terrain.profile,false)
 		return
-	# Schatten und Holzwand
-	draw_rect(Rect2(-34, -3, 68, 3), Color("#44352A"))
-	draw_rect(Rect2(-32, -36, 64, 36), Color("#A57849"))
-	for y in range(-36, 0, 5):
-		draw_line(Vector2(-32, y), Vector2(32, y), Color("#805333"), 1.0)
-	draw_rect(Rect2(-32, -36, 4, 36), Color("#67462F"))
-	draw_rect(Rect2(28, -36, 4, 36), Color("#67462F"))
-	# Dach
-	draw_colored_polygon(PackedVector2Array([Vector2(-38, -34), Vector2(0, -58), Vector2(38, -34)]), Color("#67462F"))
-	draw_line(Vector2(-38, -34), Vector2(0, -58), Color("#98663C"), 3.0)
-	draw_line(Vector2(0, -58), Vector2(38, -34), Color("#98663C"), 3.0)
-	# Tuer und Fenster
-	draw_rect(Rect2(-11, -25, 22, 25), Color("#67462F"))
-	draw_rect(Rect2(-8, -22, 16, 22), Color("#302820"))
-	draw_window(Vector2(-25, -25))
-	draw_window(Vector2(15, -25))
-	draw_rect(Rect2(-16, -35, 32, 9), Color("#D6A579"))
+	draw_mesh(preload("res://buildings/wood_facade.gd").get_mesh(false),null)
 	draw_string(ThemeDB.fallback_font, Vector2(-12, -28), "LAGER", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("#44352A"))
-
-func draw_window(pos: Vector2):
-	draw_rect(Rect2(pos, Vector2(10, 12)), Color("#67462F"))
-	draw_rect(Rect2(pos + Vector2(2, 2), Vector2(6, 8)), Color("#7098AA"))
-	draw_line(pos + Vector2(5, 2), pos + Vector2(5, 10), Color("#67462F"), 1.0)
-	draw_line(pos + Vector2(2, 6), pos + Vector2(8, 6), Color("#67462F"), 1.0)

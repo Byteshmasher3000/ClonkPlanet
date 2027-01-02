@@ -31,6 +31,7 @@ var proportions := Vector2.ONE
 @onready var trunk := Node2D.new()
 @onready var foliage := Node2D.new()
 var foliage_season := -1
+var crown_mesh: ArrayMesh
 var distant := false
 @onready var streaks = $Streaks
 
@@ -367,13 +368,20 @@ func draw_trunk():
 			Color("#67462F")
 		)
 
-func draw_foliage():
-	if is_spruce():
-		draw_spruce()
-	else:
-		draw_deciduous()
+const Batch = preload("res://environment/canvas_batch.gd")
 
-func draw_spruce():
+func draw_foliage():
+	var batch := Batch.new()
+	if is_spruce():
+		draw_spruce(batch)
+	else:
+		draw_deciduous(batch)
+
+	# Canvas commands retain only a rendering handle. Keep the mesh alive.
+	crown_mesh = batch.bake()
+	foliage.draw_mesh(crown_mesh,nature.sky.cloud_disc)
+
+func draw_spruce(batch: Batch):
 	var variant := hash(Vector2i(int(position.x),world.terrain.map_seed))
 	var breadth := 0.88 + 0.04*(variant%6)
 	var tip := -65 + (variant>>5)%6
@@ -388,28 +396,28 @@ func draw_spruce():
 		for side in [-1,1]:
 			var end := Vector2(side*w,y+9)
 			var elbow := Vector2(side*roundi(w*0.55),y+3)
-			foliage.draw_colored_polygon([apex,end,Vector2(side*w*0.66,y+8),Vector2(side*w*0.72,y+11),
+			batch.polygon([apex,end,Vector2(side*w*0.66,y+8),Vector2(side*w*0.72,y+11),
 				Vector2(side*w*0.3,y+8),Vector2(0,y+12)],shade)
-			foliage.draw_colored_polygon([apex,end,elbow+Vector2(0,3),Vector2(0,y+7)],green if side == 1 else light)
+			batch.polygon([apex,end,elbow+Vector2(0,3),Vector2(0,y+7)],green if side == 1 else light)
 			var crest := Vector2(side*w*0.42,y-1)
-			foliage.draw_colored_polygon([apex,crest,elbow,end,elbow+Vector2(0,4),
+			batch.polygon([apex,crest,elbow,end,elbow+Vector2(0,4),
 				Vector2(side*w*0.25,y+3),Vector2(0,y+5)],Color("#b5d8ed") if side==1 else Color("#e8faff"))
-			foliage.draw_line(apex,crest,Color("#f5fdff"),1.5)
-			foliage.draw_line(crest,end,Color("#e4f6ff"),1.4)
+			batch.line(apex,crest,Color("#f5fdff"),1.5)
+			batch.line(crest,end,Color("#e4f6ff"),1.4)
 			if layer < 3 and (variant+side+layer)%3 == 0:
-				foliage.draw_rect(Rect2(side*w*0.6,y+8,2,4),Color("#855137"))
-	foliage.draw_line(Vector2(0,tip-8),Vector2(0,tip-13),Color("#f2ffff"),2)
+				batch.rect(Rect2(side*w*0.6,y+8,2,4),Color("#855137"))
+	batch.line(Vector2(0,tip-8),Vector2(0,tip-13),Color("#f2ffff"),2)
 
-func draw_deciduous():
+func draw_deciduous(batch: Batch):
 	# Aeste
-	foliage.draw_line(
+	batch.line(
 		Vector2(0, -25),
 		Vector2(-14, -43),
 		Color("#805333"),
 		4.0
 	)
 
-	foliage.draw_line(
+	batch.line(
 		Vector2(0, -32),
 		Vector2(14, -48),
 		Color("#805333"),
@@ -429,21 +437,21 @@ func draw_deciduous():
 		var r := 10+((shape>>(i*3))%4)
 		if distant:
 			var radius := Vector2.ONE*(r+3)
-			foliage.draw_texture_rect(nature.sky.cloud_disc,Rect2(p-radius,2*radius),false,green.darkened(0.35))
-			foliage.draw_texture_rect(nature.sky.cloud_disc,Rect2(p-radius+Vector2(1,0),2*radius-Vector2(3,4)),false,green)
+			batch.rect(Rect2(p-radius,2*radius),green.darkened(0.35),true)
+			batch.rect(Rect2(p-radius+Vector2(1,0),2*radius-Vector2(3,4)),green,true)
 			continue
-		foliage.draw_circle(p,r+1,green.darkened(0.38))
-		foliage.draw_circle(p+Vector2(-1,-2),r-1,green)
+		batch.disc(p,r+1,green.darkened(0.38))
+		batch.disc(p+Vector2(-1,-2),r-1,green)
 		for j in 8:
 			var offset := Vector2.RIGHT.rotated(j*TAU/8)*(r-1)
 			var tuft := (p+offset).round()
 			var lit := clampf(0.35-(offset.x+offset.y)*0.065,0,1)
 			var tint := green.darkened(0.3).lerp(green.lightened(0.12),lit)
-			foliage.draw_circle(tuft,3+((shape>>(j+i))%3),tint)
-			foliage.draw_rect(Rect2(tuft-Vector2(2,2),Vector2(3,2)),tint.lightened(0.14))
+			batch.disc(tuft,3+((shape>>(j+i))%3),tint)
+			batch.rect(Rect2(tuft-Vector2(2,2),Vector2(3,2)),tint.lightened(0.14))
 		for j in 7:
 			var leaf := p+Vector2(-2,-3)+Vector2(cos(j*4+i)*6,sin(j*3.5+i)*4)
-			foliage.draw_rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
+			batch.rect(Rect2(leaf.round(),Vector2(3,2)),green.lerp(Color("#dded74"),0.36))
 
 func draw_leaf(age: float, variant: float, tint: Color):
 	if age <= 0.0 or age >= 3.3:

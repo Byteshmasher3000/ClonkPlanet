@@ -88,6 +88,15 @@ des Godot-Prozesses in MiB. `p95_ms` ist die Zeit, innerhalb der 95 Prozent
 der Bilder fertig waren. Die Ziffern 0, 1 und 2 stehen für Energiesparend,
 Ausgeglichen und Hoch. Die tatsächlich gerenderte Auflösung steht in
 `build/profile-run.log`. Die FPS-Grenzen bleiben standardmäßig eingeschaltet.
+`draw_calls` gibt den Mittelwert der von Godot gezählten Zeichenaufrufe pro
+Bild an. Pro Szene erzeugt der erste Durchlauf auf Hoch nach der Messung
+ein Vergleichsbild im Ordner `build/`.
+
+Die Baumkronen verwenden pro Baum ein Mesh, die normalen Lager und Werkstätten
+jeweils eine gemeinsame Fassade pro Gebäudetyp. Rauch, Schilder und Ausbau
+bleiben getrennt. Berge und Baumlinie verschieben sich mit der Kamera.
+Ihre Geometrie wird bei Änderungen an Farben, Jahreszeit, Zoom oder beim
+Verlassen des vorbereiteten Bereichs neu aufgebaut.
 
 Mit dem zusätzlichen Parameter `-Uncapped` misst du die Leistungsreserven.
 Der Test deaktiviert die dynamische FPS-Regelung, das feste Limit und VSync

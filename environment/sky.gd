@@ -221,25 +221,44 @@ func _draw():
 		draw_cavern(screen)
 
 # Stable world-space silhouettes, scrolling at a fraction of camera speed.
+const Batch = preload("res://environment/canvas_batch.gd")
+var mountain_mesh: ArrayMesh
+var mountain_style := []
+var mountain_range := Vector2.ZERO
+var forest_mesh: ArrayMesh
+var forest_style := []
+var forest_range := Vector2.ZERO
+
 func draw_horizon(screen: Rect2, haze: Color, sun: float, storm: float):
-	var base := screen.position
-	var height := screen.size.y
 	var shadow := haze.lerp(Color("#43557e"),0.38+storm*0.13)
 	var face := shadow.lerp(haze,0.42)
 	var frost := Color("#d9eff6").lerp(haze,0.42+storm*0.35)
-	var shift := base.x * 0.065
-	for j in range(floori(shift/122)-2, ceili((screen.size.x+shift)/122)+2):
+	var shift := screen.position.x*0.065
+	var style := [screen.size.y,nature.terrain.map_seed,nature.terrain.profile,nature.season(),
+		shadow.to_rgba32(),face.to_rgba32(),frost.lerp(shadow,0.35*(1-sun)).to_rgba32()]
+	if mountain_style != style or shift < mountain_range.x or shift+screen.size.x > mountain_range.y:
+		mountain_style = style
+		mountain_range = Vector2(shift-256,shift+screen.size.x+256)
+		mountain_mesh = build_horizon(screen,shadow,face,frost,sun)
+	draw_mesh(mountain_mesh,null,Transform2D(0,screen.position-Vector2(shift,0)))
+
+func build_horizon(screen: Rect2,shadow: Color,face: Color,frost: Color,sun: float) -> ArrayMesh:
+	var batch := Batch.new()
+	var height := screen.size.y
+	for j in range(floori(mountain_range.x/122)-2,ceili(mountain_range.y/122)+2):
 		var code := hash(Vector2i(j,nature.terrain.map_seed))
-		var foot := base+Vector2(j*122-shift,height*0.75)
+		var foot := Vector2(j*122,height*0.75)
 		var peak := foot+Vector2(code%43-21,-height*(0.27+(code%14)*0.01))
 		var left := foot+Vector2.LEFT*126
 		var right := foot+Vector2.RIGHT*143
 		var ridge := peak.lerp(right,0.54)+Vector2(-46,0)
-		draw_primitive([left,peak,right],[shadow],[])
-		draw_primitive([left,peak,ridge,foot],[face],[])
+		batch.polygon([left,peak,right],shadow)
+		batch.quad(left,peak,ridge,foot,face)
 		if nature.season() == 3 or (code%3 == 0 and nature.terrain.profile not in [Worlds.DESERT,Worlds.WEST]):
 			var cap := 0.34 if nature.season() == 3 else 0.17
-			draw_colored_polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
+			batch.polygon([left.lerp(peak,1-cap),peak,peak.lerp(right,cap),peak.lerp(ridge,cap),peak+Vector2(-7,height*cap*0.42)],frost.lerp(shadow,0.35*(1-sun)))
+
+	return batch.bake()
 
 func draw_treeline(screen: Rect2, haze: Color, limit: int):
 	# Unterhalb der Felsabdeckung ist die ganze Silhouette verdeckt.
@@ -251,25 +270,34 @@ func draw_treeline(screen: Rect2, haze: Color, limit: int):
 		shade = shade.lerp(Color("#945732"),0.48)
 	var shift := screen.position.x*0.46
 	var distant := get_canvas_transform().x.length() < 0.8
-	for j in range(floori(shift/13)-1,ceili((screen.size.x+shift)/13)+1):
+	var style := [screen.size.y,nature.terrain.map_seed,season,distant,shade.to_rgba32(),haze.to_rgba32()]
+	if forest_style != style or shift < forest_range.x or shift+screen.size.x > forest_range.y:
+		forest_style = style
+		forest_range = Vector2(shift-192,shift+screen.size.x+192)
+		forest_mesh = build_forest(screen,shade,haze,season,distant)
+	draw_mesh(forest_mesh,cloud_disc,Transform2D(0,screen.position-Vector2(shift,0)))
+
+func build_forest(screen: Rect2,shade: Color,haze: Color,season: int,distant: bool) -> ArrayMesh:
+	var batch := Batch.new()
+	for j in range(floori(forest_range.x/13)-2,ceili(forest_range.y/13)+2):
 		var code := hash(Vector2i(j,nature.terrain.map_seed))
-		var x := j*13 - shift
+		var x := j*13
 		var y := screen.size.y*0.59+sin(j*0.23)*12+cos(j*0.37)*7
-		var foot := screen.position + Vector2(x,y)
+		var foot := Vector2(x,y)
 		var h := 14+code%29
-		draw_rect(Rect2(foot-Vector2(7,0),Vector2(14,maxf(0,screen.size.y-y))),shade)
+		batch.rect(Rect2(foot-Vector2(7,0),Vector2(14,maxf(0,screen.size.y-y))),shade)
 		var crown := foot+Vector2((code>>6)%7-3,0)
 		var ink := shade.lerp(haze,0.04*((code>>4)%3))
 		if distant:
 			if code%4 == 0 and season != 3:
-				disc_at(crown+Vector2(0,-h*0.36),h*0.45,ink)
+				batch.disc(crown+Vector2(0,-h*0.36),h*0.45,ink)
 			else:
-				draw_primitive([crown+Vector2(0,-h),crown+Vector2(11,2),crown+Vector2(-11,2)],[ink],[])
+				batch.polygon([crown+Vector2(0,-h),crown+Vector2(11,2),crown+Vector2(-11,2)],ink)
 			continue
 		if code%4 == 0 and season != 3:
-			disc_at(crown+Vector2(0,-h*0.4),h*0.42,ink)
-			disc_at(crown+Vector2(6,-h*0.32),h*0.34,ink)
-			disc_at(crown+Vector2(-5,-h*0.24),h*0.36,ink)
+			batch.disc(crown+Vector2(0,-h*0.4),h*0.42,ink)
+			batch.disc(crown+Vector2(6,-h*0.32),h*0.34,ink)
+			batch.disc(crown+Vector2(-5,-h*0.24),h*0.36,ink)
 		else:
 			var width := 7.0+(code>>8)%6
 			var outline := PackedVector2Array([crown+Vector2(0,-h)])
@@ -282,7 +310,8 @@ func draw_treeline(screen: Rect2, haze: Color, limit: int):
 					outline.append(edge)
 					if side == 1 and row < 2:
 						outline.append(edge-Vector2(4,0))
-			draw_colored_polygon(outline,ink)
+			batch.polygon(outline,ink)
+	return batch.bake()
 
 # Distant limestone ridges move more slowly than the playable terrain.
 func draw_cavern(screen: Rect2):

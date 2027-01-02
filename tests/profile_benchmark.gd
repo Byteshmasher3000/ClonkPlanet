@@ -1,6 +1,7 @@
 extends "res://tests/fps_large.gd"
 
 var uncapped := "--uncapped" in OS.get_cmdline_user_args()
+var reference := "--draw-reference" in OS.get_cmdline_user_args()
 var prefix := "res://build/uncapped-" if uncapped else "res://build/profile-"
 const DURATION := 4.0
 @onready var saver = $"../HUD".power_saver
@@ -38,12 +39,14 @@ func trial(scene: String, level: int, repeat: int):
 	var key := "%s-%d-%d" % [scene,level,repeat]
 	mark(key)
 	var times := PackedInt64Array()
+	var calls := 0
 	var last := Time.get_ticks_usec()
 	start = last
 	while last-start < DURATION*1e6:
 		drive(scene,(last-start)/1e6)
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
+		calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		times.append(now-last)
 		last = now
 	mark("idle")
@@ -55,9 +58,13 @@ func trial(scene: String, level: int, repeat: int):
 	var fps := times.size()*1e6/(last-start)
 	var p95 := times[ceili(times.size()*0.95)-1]/1000.0
 	print("RESULT ",key," fps=",snappedf(fps,0.1)," p95=",p95," cap=",Engine.max_fps," state=",saver.state," buildings=",get_tree().get_nodes_in_group("buildings").size())
-	readings.append("%s,%d,%d,%.3f,%.3f,%.3f,%d,%d" % [key,level,repeat,fps,p95,times[-1]/1000.0,Engine.max_fps,get_tree().get_nodes_in_group("buildings").size()])
+	readings.append("%s,%d,%d,%.3f,%.3f,%.3f,%d,%d,%.2f" % [key,level,repeat,fps,p95,times[-1]/1000.0,Engine.max_fps,get_tree().get_nodes_in_group("buildings").size(),float(calls)/times.size()])
+	if level == 2 and repeat == 0:
+		get_viewport().get_texture().get_image().save_png(prefix+scene+".png")
 
 func run():
+	if reference:
+		prefix = "res://build/before-rendering/reference-"
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(2)
 		return
@@ -68,7 +75,7 @@ func run():
 		Engine.max_fps = 0
 		saver.state = "uncapped"
 	print("DEVICE ",RenderingServer.get_video_adapter_name()," viewport=",get_viewport().get_texture().get_size()," world=",world.terrain.WIDTH,"x",world.terrain.HEIGHT," seed=",world.terrain.map_seed)
-	readings.append("key,profile,round,fps,p95_ms,max_ms,cap,buildings")
+	readings.append("key,profile,round,fps,p95_ms,max_ms,cap,buildings,draw_calls")
 	for scene in ["Wide","Travel","Storm","Buildings"]:
 		if scene == "Buildings":
 			n.weather = 0

@@ -72,6 +72,10 @@ func _ready():
 	terrain.solidity_changed.connect(mark_ground)
 
 
+var last_feet := Vector2.INF
+var last_dead := false
+var had_effects := false
+
 func _process(delta):
 
 	if is_instance_valid(target):
@@ -88,12 +92,18 @@ func _process(delta):
 
 		register_buildings()
 		update_buildings(elapsed)
+		queue_redraw()
 
 	status_timer = maxf(0.0, status_timer - delta)
 
 	update_particles(delta)
 
-	queue_redraw()
+	var effects := is_instance_valid(target) or not particles.is_empty() or status_timer > 0
+	if effects or had_effects or last_feet != player.global_position or last_dead != player.is_dead:
+		queue_redraw()
+	last_feet = player.global_position
+	last_dead = player.is_dead
+	had_effects = effects
 
 
 # Neue Gebaeude automatisch registrieren
@@ -725,11 +735,13 @@ func _draw():
 
 		var state: Dictionary = building_states[building]
 
-		var pos = to_local(building.global_position)
-
 		var health_ratio = (
 			state["health"] / state["max_health"]
 		)
+		var near: bool = building.global_position.distance_squared_to(player.global_position) < 128*128
+		if not near and health_ratio > 0.75:
+			continue
+		var pos = to_local(building.global_position)
 
 		if building.is_in_group("coal_power_plants"):
 			draw_coal_damage(pos, health_ratio)
@@ -740,7 +752,7 @@ func _draw():
 		else:
 			draw_damage(pos, health_ratio)
 
-		if preload("res://ui/building_display.gd").in_front(building, player):
+		if near and preload("res://ui/building_display.gd").in_front(building, player):
 
 			if building.is_in_group("batteries"):
 				# Oberhalb des kleinen Gehaeuses, getrennt von der Ladeanzeige.

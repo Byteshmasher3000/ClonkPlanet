@@ -316,110 +316,7 @@ func _draw():
 			draw_smoke()
 		return
 
-	# Holzwand
-	draw_rect(
-		Rect2(-36, -36, 72, 36),
-		Color("#A57849")
-	)
-
-	for y in range(-36, 0, 5):
-
-		draw_line(
-			Vector2(-36, y),
-			Vector2(36, y),
-			Color("#805333"),
-			1.0
-		)
-
-	# Stuetzbalken
-	draw_rect(
-		Rect2(-36, -36, 4, 36),
-		Color("#67462F")
-	)
-
-	draw_rect(
-		Rect2(32, -36, 4, 36),
-		Color("#67462F")
-	)
-
-	# Schornstein
-	draw_rect(
-		Rect2(19, -63, 9, 30),
-		Color("#777B80")
-	)
-
-	draw_rect(
-		Rect2(17, -65, 13, 4),
-		Color("#50555B")
-	)
-
-	# Dach
-	draw_colored_polygon(
-		PackedVector2Array([
-			Vector2(-42, -34),
-			Vector2(0, -58),
-			Vector2(42, -34)
-		]),
-		Color("#67462F")
-	)
-
-	draw_line(
-		Vector2(-42, -34),
-		Vector2(0, -58),
-		Color("#98663C"),
-		3.0
-	)
-
-	draw_line(
-		Vector2(0, -58),
-		Vector2(42, -34),
-		Color("#98663C"),
-		3.0
-	)
-
-	# Werkstatteingang
-	draw_rect(
-		Rect2(-12, -27, 24, 27),
-		Color("#44352A")
-	)
-
-	# Werkbank
-	draw_rect(
-		Rect2(-10, -13, 20, 4),
-		Color("#98663C")
-	)
-
-	draw_rect(
-		Rect2(-8, -9, 3, 9),
-		Color("#67462F")
-	)
-
-	draw_rect(
-		Rect2(5, -9, 3, 9),
-		Color("#67462F")
-	)
-
-	# Amboss
-	draw_rect(
-		Rect2(-6, -17, 12, 4),
-		Color("#777B80")
-	)
-
-	draw_rect(
-		Rect2(-3, -13, 6, 3),
-		Color("#50555B")
-	)
-
-	# Fenster
-	draw_window(Vector2(-28, -25))
-	draw_window(Vector2(18, -25))
-
-	# Schild
-	draw_rect(
-		Rect2(-24, -35, 48, 9),
-		Color("#D6A579")
-	)
-
+	draw_mesh(preload("res://buildings/wood_facade.gd").get_mesh(true),null)
 	draw_string(
 		ThemeDB.fallback_font,
 		Vector2(-20, -28),
@@ -433,36 +330,6 @@ func _draw():
 	if production_powered:
 
 		draw_smoke()
-
-
-func draw_window(pos: Vector2):
-
-	draw_rect(
-		Rect2(pos, Vector2(10, 12)),
-		Color("#67462F")
-	)
-
-	draw_rect(
-		Rect2(
-			pos + Vector2(2, 2),
-			Vector2(6, 8)
-		),
-		Color("#7098AA")
-	)
-
-	draw_line(
-		pos + Vector2(5, 2),
-		pos + Vector2(5, 10),
-		Color("#67462F"),
-		1.0
-	)
-
-	draw_line(
-		pos + Vector2(2, 6),
-		pos + Vector2(8, 6),
-		Color("#67462F"),
-		1.0
-	)
 
 
 # Rauch waehrend der Produktion

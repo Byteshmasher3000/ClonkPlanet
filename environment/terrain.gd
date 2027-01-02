@@ -91,8 +91,20 @@ func rebuild_palette():
 	dirty_chunks.clear()
 	previous_window = Rect2i()
 
-func page_image(key: Vector2i) -> Image:
-	return Image.create_from_data(CHUNK_SIZE,CHUNK_SIZE,false,Image.FORMAT_R8,materials.page(key))
+var empty_chunk := PackedByteArray()
+
+func upload_tile(tile: Sprite2D,key: Vector2i):
+	if empty_chunk.is_empty():
+		empty_chunk.resize(Pages.CELLS)
+	var data := materials.page(key)
+	tile.visible = data != empty_chunk
+	if not tile.visible:
+		return
+	var image := Image.create_from_data(CHUNK_SIZE,CHUNK_SIZE,false,Image.FORMAT_R8,data)
+	if tile.texture:
+		tile.texture.update(image)
+	else:
+		tile.texture = ImageTexture.create_from_image(image)
 
 var view_margin := 1
 
@@ -120,13 +132,12 @@ func stream_view(view: Rect2):
 			var tile: Sprite2D
 			if not reuse.is_empty():
 				tile = reuse.pop_back()
-				tile.texture.update(page_image(key))
 			else:
 				tile = Sprite2D.new()
-				tile.texture = ImageTexture.create_from_image(page_image(key))
 				tile.centered = false
 				tile.material = shader_material
 				add_child(tile)
+			upload_tile(tile,key)
 			tile.position = Vector2(key*CHUNK_SIZE)
 			sprites[key] = tile
 	for tile in reuse:
@@ -547,7 +558,7 @@ func set_terrain_material(x: int, y: int, material: int):
 func update_chunks():
 	for key in dirty_chunks:
 		if sprites.has(key):
-			sprites[key].texture.update(page_image(key))
+			upload_tile(sprites[key],key)
 	dirty_chunks.clear()
 
 func get_terrain_material(x: int, y: int) -> int:
