@@ -516,10 +516,8 @@ func collides(pos: Vector2) -> bool:
 	var px = floori(local_pos.x)
 	var py = floori(local_pos.y)
 
-	for x in range(
-		px - HALF_WIDTH,
-		px + HALF_WIDTH
-	):
+	var radius := 14 if model in [Model.HAND,Model.MOTOR] else HALF_WIDTH
+	for x in range(px - radius, px + radius):
 
 		for y in range(
 			py - BODY_HEIGHT,
@@ -689,11 +687,11 @@ func _draw():
 		preload("res://gameplay/machine_art.gd").paint(self)
 	else:
 		if is_mine_cart():
-			draw_set_transform(Vector2.ZERO,0,Vector2(1.22,1.14))
+			draw_set_transform(Vector2.ZERO,0,Vector2(0.75,0.75))
 		draw_cart()
 		draw_set_transform(Vector2.ZERO)
 	if is_mine_cart():
-		var mount := Vector2(19*heading,-24)
+		var mount := Vector2(11*heading,-17)
 		draw_rect(Rect2(mount-Vector2(4,4),Vector2(8,9)),Color("#233342"))
 		draw_rect(Rect2(mount-Vector2(2,2),Vector2(4,5)),Color("#ffea98") if lamp_on else Color("#768896"))
 		if lamp_on:

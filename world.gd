@@ -184,8 +184,8 @@ func prepare_ground(x: int, half_width: int) -> int:
 	terrain.update_chunks()
 	return surface_y
 
-func spawn_warehouse(x: int, bulk_only := false):
-	var surface_y = prepare_ground(x, 40)
+func spawn_warehouse(x: int, bulk_only := false, floor_y := -1):
+	var surface_y = floor_y if floor_y >= 0 else prepare_ground(x, 40)
 	if surface_y < 0:
 		return null
 	var warehouse = WAREHOUSE_SCENE.instantiate()
@@ -196,8 +196,8 @@ func spawn_warehouse(x: int, bulk_only := false):
 	add_child(warehouse)
 	return warehouse
 
-func spawn_workshop(x: int):
-	var surface_y = prepare_ground(x, 45)
+func spawn_workshop(x: int, floor_y := -1):
+	var surface_y = floor_y if floor_y >= 0 else prepare_ground(x, 45)
 	if surface_y < 0:
 		return null
 	var workshop = WORKSHOP_SCENE.instantiate()
@@ -274,8 +274,8 @@ func spawn_cart(x: int):
 	add_child(cart)
 	return cart
 
-func spawn_wind_turbine(x: int):
-	var surface_y = prepare_ground(x, 14)
+func spawn_wind_turbine(x: int, floor_y := -1):
+	var surface_y = floor_y if floor_y >= 0 else prepare_ground(x, 14)
 	if surface_y < 0:
 		return null
 	var turbine = WIND_TURBINE_SCENE.instantiate()
@@ -284,8 +284,8 @@ func spawn_wind_turbine(x: int):
 	add_child(turbine)
 	return turbine
 
-func spawn_coal_power_plant(x: int):
-	var surface_y = prepare_ground(x, 48)
+func spawn_coal_power_plant(x: int, floor_y := -1):
+	var surface_y = floor_y if floor_y >= 0 else prepare_ground(x, 48)
 	if surface_y < 0:
 		return null
 	var plant = COAL_POWER_PLANT_SCENE.instantiate()

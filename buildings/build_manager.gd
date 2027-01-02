@@ -50,6 +50,7 @@ var can_build := false
 
 var preview_position := Vector2.ZERO
 var preview_x := 0
+var tunnel_floor := -1
 
 var status_text := ""
 
@@ -279,7 +280,39 @@ func snap_belt(point: Vector2) -> Vector2:
 				best = end
 	return best
 
+func building_height() -> int:
+	match selected_building:
+		BuildingType.WINDRAD: return 125
+		BuildingType.WERKSTATT: return 65
+		BuildingType.LAGERHAUS, BuildingType.SCHUETTGUTLAGER: return 60
+		BuildingType.FELD: return 24
+		BuildingType.MUEHLE: return 90
+		BuildingType.WACHTURM, BuildingType.MAUER, BuildingType.FALLE:
+			return preload("res://buildings/defense.gd").HEIGHTS[selected_building-BuildingType.WACHTURM]
+	return 68
+
+func tunnel_site(start: int) -> bool:
+	var y := start
+	while y < terrain.HEIGHT and y <= start + BUILD_REACH and not terrain.is_solid(preview_x,y):
+		y += 1
+	preview_position = terrain.to_global(Vector2(preview_x,y))
+	status_text = "Ebener Tunnelboden nötig"
+	if y >= terrain.HEIGHT or y > start + BUILD_REACH:
+		return false
+	var width := get_half_width()
+	var height := building_height()
+	for x in range(preview_x-width,preview_x+width):
+		if not terrain.is_solid(x,y):
+			return false
+		for row in range(y-height,y):
+			if row < 0 or terrain.is_solid(x,row):
+				status_text = "Freiraum nötig · %d × %d px" % [width*2,height]
+				return false
+	tunnel_floor = y
+	return true
+
 func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
+	tunnel_floor = -1
 	grade.clear()
 
 	can_build = false
@@ -370,6 +403,9 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	preview_position = terrain.to_global(
 		Vector2(preview_x, surface_y)
 	)
+	if local_mouse.y > surface_y + MAX_GROUND_DIFFERENCE and not terrain.is_solid(preview_x,roundi(local_mouse.y)-1):
+		if not tunnel_site(roundi(local_mouse.y)):
+			return
 
 	if player.global_position.distance_to(
 		preview_position
@@ -382,11 +418,11 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 		status_text = "Gebaeude im Weg"
 		return
 
-	if not check_tree_distance():
+	if tunnel_floor < 0 and not check_tree_distance():
 		status_text = "Baum im Weg"
 		return
 
-	if not plan_ground(preview_x):
+	if tunnel_floor < 0 and not plan_ground(preview_x):
 		grade.clear()
 		return
 	if player.global_position.distance_to(preview_position) > BUILD_REACH:
@@ -489,6 +525,9 @@ func check_building_distance() -> bool:
 				continue
 
 			checked[building] = true
+			var dy: float = building.global_position.y - preview_position.y
+			if dy >= (125 if building.is_in_group("wind_turbines") else 68) or dy <= -building_height():
+				continue
 
 			var distance_x = absf(
 				building.global_position.x
@@ -578,23 +617,23 @@ func place_building():
 			building = preload("res://gameplay/cart.tscn").instantiate()
 			building.model = 1 if selected_building == BuildingType.MOTORLORE else 2
 		BuildingType.LAGERHAUS, BuildingType.SCHUETTGUTLAGER:
-			building = world.spawn_warehouse(preview_x, selected_building == BuildingType.SCHUETTGUTLAGER)
+			building = world.spawn_warehouse(preview_x, selected_building == BuildingType.SCHUETTGUTLAGER,tunnel_floor)
 
 		BuildingType.WERKSTATT:
-			building = world.spawn_workshop(preview_x)
+			building = world.spawn_workshop(preview_x,tunnel_floor)
 
 		_ when selected_building in preload("res://data/production.gd").MODELS:
 			building = preload("res://buildings/factory.tscn").instantiate()
 			building.model = preload("res://data/production.gd").MODELS.find(selected_building)
 		BuildingType.GENERATOR:
-			building = world.spawn_coal_power_plant(preview_x)
+			building = world.spawn_coal_power_plant(preview_x,tunnel_floor)
 			if building:
 				building.generator = true
 		BuildingType.KOHLEKRAFTWERK:
-			building = world.spawn_coal_power_plant(preview_x)
+			building = world.spawn_coal_power_plant(preview_x,tunnel_floor)
 
 		BuildingType.WINDRAD:
-			building = world.spawn_wind_turbine(preview_x)
+			building = world.spawn_wind_turbine(preview_x,tunnel_floor)
 		BuildingType.WASSERKRAFT:
 			building = preload("res://power/hydro.tscn").instantiate()
 

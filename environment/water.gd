@@ -212,17 +212,21 @@ func rainfall(x: int, height: int) -> bool:
 
 # Nur Niederschlagswasser an der offenen Oberfläche verdunsten lassen.
 func evaporate():
-	var budget := 2
+	var budget := 6
 	for p in rain.keys():
-		if p.y >= nature.surface[p.x] or pending(p):
+		if not water_pixels.has(p):
+			rain.erase(p)
+			continue
+		if p.y >= nature.surface[p.x]:
 			continue
 		var top: Vector2i = p
 		while water_pixels.has(top+Vector2i.UP):
 			top += Vector2i.UP
-		if top != p and not rain.has(top):
-			continue
+		# Bei gemischtem Wasser verdunstet oben die Regenmenge.
 		if not can_flow_to(top+Vector2i.UP) or nature.temperature(p.x) <= 0:
 			continue
+		if not rain.has(top):
+			rain.erase(p)
 		remove_water(top.x,top.y)
 		budget -= 1
 		if budget == 0:

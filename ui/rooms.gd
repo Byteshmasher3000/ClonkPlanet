@@ -278,6 +278,7 @@ func create_pack():
 		cell.add_theme_font_size_override("font_size", 13)
 		cell.toggle_mode = true
 		cell.draw.connect(draw_stack.bind(cell, i))
+		cell.gui_input.connect(discard_stack.bind(i))
 		cell.set_drag_forwarding(drag_stack.bind(i),can_drop_stack.bind(i),drop_stack.bind(i))
 		cell.clip_text = true
 		cells.append(cell)
@@ -720,6 +721,19 @@ func draw_stack(cell: Button, index: int):
 	cell.draw_set_transform(Vector2.ZERO)
 
 
+func discard_stack(event: InputEvent, index: int):
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		return
+	if not player.inventory[index] or is_instance_valid(player.inside):
+		return
+	var previous: int = player.hand
+	player.select_hand(index)
+	player.release_item(player.global_position + Vector2.UP * 12, Vector2(player.facing * 95,-65), event.shift_pressed)
+	if previous != index:
+		player.select_hand(previous)
+	refresh_pack()
+	cells[index].accept_event()
+
 func choose_slot(index: int):
 	player.select_hand(index if index >= 0 and player.inventory[index] else -1)
 	if player.carried_item:
@@ -792,7 +806,7 @@ func refresh_pack():
 		while text_size>9 and cell.get_theme_font("font").get_string_size(cell.text.strip_edges(),HORIZONTAL_ALIGNMENT_LEFT,-1,text_size).x>66:
 			text_size -= 1
 		cell.add_theme_font_size_override("font_size",text_size)
-		cell.tooltip_text = "%s × %d · Ziehen zum Umsortieren" % [ITEMS[stack.item_type],stack.stack_count] if stack else "Freier Platz"
+		cell.tooltip_text = "%s × %d · Ziehen zum Umsortieren\nRechtsklick wirft 1 weg · Umschalt + Rechtsklick den Stapel" % [ITEMS[stack.item_type],stack.stack_count] if stack else "Freier Platz"
 		cell.queue_redraw()
 		cell.set_pressed_no_signal(player.hand == i)
 		cell.add_theme_color_override("font_color", hud.INK if stack else hud.MUTED)

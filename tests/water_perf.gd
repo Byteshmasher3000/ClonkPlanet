@@ -77,6 +77,11 @@ func _ready():
 	water.evaporate()
 	assert(water.rain.is_empty() and water.water_pixels.size()==1 and water.has_water(31,79))
 	water.remove_water(31,79)
+	assert(water.rainfall(30,1))
+	assert(water.add_water(30,78,false))
+	water.evaporate()
+	assert(water.rain.is_empty() and water.water_pixels.size()==1)
+	water.remove_water(30,79)
 	var start := Time.get_ticks_usec()
 	for x in range(100,1100):
 		for y in range(100,200):

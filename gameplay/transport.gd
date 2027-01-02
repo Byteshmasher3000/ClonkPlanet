@@ -7,6 +7,12 @@ var filter_slot := -1
 var transfer_delay := 0.0
 var mode := 0
 var depth := 0.0
+var shaft_depth := 0.0
+var automatic_axis := 0
+var last_arrow := 0
+var last_press := 0
+var braking := false
+var passengers := []
 var direction := 1
 var phase := 0.0
 @onready var player = get_parent().get_node("Player")
@@ -45,6 +51,21 @@ func control_distance() -> float:
 	return minf(offset.length(), offset.distance_to(Vector2.DOWN * depth))
 
 func _input(event):
+	if is_in_group("selected_lift") and controls_enabled() and event is InputEventKey and event.pressed and not event.echo:
+		var key := Bindings.logical(event)
+		if key in [KEY_UP,KEY_DOWN]:
+			var now := Time.get_ticks_msec()
+			if automatic_axis:
+				automatic_axis = 0
+				braking = true
+				last_arrow = 0
+			elif last_arrow == key and now - last_press <= 330:
+				automatic_axis = 1 if key == KEY_DOWN else -1
+				last_arrow = 0
+			else:
+				last_arrow = key
+				last_press = now
+			return
 	if mode == Mode.LIFT and controls_enabled() and event is InputEventKey and event.pressed and not event.echo and Bindings.logical(event) == KEY_W:
 		var closest = null
 		var distance := 34.0
@@ -55,6 +76,7 @@ func _input(event):
 		if closest == self:
 			var active = get_tree().get_first_node_in_group("selected_lift")
 			if active:
+				active.reset_drive()
 				active.remove_from_group("selected_lift")
 			if active != self:
 				add_to_group("selected_lift")
@@ -148,6 +170,11 @@ func route_stack(item, slot: int):
 		if item.stack_count == 0:
 			item.queue_free()
 
+func reset_drive():
+	automatic_axis = 0
+	last_arrow = 0
+	braking = false
+
 func _physics_process(delta):
 	if is_in_group("conveyors"):
 		var tier: int = get_parent().simulation_tier(position)
@@ -185,11 +212,19 @@ func _physics_process(delta):
 	var nearby = player.global_position.distance_to(global_position) <= 34
 	var rider = null
 	if mode == Mode.LIFT:
-		if not player.is_dead and not is_instance_valid(player.inside) and absf(player.global_position.x - end.x) <= 17 and absf(player.global_position.y - end.y) <= 9 and player.velocity.y >= 0:
-			rider = player
-			for cart in get_tree().get_nodes_in_group("carts"):
-				if cart.riding():
-					rider = null
+		passengers.clear()
+		var seated := false
+		for cart in get_tree().get_nodes_in_group("carts"):
+			var gap: Vector2 = cart.global_position - end
+			if cart.model in [cart.Model.HAND,cart.Model.MOTOR] and absf(gap.x) <= 3 and absf(gap.y) <= 8:
+				passengers.append(cart)
+				seated = seated or cart.riding()
+		for person in [player,get_parent().get_node_or_null("Partner")]:
+			if not person or person.is_dead or is_instance_valid(person.inside):
+				continue
+			var gap: Vector2 = person.global_position - end
+			if absf(gap.x) <= 17 and absf(gap.y) <= 9 and person.velocity.y >= 0 and not (person == player and seated):
+				passengers.append(person)
 	else:
 		for cart in get_tree().get_nodes_in_group("carts"):
 			if not cart.grabbed and cart.global_position.distance_to(end) <= 18:
@@ -198,11 +233,36 @@ func _physics_process(delta):
 
 	var axis := 0
 	if is_in_group("selected_lift") and (not controls_enabled() or control_distance() > 34):
+		reset_drive()
 		remove_from_group("selected_lift")
 	var enabled = nearby and not get_tree().get_first_node_in_group("selected_lift") if mode == Mode.WINCH else is_in_group("selected_lift") and (power.has_power(self) or get_parent().research.level >= 3)
 	if controls_enabled() and enabled:
 		axis = int(Bindings.held(KEY_DOWN)) - int(Bindings.held(KEY_UP))
+	if mode == Mode.LIFT:
+		if not enabled:
+			reset_drive()
+		if braking:
+			braking = axis != 0
+			axis = 0
+		elif automatic_axis:
+			axis = automatic_axis
+		elif not is_in_group("selected_lift") and (power.has_power(self) or get_parent().research.level >= 3):
+			var destination := 0.0
+			var nearest := INF
+			for person in [player,get_parent().get_node_or_null("Partner")]:
+				if not person or person.is_dead or is_instance_valid(person.inside):
+					continue
+				var offset := to_local(person.global_position)
+				if absf(offset.x) <= 34 and offset.y >= -9 and offset.y <= shaft_depth + 9 and absf(offset.y-depth) < nearest:
+					nearest = absf(offset.y-depth)
+					destination = depth if person in passengers else clampf(offset.y,0,shaft_depth)
+			axis = int(signf(destination-depth))
+			delta = minf(delta,absf(destination-depth)/drive_speed())
+	var before := depth
 	advance(axis, delta, rider)
+	passengers.clear()
+	if automatic_axis and depth == before:
+		reset_drive()
 
 func clear_row(point: Vector2i) -> bool:
 	var types = terrain.MaterialType
@@ -214,12 +274,15 @@ func clear_row(point: Vector2i) -> bool:
 			terrain.set_terrain_material(x, point.y, types.LUFT)
 	return true
 
-func advance(axis: int, delta: float, rider):
+func drive_speed() -> float:
 	var speed := 72.0 if mode == Mode.LIFT else 40.0
-	var limit := maxf(0, terrain.HEIGHT - terrain.to_local(global_position).y - 1)
 	if get_parent().research.level >= 3:
 		speed *= 0.5 if mode == Mode.LIFT and not power.has_power(self) else 1.25
-	var target := clampf(depth + axis * speed * delta, 0, limit)
+	return speed
+
+func advance(axis: int, delta: float, rider):
+	var limit := maxf(0, terrain.HEIGHT - terrain.to_local(global_position).y - 1)
+	var target := clampf(depth + axis * drive_speed() * delta, 0, limit)
 	for i in ceili(absf(target - depth)):
 		var next := move_toward(depth, target, 1)
 		var point := Vector2i(terrain.to_local(global_position + Vector2.DOWN * next))
@@ -229,7 +292,19 @@ func advance(axis: int, delta: float, rider):
 			break
 		if rider and rider.collides(rider.position + Vector2.DOWN * (global_position.y + next - rider.global_position.y)):
 			break
+		var blocked := false
+		for body in passengers:
+			if body.collides(body.position + Vector2.DOWN * (global_position.y + next - body.global_position.y)):
+				blocked = true
+				break
+		if blocked:
+			break
 		depth = next
+		shaft_depth = maxf(shaft_depth,depth)
+	for body in passengers:
+		body.move_axis(global_position.y + depth - body.global_position.y, false)
+		body.velocity.y = 0
+		body.grounded = true
 	if rider:
 		rider.move_axis(global_position.y + depth - rider.global_position.y, false)
 		rider.velocity.y = 0
@@ -338,7 +413,7 @@ func _draw():
 				label += "  "+Bindings.caption(KEY_U)+" "+("Alle" if filter_slot < 0 else Cart.ITEM_NAMES[filter_slot])
 	elif mode == Mode.LIFT:
 		draw_headframe()
-		label = "↑ ↓  Aufzug" if power.has_power(self) else "↑ ↓  Handkurbel"
+		label = "↑ ↓ Stopp" if automatic_axis else "↑ ↓ doppelt · Autofahrt"
 	else:
 		draw_rect(Rect2(-16,-24,32,8), steel)
 		var width := 4

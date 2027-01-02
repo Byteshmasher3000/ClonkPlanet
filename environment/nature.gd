@@ -454,6 +454,13 @@ func update_lamps(depth: float):
 		if head.shadow_enabled:
 			update_shadow(origin)
 	# Requests come from the previous draw. Recheck after camera moves and teleports.
+	if daylight < 0.6:
+		for group in ["town_houses","settlements"]:
+			for house in get_tree().get_nodes_in_group(group):
+				if group == "settlements" and house.model in [house.FIELD,house.PARK]:
+					continue
+				if house.is_visible_in_tree() and view.grow(80).has_point(house.global_position):
+					request_light(house.global_position + Vector2.UP*17, Color("#ffbb64"))
 	var nearby := []
 	for source in sources.values():
 		var scale_factor := 0.78 if source[1] == atmosphere.TORCH else 0.58
@@ -475,7 +482,11 @@ func update_lamps(depth: float):
 				lamp.energy += 0.08*sin(clock*13+lamp.position.x)
 
 func update_light():
+	var was_dark := daylight < 0.6
 	daylight = smoothstep(-0.2,0.28,sin((hour-6)*TAU/24))
+	if was_dark != (daylight < 0.6):
+		get_tree().call_group("town_houses","queue_redraw")
+		get_tree().call_group("settlements","queue_redraw")
 	var light := Color("#6979ac").lerp(Color.WHITE,daylight)
 	var twilight := 4*daylight*(1-daylight)
 	light = light.lerp(Color("#ffc195"),twilight*0.42)

@@ -5,7 +5,9 @@ const G = Goods.ItemType
 const Production = preload("res://data/production.gd")
 const Workshop = preload("res://buildings/workshop.gd")
 const Plans = preload("res://data/blueprints.gd")
+const OIL := -100
 const SOURCES := {
+	OIL: "Suche in geschlossenen Felshöhlen um die Weltkoordinate Y = 1.150 (±80 Pixel). Am Boden liegt dunkles Öl mit violettem Rand.",
 	G.HOLZ: "Fälle Bäume an der Oberfläche und sammle das Holz ein.",
 	G.SETZLING: "Beim Fällen eines Baums fällt ein Setzling zum Einpflanzen ab.",
 	G.ERDE: "Grabe direkt unter der Grasdecke.",
@@ -46,6 +48,7 @@ var list: ItemList
 var info: RichTextLabel
 var recipes := {}
 var uses := {}
+var catalog := Goods.DATA.duplicate()
 var ids := Goods.DATA.keys()
 var selected := G.HOLZ
 
@@ -67,6 +70,9 @@ func open(builder):
 	group.add_item("Alle Kategorien")
 	for category in Goods.GROUPS:
 		group.add_item(category)
+	group.add_item("Flüssigkeiten")
+	catalog[OIL] = {"name":"Öl","group":"Flüssigkeiten"}
+	ids.append(OIL)
 	sidebar.add_child(group)
 	list.size_flags_vertical = SIZE_EXPAND_FILL
 	sidebar.add_child(list)
@@ -75,7 +81,7 @@ func open(builder):
 	info.size_flags_stretch_ratio = 2.0
 	info.add_theme_constant_override("line_separation",6)
 	add_child(info)
-	ids.sort_custom(func(a,b): return Goods.DATA[a].name.naturalnocasecmp_to(Goods.DATA[b].name) < 0)
+	ids.sort_custom(func(a,b): return catalog[a].name.naturalnocasecmp_to(catalog[b].name) < 0)
 	for id in ids:
 		recipes[id] = []
 		uses[id] = []
@@ -111,7 +117,7 @@ func refresh(_value = null):
 	var query := search.text.strip_edges().to_lower()
 	var index := 0
 	for id in ids:
-		var item: Dictionary = Goods.DATA[id]
+		var item: Dictionary = catalog[id]
 		if group.selected > 0 and item.group != group.get_item_text(group.selected):
 			continue
 		if not query.is_empty() and not item.name.to_lower().contains(query):
@@ -135,6 +141,22 @@ func follow(meta):
 
 func display(id: int):
 	selected = id
+	if id == OIL:
+		info.text = """[color=#ffd079][font_size=26]Öl[/font_size][/color]   ·   Flüssigkeiten
+
+[color=#ffd079]Fundort[/color]
+%s
+
+[color=#ffd079]Öltank füllen[/color]
+1. Stelle eine Pumpe nahe der Quelle auf und versorge sie mit Strom.
+2. Wähle im Pumpenmenü mit „Flüssigkeit“ Öl aus.
+3. Setze den Einlass (F2) ins Öl und den Auslass (F3) an den Anschluss eines offenen Öltanks.
+4. Starte die Pumpe mit F10 im Fördermodus. Sie benötigt 40 E.
+
+[color=#ffd079]Verarbeitung[/color]
+Stelle den offenen Tank höchstens 200 Pixel von der Raffinerie entfernt auf. Ab Stufe 5 verarbeitet sie das Öl zu Treibstoff oder Kunststoff. Öl lässt sich nur pumpen, nicht im Eimer transportieren.""" % SOURCES[id]
+		info.scroll_to_line(0)
+		return
 	var item: Dictionary = Goods.DATA[id]
 	var sections := PackedStringArray(["[color=#ffd079][font_size=26]%s[/font_size][/color]   ·   %s" % [item.name,item.group]])
 	if SOURCES.has(id):

@@ -36,7 +36,7 @@ const FIELDS = {
 	"CableManager": "network_timer",
 	"item": "charge item_type stack_count velocity grounded pickup_timer",
 	"pole": "",
-	"transport": "mode depth direction filter_slot",
+	"transport": "mode depth shaft_depth direction filter_slot",
 	"cart": "parked lamp_on pickup_exclusions model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
 	"warehouse": "bulk_only level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars industry_stock stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
@@ -183,6 +183,8 @@ static func valid_fields(node, kind, values) -> bool:
 		for id in values.mine_counts:
 			if id not in [0,1,6,9,20,21,22,25,26,27,28,29,30,47] or not values.mine_counts[id] is int or values.mine_counts[id] not in range(100):
 				return false
+	if kind == "transport" and not values.has("shaft_depth"):
+		values.shaft_depth = values.get("depth",0.0)
 	if kind == "transport" and not values.has("filter_slot"):
 		values.filter_slot = -1
 	if kind == "factory" and not values.has("auto_job"):
@@ -368,6 +370,8 @@ static func validate(world, state: Dictionary, freshly_captured := false) -> boo
 			if record.values.filter_slot < -1 or record.values.filter_slot >= types:
 				return false
 			if record.values.mode not in preload("res://gameplay/transport.gd").Mode.values() or record.values.direction not in [-1, 1]:
+				return false
+			if not is_finite(record.values.shaft_depth) or record.values.shaft_depth < 0 or record.values.shaft_depth > terrain.HEIGHT:
 				return false
 			if not is_finite(record.values.depth) or record.values.depth < 0 or record.values.depth > terrain.HEIGHT:
 				return false

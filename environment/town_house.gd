@@ -177,7 +177,7 @@ func _draw():
 	for j in [-14,14]:
 		for row in range(0,h-19,18):
 			draw_rect(Rect2(j-5,-21-row,10,12),beam)
-			draw_rect(Rect2(j-4,-20-row,8,9),Color("#ffce68") if nature.daylight<0.7 else Color("#6095a3"))
+			draw_rect(Rect2(j-4,-20-row,8,9),Color("#ffce68") if nature.daylight<0.6 else Color("#6095a3"))
 			draw_line(Vector2(j,-20-row),Vector2(j,-11-row),beam,1)
 			draw_line(Vector2(j-5,-15-row),Vector2(j+5,-15-row),beam,1)
 		if style == 0 and not shop:

@@ -1077,8 +1077,8 @@ func create_storage_display(panel: Panel):
 
 	var storage_bar = ProgressBar.new()
 	storage_bar.name = "StorageBar"
-	storage_bar.position = Vector2(12, 132)
-	storage_bar.size = Vector2(156, 10)
+	storage_bar.position = Vector2(15, 133)
+	storage_bar.size = Vector2(110, 10)
 	storage_bar.min_value = 0.0
 	storage_bar.max_value = 1.0
 	storage_bar.step = 0.01
@@ -1097,6 +1097,17 @@ func create_storage_display(panel: Panel):
 	storage_bar.add_theme_stylebox_override("fill", storage_fill_style)
 
 	panel.add_child(storage_bar)
+	storage_bar.draw.connect(func():
+		storage_bar.draw_rect(Rect2(-2,-2,114,14), MUTED, false, 1)
+		storage_bar.draw_rect(Rect2(113,2,3,6), MUTED)
+		for i in range(1,10):
+			storage_bar.draw_rect(Rect2(i*11-1,0,2,10), TRACK)
+	)
+	var percent = create_label(panel,"–",Vector2(131,128))
+	percent.name = "StoragePercent"
+	percent.size = Vector2(38,18)
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.add_theme_font_size_override("font_size",12)
 
 	var charge = create_label(
 		panel,
@@ -1133,6 +1144,8 @@ func update_storage_display(panel: Panel, power: Node2D):
 	# Bei null Batterien darf die ProgressBar keinen Maximalwert von null haben.
 	storage_bar.max_value = maxf(1.0, capacity)
 	storage_bar.value = stored
+	var percent: Label = panel.get_node("StoragePercent")
+	percent.text = "%d%%" % roundi(100*stored/capacity) if capacity > 0 else "–"
 
 	if capacity <= 0.0:
 
@@ -1175,6 +1188,7 @@ func update_storage_display(panel: Panel, power: Node2D):
 			storage_fill_style.bg_color = GOLD
 		else:
 			storage_fill_style.bg_color = MINT
+	percent.add_theme_color_override("font_color",storage_fill_style.bg_color)
 
 	# Getrennte Anzeigen: in einem Netz kann geladen, waehrenddessen in
 	# einem anderen Netz entladen werden.

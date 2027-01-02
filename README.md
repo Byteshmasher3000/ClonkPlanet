@@ -12,6 +12,8 @@ mit dem Renderer GL Compatibility.
   ein. Laboraufträge laufen nach dem Schließen des Menüs weiter.
 - **Tab** öffnet das Inventar. Die Suche nach Waren und Gruppen wie
   „Metalle“ blendet unpassende Stapel ab und lässt die Plätze unverändert.
+  **Rechtsklick** wirft ein Stück in Blickrichtung aus dem Inventar.
+  **Umschalt + Rechtsklick** wirft den ganzen Stapel.
 - Im Lager filtert die Suche beide Spalten. Fabriken finden zusätzlich
   Zutaten, etwa „Kohle“ für passende Schmelzrezepte. **Enter** oder **Esc**
   gibt die Tastatur wieder für die Spielsteuerung frei.
@@ -1034,6 +1036,16 @@ Für zusätzliche Anschlüsse kannst du weiterhin Strommasten bauen.
 **B** drücken, einen Plan anklicken und mit Linksklick platzieren.
 Das Material kommt aus deinem Inventar und den Lagern. Die Unterkante der Vorschau
 bestimmt die Höhe, auch über einem Schacht oder im Wasser.
+
+- **Tunnelbau** – Zeige im freigelegten Raum auf den Boden oder knapp darüber.
+  Das Gebäude braucht über die gesamte Breite einen ebenen Boden und genug
+  Platz bis zur Decke. Die Oberfläche bleibt dabei unverändert.
+- **Aufzug** – Geh an den bereits gegrabenen Schacht. Die freie Plattform
+  kommt auf deine Höhe und fährt nach dem Verlassen wieder nach oben.
+  Stelle eine Lore mittig auf die Plattform. Mit **W** übernimmst du die
+  Steuerung. Halte **↑** oder **↓** für die manuelle Fahrt. Zweimal kurz
+  drücken startet die Dauerfahrt bis zum Anschlag oder Hindernis.
+  Eine der beiden Pfeiltasten stoppt die Fahrt. **W** gibt den Aufzug frei.
 
 - Unter **B → Transport** findest du **Stollenverkleidung** (2 Bretter und
   1 Kohle) und **Loren-Schiene** (1 Brett und 1 Eisenbarren). Beide sind

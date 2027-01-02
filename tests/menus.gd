@@ -23,6 +23,9 @@ func run():
 	for id in guide.ids:
 		assert(guide.SOURCES.has(id) or not guide.recipes[id].is_empty(),str(id))
 		guide.display(id)
+	guide.search.text = "öl"
+	guide.refresh()
+	assert(guide.list.item_count == 1 and guide.info.text.contains("Öltank"))
 	guide.search.text = "eisenbarren"
 	guide.refresh()
 	assert(guide.list.item_count == 1 and guide.info.text.contains("Schmelzofen"))

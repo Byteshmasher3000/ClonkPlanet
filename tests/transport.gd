@@ -119,6 +119,30 @@ func run():
 			assert(player.position.y == base.y + 45) # Mechanik erhöht das Tempo um 25 %.
 			rig.advance(-1, 0.5, player)
 			assert(player.position == base)
+			assert(rig.shaft_depth == 45)
+			player.position = base + Vector2(26,30)
+			cart.model = 0
+			cart.position = base
+			rig._physics_process(0.5)
+			assert(rig.depth == 30 and cart.position.y == base.y+30)
+			player.position = base + Vector2(100,30)
+			rig._physics_process(0.5)
+			assert(rig.depth == 0 and cart.position == base)
+			player.position = base
+			rig._input(select)
+			key.pressed = true
+			rig._input(key)
+			rig._input(key)
+			rig._physics_process(0.1)
+			assert(rig.automatic_axis == 1 and rig.depth == 9)
+			rig._input(key)
+			rig._physics_process(0.1)
+			assert(rig.automatic_axis == 0 and rig.depth == 9)
+			rig._input(select)
+			player.position.x += 100
+			rig._physics_process(0.5)
+			player.position = base
+			cart.model = 2
 		elif mode == 1:
 			rig.advance(1, 0.5, cart)
 			assert(cart.position.y == base.y + 25)
@@ -261,5 +285,38 @@ func run():
 	manager.advance_dismantle(1.6,depot.position)
 	assert(depot.is_queued_for_deletion())
 	assert(get_tree().get_nodes_in_group("items").any(func(i): return i.item_type == player.Goods.LAVAEIMER))
+	var sample = world.spawn_item(player.Goods.QUARZ,player.position)
+	sample.stack_count = 3
+	assert(player.store_item(sample))
+	var slot: int = player.inventory.find(sample)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	rooms.discard_stack(click,slot)
+	assert(sample.stack_count == 2 and player.hand == -1)
+	click.shift_pressed = true
+	rooms.discard_stack(click,slot)
+	assert(not player.inventory[slot] and not sample.carrier)
+	var ground = world.get_node("Terrain")
+	builder.selected_building = builder.BuildingType.LAGERHAUS
+	player.position = Vector2(400,900)
+	for id in builder.costs():
+		var supply_item = world.spawn_item(id,player.position)
+		supply_item.stack_count = builder.costs()[id]
+		assert(player.store_item(supply_item))
+	for x in range(360,440):
+		for y in range(840,900):
+			ground.set_terrain_material(x,y,ground.MaterialType.LUFT)
+		ground.set_terrain_material(x,900,ground.MaterialType.STEIN)
+	var surface_before: int = world.find_surface(400)
+	ground.set_terrain_material(410,841,ground.MaterialType.STEIN)
+	builder.update_preview(Vector2(400,890))
+	assert(not builder.can_build)
+	ground.set_terrain_material(410,841,ground.MaterialType.LUFT)
+	builder.update_preview(Vector2(400,890))
+	assert(builder.can_build and builder.tunnel_floor == 900,builder.status_text)
+	builder.place_building()
+	assert(get_tree().get_nodes_in_group("warehouses").any(func(w): return w.position == Vector2(400,900)))
+	assert(world.find_surface(400) == surface_before)
 	print("Transport OK")
 	get_tree().quit()
