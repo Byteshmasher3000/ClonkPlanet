@@ -260,7 +260,7 @@ func _draw():
 		foliage_season = nature.season()
 		foliage.queue_redraw()
 	draw_set_transform(Vector2.ZERO, angle, size)
-	if not is_spruce() and shape%3 == 0 and growth >= 1 and not is_falling and not burning:
+	if not is_spruce() and (shape >> 16)%12 == 0 and growth >= 1 and not is_falling and not burning:
 		draw_songbird(angle,size)
 
 	# Beschaedigter Stamm
