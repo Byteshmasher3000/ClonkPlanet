@@ -70,6 +70,7 @@ const STACK_LIMIT := 47
 var inventory: Array = []
 var hand := -1
 var inventory_open := false
+var pickup_exclusions := {}
 var inside: Node2D
 var carried_item: Node2D:
 	get:

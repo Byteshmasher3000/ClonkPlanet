@@ -227,6 +227,8 @@ func calculate_support(building: Node2D) -> float:
 
 # Tastatursteuerung
 func plan_id(node) -> int:
+	if node.is_in_group("warehouses") and node.bulk_only:
+		return Plan.SCHUETTGUTLAGER
 	if node.is_in_group("defenses"):
 		return Plan.WACHTURM + node.model
 	if node.is_in_group("settlements"):

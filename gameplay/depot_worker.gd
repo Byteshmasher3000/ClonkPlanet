@@ -12,7 +12,7 @@ const REACH := 260
 var shift_task := 0
 var shift_until := 0.0
 var task: int:
-	get: return depot.assignment if depot.assignment or shift_until<=0 else shift_task
+	get: return depot.assignment if depot.bulk_only or depot.assignment or shift_until<=0 else shift_task
 var previous_task := 0
 var target
 var delay := 0.0
@@ -41,7 +41,7 @@ func available(node) -> bool:
 		return false
 	if task == 1:
 		return node.item_type == 2
-	return task == 3 and node.item_type in GOODS
+	return task == 3 and depot.accepts(node.item_type) and node.item_type in GOODS
 
 func find_job():
 	for group in (["items","trees"] if task == 1 else ["items"]):

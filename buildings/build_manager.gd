@@ -206,7 +206,7 @@ func get_half_width() -> int:
 
 	match selected_building:
 
-		BuildingType.LAGERHAUS:
+		BuildingType.LAGERHAUS, BuildingType.SCHUETTGUTLAGER:
 			return 40
 
 		BuildingType.WERKSTATT:
@@ -547,7 +547,7 @@ func place_building():
 		BuildingType.WACHTURM, BuildingType.MAUER, BuildingType.FALLE:
 			building = preload("res://buildings/defense.tscn").instantiate()
 			building.model = selected_building - BuildingType.WACHTURM
-		_ when selected_building >= BuildingType.RATHAUS:
+		_ when selected_building >= BuildingType.RATHAUS and selected_building <= BuildingType.FREIZEITANLAGEN:
 			building = preload("res://buildings/settlement.tscn").instantiate()
 			building.model = building.HALL + selected_building - BuildingType.RATHAUS
 		BuildingType.WOHNHAUS, BuildingType.HOF, BuildingType.FELD, BuildingType.MUEHLE, BuildingType.BACKSTUBE:
@@ -577,8 +577,8 @@ func place_building():
 		BuildingType.MOTORLORE, BuildingType.BOOT:
 			building = preload("res://gameplay/cart.tscn").instantiate()
 			building.model = 1 if selected_building == BuildingType.MOTORLORE else 2
-		BuildingType.LAGERHAUS:
-			building = world.spawn_warehouse(preview_x)
+		BuildingType.LAGERHAUS, BuildingType.SCHUETTGUTLAGER:
+			building = world.spawn_warehouse(preview_x, selected_building == BuildingType.SCHUETTGUTLAGER)
 
 		BuildingType.WERKSTATT:
 			building = world.spawn_workshop(preview_x)

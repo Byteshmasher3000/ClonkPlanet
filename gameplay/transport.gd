@@ -99,7 +99,7 @@ func local_depot(id: int, withdraw: bool):
 		var d: float = global_position.distance_to(depot.global_position)
 		if d > distance or depot.is_queued_for_deletion():
 			continue
-		if (withdraw and depot.get_stock(id) <= 0) or (not withdraw and depot.get_total_stock() >= depot.CAPACITY):
+		if (withdraw and depot.get_stock(id) <= 0) or (not withdraw and (not depot.accepts(id) or depot.get_total_stock() >= depot.CAPACITY)):
 			continue
 		best = depot
 		distance = d

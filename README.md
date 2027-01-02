@@ -1214,8 +1214,13 @@ wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
   Volle Lager pausieren die Arbeit. Beim Laden startet der Helfer am Lager.
 - **F2** im Lager oder in einer Fabrik bezahlt den Ausbau aus Inventar und Lagern.
   Stufe 2 kostet 2 Bretter und 2 Stein, Stufe 3 kostet 4 Bretter und 2 Eisenbarren.
-  Lager bieten 30, 60 oder 90 Plätze. Fabriken arbeiten ab dem nächsten Auftrag
+  Lager bieten 100, 250 oder 500 Plätze. Fabriken arbeiten ab dem nächsten Auftrag
   mit 100 %, 125 % oder 150 % der Grundgeschwindigkeit.
+- Das **Schüttgutlager** unter Produktion kostet 6 Holz und 4 Stein und bietet
+  1.000 gemeinsame Plätze für Erde, Sand und Stein. **F** lagert alle drei
+  Waren bis zur Kapazitätsgrenze ein. **F4** schaltet den Transportdienst um.
+- Unter **Inventar → Filter** lässt sich die automatische Aufnahme pro Ware
+  abschalten. Manuelles Aufheben bleibt möglich. Die Auswahl wird mitgespeichert.
 - **U** am normalen Förderband wählt eine Lagerausgabe, **Umschalt + U**
   blättert zurück. Das freie Band holt jeweils ein Stück aus dem nächsten
   passenden Lager im Umkreis von 96 Pixeln. „Aus“ behält den normalen

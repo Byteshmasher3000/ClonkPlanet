@@ -93,6 +93,10 @@ func run():
 	var shop = get_tree().get_first_node_in_group("workshops")
 	hud.player.global_position = shop.global_position
 	rooms.enter()
+	rooms.refresh(shop)
+	assert(rooms.keys[KEY_U].text.contains("Holz") and rooms.keys[KEY_U].text.contains("OK"))
+	assert(rooms.keys[KEY_F6].text.contains("Brett") and rooms.keys[KEY_F6].text.contains("Stein"))
+	assert(rooms.ingredient_line("Stein",1,3) == "Stein 1/3 · fehlt 2")
 	rooms.keys[KEY_U].pressed.emit()
 	assert(shop.production_active)
 	print("MENUS OK")

@@ -6,7 +6,7 @@ const Icons = preload("res://ui/plan_icons.gd")
 const Plan = preload("res://buildings/build_manager.gd").BuildingType
 const CATEGORIES = {
 	"Alle": [],
-	"Produktion": [Plan.LAGERHAUS, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE, Plan.LABOR, Plan.ELEKTRONIK, Plan.TIEFBOHRER, Plan.KUECHE],
+	"Produktion": [Plan.LAGERHAUS, Plan.SCHUETTGUTLAGER, Plan.MUSEUM, Plan.HANDEL, Plan.WERKSTATT, Plan.OFEN, Plan.SAEGEWERK, Plan.SCHMIEDE, Plan.RAFFINERIE, Plan.LABOR, Plan.ELEKTRONIK, Plan.TIEFBOHRER, Plan.KUECHE],
 	"Energie": [Plan.WINDRAD, Plan.WASSERKRAFT, Plan.KOHLEKRAFTWERK, Plan.GENERATOR, Plan.STROMMAST],
 	"Flüssigkeiten": [Plan.WASSERTANK, Plan.LAVATANK, Plan.OELTANK, Plan.VERTEILER],
 	"Verteidigung": [Plan.WACHTURM,Plan.MAUER,Plan.FALLE],

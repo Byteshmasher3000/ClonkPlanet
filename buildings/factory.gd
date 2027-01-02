@@ -81,7 +81,7 @@ func try_job(index: int, supply):
 		if not world.research.has("deep"):
 			status_text = "Projekt Tiefbohrung fehlt"
 			return
-		if not supply.depots.any(func(d): return d.get_total_stock() < d.CAPACITY):
+		if not supply.depots.any(func(d): return d.accepts(recipe.output) and d.get_total_stock() < d.CAPACITY):
 			status_text = "Kein Lagerplatz"
 			return
 	var nature = world.get_node("Nature")

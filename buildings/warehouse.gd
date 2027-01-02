@@ -3,9 +3,27 @@ extends Node2D
 const WIDTH = 64
 const HEIGHT = 44
 var level := 1
-const SPACE_PER_LEVEL := 30
+const CAPACITIES := [100,250,500]
+const G = preload("res://data/goods.gd").ItemType
+const BULK := [G.ERDE,G.SAND,G.STEIN]
+var bulk_only := false
 var CAPACITY: int:
-	get: return SPACE_PER_LEVEL * level
+	get: return 1000 if bulk_only else CAPACITIES[level-1]
+
+func accepts(type: int) -> bool:
+	return not bulk_only or type in BULK
+
+func deposit_bulk():
+	for slot in player.inventory.size():
+		var stack = player.inventory[slot]
+		if not stack or stack.item_type not in BULK:
+			continue
+		var amount := mini(stack.stack_count, CAPACITY-get_total_stock())
+		if amount <= 0:
+			break
+		if change_stock(stack.item_type,amount):
+			for unit in amount:
+				player.consume_slot(slot)
 
 var assignment := 0
 var cargo := -1
@@ -13,7 +31,7 @@ var mine_counts := {}
 @onready var worker = preload("res://gameplay/depot_worker.gd").new()
 
 func next_task():
-	assignment = (assignment + 1) % worker.JOBS.size()
+	assignment = (3 if assignment == 0 else 0) if bulk_only else (assignment + 1) % worker.JOBS.size()
 	worker.reset_target()
 
 const ITEM_STONE = 0
@@ -108,7 +126,7 @@ func get_stock(type: int) -> int:
 	return 0
 
 func change_stock(type: int, amount: int) -> bool:
-	if type < 0 or type >= ITEM_NAMES.size():
+	if type < 0 or type >= ITEM_NAMES.size() or (amount > 0 and not accepts(type)):
 		return false
 	var next_stock := get_stock(type) + amount
 	if next_stock < 0 or (amount > 0 and get_total_stock() + amount > CAPACITY):
@@ -165,6 +183,8 @@ func deposit_type(type: int):
 	player.consume_slot(player.inventory.find(item))
 
 func withdraw_item(type: int):
+	if not accepts(type):
+		return
 	var unlimited: bool = world.rules.mode == world.rules.SANDBOX
 	if type not in range(ITEM_NAMES.size()) or player.slot_for(type) < 0 or (not unlimited and get_stock(type) <= 0):
 		return
@@ -180,6 +200,21 @@ func withdraw_item(type: int):
 	player.store_item(item, true)
 
 func _draw():
+	if bulk_only:
+		draw_rect(Rect2(-32,-36,64,36),Color("#353e47"))
+		draw_rect(Rect2(-33,-40,66,5),Color("#73909c"))
+		draw_rect(Rect2(-33,-41,66,2),Color("#b7cfd2"))
+		for i in 3:
+			var x := -20 + 20*i
+			var tint: Color = [Color("#ac7044"),Color("#e9bf73"),Color("#939da8")][i]
+			draw_colored_polygon(PackedVector2Array([Vector2(x-10,-6),Vector2(x-3,-20),Vector2(x+3,-18),Vector2(x+10,-6)]),tint)
+			draw_rect(Rect2(x-10,-9,20,7),Color("#80553a"))
+			draw_rect(Rect2(x-10,-9,20,2),Color("#c99153"))
+		for x in [-30,-10,10,30]:
+			draw_rect(Rect2(x-2,-35,4,35),Color("#66808b"))
+		draw_rect(Rect2(-24,-34,48,11),Color("#f1cf88"))
+		draw_string(ThemeDB.fallback_font,Vector2(-22,-26),"SCHÜTTGUT",HORIZONTAL_ALIGNMENT_CENTER,44,7,Color("#30251c"))
+		return
 	draw_facade()
 	if level >= 2:
 		for side in [-1,1]:

@@ -27,7 +27,7 @@ const FIELDS = {
 	"market": "",
 	"museum": "featured",
 	"fluid_station": "kind amount valves branch_a branch_b",
-	"Player": "position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer ore_pixels coal_buffer brick_mining_buffer",
+	"Player": "pickup_exclusions position oxygen swimming head_underwater drowning_timer health is_dead invulnerable_timer respawn_timer spawn_position velocity grounded jump_was_pressed fall_jump_used jump_buffer facing animation_time is_walking is_digging dig_timer dig_animation dig_target selected_slot active_radius fill_pixels sand_buffer snow_buffer earth_buffer collected_stone collected_gold stone_buffer gold_buffer iron_buffer silber_buffer kupfer_buffer schwefel_buffer ore_pixels coal_buffer brick_mining_buffer",
 	"TerrainBuilder": "place_timer stone_buffer brick_buffer",
 	"BuildManager": "selected_building build_mode",
 	"BuildingManager": "check_timer",
@@ -39,7 +39,7 @@ const FIELDS = {
 	"transport": "mode depth direction filter_slot",
 	"cart": "model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
-	"warehouse": "level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars industry_stock stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
+	"warehouse": "bulk_only level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars industry_stock stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "level chain model production_active job production_timer production_duration status_text stock auto_job",
 	"hydro": "current_power angle",
 	"workshop": "stored_planks stored_bricks stored_bars production_active production_type production_timer production_duration production_powered status_text",
@@ -139,6 +139,16 @@ static func capture(world, live := false) -> Dictionary:
 static func valid_fields(node, kind, values) -> bool:
 	if not values is Dictionary:
 		return false
+	if kind == "Player":
+		if not values.has("pickup_exclusions"):
+			values.pickup_exclusions = {}
+		if not values.pickup_exclusions is Dictionary:
+			return false
+		for id in values.pickup_exclusions:
+			if not id is int or not preload("res://data/goods.gd").DATA.has(id):
+				return false
+	if kind == "warehouse" and not values.has("bulk_only"):
+		values.bulk_only = false
 	if kind in ["warehouse","factory","wind_turbine"]:
 		if not values.has("level"):
 			values.level = 1

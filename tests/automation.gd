@@ -20,7 +20,7 @@ func run():
 	rooms.enter()
 	rooms.upgrade.pressed.emit()
 	assert(rooms.expansion_panel.visible and rooms.confirm_upgrade.disabled)
-	assert(rooms.effects.text.contains("30 → 60"))
+	assert(rooms.effects.text.contains("100 → 250"))
 	rooms.close_expansion()
 	depot.stored_planks = 2
 	depot.stored_stone = 2
@@ -28,13 +28,13 @@ func run():
 	assert(depot.level == 1 and depot.get_total_stock() == 4)
 	rooms.confirm_upgrade.pressed.emit()
 	assert(not rooms.expansion_panel.visible)
-	assert(depot.CAPACITY == 60 and depot.get_total_stock() == 0)
+	assert(depot.CAPACITY == 250 and depot.get_total_stock() == 0)
 	depot.stored_planks = 4
 	depot.ingots = 2
 	Expansion.upgrade(depot)
 	assert(depot.level == 3 and depot.get_total_stock() == 0)
 	rooms.upgrade.pressed.emit()
-	assert(not rooms.confirm_upgrade.visible and rooms.effects.text.contains("90"))
+	assert(not rooms.confirm_upgrade.visible and rooms.effects.text.contains("500"))
 	rooms.leave()
 	player.position = origin
 	# Die Pumpenkette benötigt die Freischaltung der Wasserpumpe.
@@ -127,16 +127,45 @@ func run():
 	for plant in plants:
 		plant.chain = 2
 	var previous = Snapshot.capture_fields(depot,"warehouse")
-	for key in ["level","assignment","cargo","mine_counts"]:
+	for key in ["bulk_only","level","assignment","cargo","mine_counts"]:
 		previous.erase(key)
 	assert(Snapshot.valid_fields(depot,"warehouse",previous))
 	assert(previous.level == 1 and previous.assignment == 0 and previous.cargo == -1)
 	previous.level = 4
 	assert(not Snapshot.valid_fields(depot,"warehouse",previous))
+	var bulk = preload("res://buildings/warehouse.tscn").instantiate()
+	bulk.bulk_only = true
+	bulk.position = Vector2(1500,100)
+	world.add_child(bulk)
+	assert(bulk.CAPACITY == 1000 and not bulk.change_stock(2,1))
+	assert(bulk.change_stock(0,1) and bulk.change_stock(15,1))
+	assert(bulk.change_stock(7,997))
+	rooms.toggle_pack()
+	rooms.show_pickup_filters()
+	var filters = rooms.details.get_child(1).get_child(0)
+	assert(filters.get_child(0).text == "Erde")
+	filters.get_child(0).button_pressed = false
+	assert(7 in player.pickup_exclusions)
+	rooms.toggle_pack()
+	var earth = world.spawn_item(7,player.position)
+	earth.stack_count = 2
+	earth.pickup_timer = 0
+	earth._physics_process(0.0)
+	assert(earth.carrier == null)
+	assert(player.store_item(earth))
+	player.position = bulk.position
+	rooms.enter()
+	assert(rooms.title.text == "Schüttgutlager" and not rooms.upgrade.visible)
+	rooms.keys[KEY_F].pressed.emit()
+	rooms.leave()
+	player.position = origin
+	assert(bulk.get_total_stock() == 1000 and player.count_items(7) == 1)
 	var data = Snapshot.capture(world)
 	assert(Snapshot.restore(world,data))
 	var restored = get_tree().get_first_node_in_group("warehouses")
 	assert(restored.level == 3 and restored.assignment == 2 and restored.mine_counts[9] > 0)
 	assert(get_tree().get_first_node_in_group("factories").chain == 2)
+	assert(7 in player.pickup_exclusions)
+	assert(get_tree().get_nodes_in_group("warehouses").any(func(d): return d.bulk_only and d.get_total_stock() == 1000))
 	print("PASS automation")
 	get_tree().quit()

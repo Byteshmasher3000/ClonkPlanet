@@ -184,11 +184,12 @@ func prepare_ground(x: int, half_width: int) -> int:
 	terrain.update_chunks()
 	return surface_y
 
-func spawn_warehouse(x: int):
+func spawn_warehouse(x: int, bulk_only := false):
 	var surface_y = prepare_ground(x, 40)
 	if surface_y < 0:
 		return null
 	var warehouse = WAREHOUSE_SCENE.instantiate()
+	warehouse.bulk_only = bulk_only
 	warehouse.position = to_local(terrain.to_global(Vector2(x, surface_y)))
 	warehouse.z_index = -1
 	terrain.z_index = -2

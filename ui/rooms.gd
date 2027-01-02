@@ -273,6 +273,7 @@ func create_pack():
 	button(tools_row, "Werkzeug", choose_slot.bind(-1))
 	build_tab = button(tools_row, "Bauen", func(): toggle_pack(); hud.dialogs.open_build())
 	device_tab = button(tools_row, "Geräte", show_crafting)
+	button(tools_row, "Filter", show_pickup_filters).tooltip_text = "Automatisches Einsammeln einstellen"
 	button(tools_row, "Funde", show_finds)
 	button(tools_row, "Esc", toggle_pack)
 	column.add_child(details)
@@ -321,6 +322,38 @@ func list_column(parent: Control, width: int) -> VBoxContainer:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
 	return rows
+
+
+func show_pickup_filters():
+	slots.hide()
+	tools_row.hide()
+	details.show()
+	bag_title.text = "Sammelfilter · automatisch aufheben"
+	var search := LineEdit.new()
+	search.placeholder_text = "Ware oder Gruppe suchen"
+	search.clear_button_enabled = true
+	details.add_child(search)
+	var rows := list_column(details,396)
+	var order := [Catalog.ItemType.ERDE,Catalog.ItemType.SAND,Catalog.ItemType.STEIN]
+	for id in ITEMS.size():
+		if id not in order:
+			order.append(id)
+	for id in order:
+		var toggle := CheckButton.new()
+		toggle.text = ITEMS[id]
+		toggle.button_pressed = id not in player.pickup_exclusions
+		toggle.toggled.connect(set_pickup_enabled.bind(id))
+		rows.add_child(toggle)
+	search.text_changed.connect(func(query):
+		for index in order.size():
+			rows.get_child(index).visible = matches_item(order[index],query.strip_edges()))
+	button(details,"Zurück zum Inventar",show_inventory)
+
+func set_pickup_enabled(enabled: bool, id: int):
+	if enabled:
+		player.pickup_exclusions.erase(id)
+	else:
+		player.pickup_exclusions[id] = true
 
 
 func show_finds():
@@ -780,6 +813,9 @@ func enter():
 				find_row(grid,target.caves,point,target)
 			update_exhibits(target)
 		"warehouses":
+			if target.bulk_only:
+				title.text = "Schüttgutlager"
+				upgrade.hide()
 			create_exchange(target)
 			option(KEY_F4,"Aufgabe",target.next_task)
 		"factories":
@@ -1001,7 +1037,10 @@ func create_exchange(depot):
 				deposits.append(row)
 			else:
 				keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i] = row
-	option(KEY_F, "Einlagern", deposit_first.bind(depot))
+	if depot.bulk_only:
+		option(KEY_F, "Schüttgut einlagern", depot.deposit_bulk)
+	else:
+		option(KEY_F, "Einlagern", deposit_first.bind(depot))
 
 
 func draw_stock_icon(row: Control, id: int):
@@ -1022,6 +1061,16 @@ func deposit_first(depot):
 
 func option(key: int, text: String, action: Callable):
 	keys[key] = button(grid, Bindings.caption(key) + " · " + text, action)
+
+func ingredient_line(label: String, have: int, need: int) -> String:
+	var result := "OK" if have >= need else "fehlt %d" % (need-have)
+	return "%s %d/%d · %s" % [label,have,need,result]
+
+func ingredient_lines(inputs: Dictionary, supply) -> String:
+	var lines := PackedStringArray()
+	for id in inputs:
+		lines.append(ingredient_line(ITEMS[id],supply.count(id),inputs[id]))
+	return "\n".join(lines)
 
 
 func open_expansion():
@@ -1067,7 +1116,7 @@ func refresh_expansion(b):
 			var need: int = Expansion.required(b)
 			lines.append("Forschung %d · %s · %s" % [need,world.research.NAMES[need-1],"erforscht" if world.research.level >= need else "noch gesperrt"])
 	elif kind == "warehouses":
-		lines.append("Lagerplätze    %d" % b.CAPACITY + ("" if maximum else " → %d" % (next*b.SPACE_PER_LEVEL)))
+		lines.append("Lagerplätze    %d" % b.CAPACITY + ("" if maximum else " → %d" % b.CAPACITIES[next-1]))
 		lines.append("Belegt    %d     ·     Frei    %d" % [b.get_total_stock(),b.CAPACITY-b.get_total_stock()])
 	else:
 		var tech = world.research
@@ -1120,7 +1169,7 @@ func leave():
 
 func _input(event):
 	var focus := get_viewport().gui_get_focus_owner()
-	if focus == room_search or focus == bag_search:
+	if focus == room_search or focus == bag_search or (focus is LineEdit and details.is_ancestor_of(focus)):
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]:
 			focus.release_focus()
 			get_viewport().set_input_as_handled()
@@ -1254,22 +1303,21 @@ func refresh(b):
 				total += depot.get_total_stock()
 				capacity += depot.CAPACITY
 			keys[KEY_F4].text = "F4 · " + b.worker.JOBS[b.assignment]
-			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\n%s" % [count,b.CAPACITY,total,capacity,b.worker.action,"Maximalstufe" if b.level == 3 else "Ausbau auf %d Plätze" % ((b.level+1)*b.SPACE_PER_LEVEL)]
-			var empty = player.inventory.count(null) == player.INVENTORY_SIZE
+			status.text = "Hier %d/%d · Alle Lager %d/%d · %s\n%s" % [count,b.CAPACITY,total,capacity,b.worker.action,"Erde · Sand · Stein" if b.bulk_only else ("Maximalstufe" if b.level == 3 else "Ausbau auf %d Plätze" % b.CAPACITIES[b.level])]
 			var query := room_search.text.strip_edges()
 			var amounts := {}
 			for stack in player.inventory:
-				if stack:
+				if stack and b.accepts(stack.item_type):
 					amounts[stack.item_type] = amounts.get(stack.item_type,0) + stack.stack_count
 			for label in empty_labels:
 				label.text = "Leer" if query.is_empty() else "Keine Treffer"
 				label.show()
-			keys[KEY_F].disabled = empty or count >= b.CAPACITY or not query.is_empty()
+			keys[KEY_F].disabled = amounts.is_empty() or count >= b.CAPACITY or not query.is_empty()
 			for i in ITEMS.size():
 				var amount: int = amounts.get(i,0)
 				var row = deposits[i]
 				var stock = keys[STOCK_KEYS[i] if i < STOCK_KEYS.size() else -i]
-				if not matches_item(i,query):
+				if not b.accepts(i) or not matches_item(i,query):
 					row.hide()
 					stock.hide()
 					continue
@@ -1326,6 +1374,8 @@ func refresh(b):
 			status.text = "Tempo %d %% · " % (100*b.speed(b.level)) + status.text
 			var query := room_search.text.strip_edges()
 			var found := false
+			var manual: bool = b.auto_job < 0 and b.chain == 0 and b.staff_job < 0
+			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position,manual)
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
 				var show_row: bool = matches_item(recipe.output,query) or recipe.label.containsn(query)
@@ -1347,8 +1397,16 @@ func refresh(b):
 					keys[MAKE_KEYS[i]].text = "%s · %s\n%d förderbar" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],available]
 					if available == 0:
 						keys[MAKE_KEYS[i]].disabled = true
-				elif b.model in [b.ELECTRONICS,b.KITCHEN,0] and not locked:
-					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],b.recipe_label(recipe)]
+				elif not locked:
+					var details: String = b.recipe_label(recipe)
+					if not materials.unlimited:
+						if recipe.has("oil"):
+							details = ingredient_line("Tanköl",b.oil_available(),b.oil_cost(recipe))
+						elif not recipe.inputs.is_empty():
+							details = ingredient_lines(recipe.inputs,materials)
+							if not manual:
+								details = "Lager\n" + details
+					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],details]
 				if locked:
 					keys[MAKE_KEYS[i]].text = "%s · %s\nForschung Stufe %d" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],required]
 				var key = TAKE_KEYS[i]
@@ -1360,8 +1418,13 @@ func refresh(b):
 			status.text = b.status_text + " · Ohne Strom im Gebäude bleiben.\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:
 				status.text = "%s · %d %% · %d E · %s" % [["Bretter","Ziegel","Goldbarren","Lore"][b.production_type],100 * b.get_progress(),b.get_power_demand(),"Strombetrieb" if b.production_powered else "Handbetrieb · bleiben"]
-			for key in [KEY_U, KEY_I, KEY_O, KEY_F6]:
+			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position)
+			for i in b.INPUTS.size():
+				var key = [KEY_U, KEY_I, KEY_O, KEY_F6][i]
 				keys[key].disabled = b.production_active
+				if not materials.unlimited:
+					var product := "Lore" if i == b.Product.LORE else "%d × %s" % [b.AMOUNTS[i],ITEMS[b.OUTPUTS[i]]]
+					keys[key].text = "%s · %s\n%s" % [Bindings.caption(key),product,ingredient_lines(b.INPUTS[i],materials)]
 			for i in 3:
 				var stock = [b.stored_planks, b.stored_bricks, b.stored_bars][i]
 				var key = [KEY_J, KEY_N, KEY_M][i]
