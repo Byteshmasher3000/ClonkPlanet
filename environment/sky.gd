@@ -136,7 +136,7 @@ func _draw():
 	if route.current in [7,9]:
 		sun = 0.0
 	if sun < 1:
-		for i in 87:
+		for i in int([36,64,87][nature.graphics_quality]):
 			var star := start+size*stars[i]
 			disc_at(star,0.85,Color(1,1,1,1-sun))
 	var arc := fposmod(nature.hour-6,12)/12
@@ -162,7 +162,7 @@ func _draw():
 	var shade := Color("#454974").lerp(Color("#b1cfe5"), sun).lerp(Color("#36455e"), storm)
 	var light := Color("#868ab1").lerp(Color("#fffef6"), sun).lerp(Color("#ffbb93"), dusk*0.7).lerp(Color("#657892"), storm)
 	for layer in 2:
-		for i in 5:
+		for i in int([2,4,5][nature.graphics_quality]):
 			var id := i + layer * 5
 			var x := fposmod(span*(i*0.2 + layer*0.11) - nature.cloud_drift*(3+layer*5+i%2) - start.x*(0.05+layer*0.07), span)
 			var y := size.y * (0.09 + fposmod(id*0.137, 0.32))
@@ -189,7 +189,7 @@ func _draw():
 	draw_treeline(screen,bottom,limit)
 	var left := maxi(0,floori(start.x))
 	var right := mini(nature.surface.size(),ceili(screen.end.x))
-	if nature.flash > 0.08:
+	if nature.weather_visible and nature.flash > 0.08:
 		var seed_id := int(nature.next_bolt*1000)
 		var bolt := start+Vector2(size.x*(0.25+seed_id%50*0.01),0)
 		for i in 16:
@@ -204,7 +204,7 @@ func _draw():
 					draw_line(branch,fork,Color(0.8,0.9,1,1-k*0.16),1,true)
 					branch = fork
 			bolt = target
-	if nature.weather and start.y < 800:
+	if nature.weather_visible and nature.weather and start.y < 800:
 		draw_precipitation(screen,time,limit)
 	# Hinter dem Untergrund bleibt auch bei offenen Stollen ein Felsprofil.
 	var banks: Array = nature.generator.banks.filter(func(r): return r.position.x < right and r.end.x > left)
@@ -371,7 +371,7 @@ func draw_cloud(origin: Vector2, zoom: float, id: int, shade: Color, light: Colo
 
 func draw_precipitation(view: Rect2, time: float, limit: int):
 	var density := clampf(view.get_area()/225000.0,0.65,MAX_DENSITY)
-	var count := roundi(density * (250 if nature.weather == 1 else MAX_DROPS)*minf(nature.wind,1))
+	var count := roundi(density * (250 if nature.weather == 1 else MAX_DROPS)*minf(nature.wind,1)*nature.get_parent().particle_density)
 	var breeze: float = nature.wind_at(view.get_center().x)
 	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
 	snow_by_biome.clear()

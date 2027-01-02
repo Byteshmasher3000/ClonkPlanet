@@ -14,6 +14,11 @@ var rain := {}
 # Oberer Rand fuer die Tiefenabfragen des Shaders am Chunk-Uebergang.
 const DEPTH_ROWS := 16
 var water_material := ShaderMaterial.new()
+var water_quality := 1:
+	set(value):
+		water_quality = value
+		if water_material.shader:
+			water_material.set_shader_parameter("quality",value)
 
 # Wasser kann aus genau diesen fuenf Nachbarpositionen
 # in einen gerade frei gewordenen Pixel fliessen.
@@ -53,6 +58,7 @@ var flow_direction := 1
 func _ready():
 	z_index = -1
 	water_material.shader = preload("res://environment/water.gdshader")
+	water_material.set_shader_parameter("quality",water_quality)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	terrain.solidity_changed.connect(_on_terrain_solidity_changed)
@@ -514,7 +520,7 @@ var splash_pool := preload("res://gameplay/burst_pool.gd").new()
 func splash(point: Vector2, speed: float):
 	var drops := splash_pool.acquire(self)
 	drops.one_shot = true
-	drops.amount = clampi(roundi(speed / 12.0), 5, 24)
+	drops.amount = maxi(1,roundi(clampi(roundi(speed / 12.0), 5, 24)*get_parent().particle_density))
 	drops.lifetime = 0.42
 	drops.explosiveness = 0.94
 	drops.direction = Vector2.UP

@@ -43,7 +43,28 @@ Die Tests vergleichen Ergebnisse, die Laufzeiten dienen zur Orientierung.
 In jeder neuen Welt stehen am Start nur **Lager und Werkstatt**. Fahrzeuge,
 Maschinen und weitere Gebäude kannst du im Spiel selbst bauen.
 
-## Leistungsanzeige
+## Grafik & Leistung
+
+Öffne **F1 → Grafik & Leistung**. Die Auswahl wird für alle Welten in
+`user://leistung.cfg` gespeichert. Einzelne Werte lassen sich unabhängig
+vom Profil ändern. Die Leistungsanzeige bleibt beim Profilwechsel erhalten.
+
+| Profil | FPS-Limit | Energiesparmodus | Sichtweite | Schatten | Wasser | Partikel | Wettereffekte |
+| --- | ---: | --- | --- | --- | --- | ---: | --- |
+| Energiesparend | 30 | An | Nah | Aus | Niedrig | 35 % | Aus |
+| Ausgeglichen | 60 | An | Normal | Mittel | Mittel | 70 % | An |
+| Hoch | 120 | Aus | Weit | Hoch | Hoch | 100 % | An |
+
+Die Grafikqualität steuert Himmelsdetails und die Anzahl der Lichtquellen.
+Die Sichtweite bestimmt, wie weit Höhlendetails gezeichnet und Geländeblöcke
+vorgeladen werden. Der Kamerazoom bleibt unabhängig davon. Die Wetteroption
+blendet Niederschlag und Blitze aus. Wetter und Wasser werden weiter simuliert.
+
+Unter **Erweiterte FPS-Einstellungen** kannst du niedrigere Limits für
+Stillstand, Kamerafahrten, Inventar, Pause und minimierte Fenster festlegen.
+Ohne Energiesparmodus gilt durchgehend die gewählte FPS-Begrenzung.
+
+### Leistungsanzeige
 
 Mit **F3** blendest du draußen die Leistungsanzeige ein und aus. Sie zeigt
 zweimal pro Sekunde FPS, Frame- und Physikzeit sowie die Anzahl aktiver und
@@ -684,6 +705,29 @@ oder 4.000 × 2.000 Pixeln behalten ihr bisheriges Gelände. Beim Laden
 entstehen im zusätzlichen Bereich trockene Höhlen und neue Rohstoffadern.
 Die alte Bodenschicht aus Stein kannst du mit der Spitzhacke durchbrechen.
 Die größere Karte wird beim nächsten Speichern gesichert.
+
+### Speicher nach Erkundung und Weltwechseln prüfen
+
+Der Materialcache hält maximal 768 entpackte Blöcke mit je 16 KiB
+(12 MiB reine Pixeldaten). Beim Weiterziehen baut das Spiel den Bestand
+außerhalb des Kamerabereichs schrittweise auf höchstens 32 Gelände- und
+8 Wasserblöcke ab. Geändertes Gelände und Wasser bleiben komprimiert
+erhalten. Die Minikarte speichert das fertige Bild und fragt geänderte
+Zellen direkt ab.
+
+Mit Godot 4.8 im Projektordner laufen die Speichertests so
+
+```sh
+godot --headless --path . --script tests/cache.gd
+godot --headless --path . res://tests/memory.tscn
+```
+
+Der erste Test verschiebt das Sichtfenster über 1.500 Blöcke. Der zweite
+stellt denselben Weltzustand viermal im Speicher wieder her und reist
+zweimal zum Mond und zurück. Er vergleicht jeweils dieselbe Welt nach
+drei Frames und prüft Node-Zahl, verwaiste Nodes und Godots statischen
+Speicherverbrauch (4 MiB Toleranz). Das komprimierte Archiv der jeweils
+anderen Welt bleibt für die Rückreise erhalten.
 
 ### Unterwelt
 

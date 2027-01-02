@@ -94,9 +94,11 @@ func rebuild_palette():
 func page_image(key: Vector2i) -> Image:
 	return Image.create_from_data(CHUNK_SIZE,CHUNK_SIZE,false,Image.FORMAT_R8,materials.page(key))
 
+var view_margin := 1
+
 func stream_view(view: Rect2):
-	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE
-	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE
+	var first := Vector2i((view.position/CHUNK_SIZE).floor())-Vector2i.ONE*view_margin
+	var last := Vector2i((view.end/CHUNK_SIZE).ceil())+Vector2i.ONE*view_margin
 	var window := Rect2i(first,last-first).intersection(Rect2i(0,0,ceili(float(WIDTH)/CHUNK_SIZE),ceili(float(HEIGHT)/CHUNK_SIZE)))
 	materials.stream(window.grow(1))
 	if window == previous_window or not shader_material:

@@ -28,6 +28,26 @@ func run():
 	await measure("pause")
 	hud.journal.open(4)
 	var col = hud.journal.content
+	assert(hud.journal.tabs[4].text == "Grafik & Leistung")
+	for level in [0,2,1]:
+		col.get_child(0).get_child(level).pressed.emit()
+		saver.load_settings()
+		assert(saver.settings == saver.preset(level))
+		assert($"../Nature".shadow_level == level and $"../Terrain".view_margin == level)
+		assert($"../Water".water_material.get_shader_parameter("quality") == level)
+		assert($"../Nature".weather_visible == (level != 0))
+		await get_tree().process_frame
+	assert(col.size.x <= hud.journal.scroll.size.x)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/graphics-menu.png")
+	col.get_child(2).get_node("stats").button_pressed = true
+	assert(hud.diagnostics.visible)
+	col.get_child(2).get_node("stats").button_pressed = false
+	col.get_child(1).get_node("water").item_selected.emit(0)
+	assert($"../Water".water_quality == 0)
+	col.get_child(0).get_child(1).pressed.emit()
+	col.get_child(4).pressed.emit()
 	var toggle = col.get_child(0)
 	var grid = col.get_child(1)
 	toggle.button_pressed = false
@@ -61,6 +81,7 @@ func run():
 		assert(Engine.max_fps == 60)
 	hud.open_menu()
 	hud.journal.open(4)
+	col.get_child(4).pressed.emit()
 	col.get_child(2).pressed.emit()
 	assert(saver.settings == saver.DEFAULTS)
 	hud.journal.close()

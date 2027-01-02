@@ -660,7 +660,7 @@ func create_particles(
 	amount: int
 ):
 
-	for i in range(amount):
+	for i in roundi(amount*world.particle_density):
 
 		var part: Dictionary = idle_particles.pop_back() if not idle_particles.is_empty() else {}
 		part.position = origin + Vector2(

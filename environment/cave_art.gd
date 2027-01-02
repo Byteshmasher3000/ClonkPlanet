@@ -324,7 +324,7 @@ func draw_visible():
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	if view.end.y < 680:
 		return
-	distant = get_canvas_transform().x.length() < 0.9
+	distant = nature.detail_level == 0 or get_canvas_transform().x.length() < 0.9
 	draw_motes()
 	for room in terrain.depths.nearby(view.grow(440)):
 		if not terrain.is_solid(room.p.x,room.p.y-10):
@@ -342,7 +342,8 @@ func draw_visible():
 	# In der Ferne die bekannten Standorte nutzen, statt alle Höhlenkanten
 	# erneut zu suchen. Die Umgebung der Spielfigur bleibt detailliert.
 	if distant:
-		var detail := Rect2(nature.player.position-Vector2(340,200),Vector2(680,400))
+		var radius := Vector2(340,200)*float([0.65,1.0,1.6][nature.detail_level])
+		var detail := Rect2(nature.player.position-radius,radius*2)
 		draw_distant_plants(view,detail.grow(64),built)
 		view = view.intersection(detail)
 		if not view.has_area() or view.end.y < 680:

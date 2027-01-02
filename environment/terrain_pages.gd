@@ -17,7 +17,6 @@ var plans := {}
 var links := {}
 var reactive := {}
 var seed_id := 0
-var overview := {}
 var pages := {}
 var keep := Rect2i()
 var remote := {}
@@ -28,7 +27,6 @@ var last_page := PackedByteArray()
 
 func reset(value: int, blocks := {}):
 	seed_id = value
-	overview.clear()
 	pages.clear()
 	keep = Rect2i()
 	remote.clear()
@@ -144,7 +142,6 @@ func plan_run(key: Vector2i, x: int, top: int, end: int, kind: int, soil: bool):
 		runs.append(flags | x | (top<<7) | ((end-1)<<14))
 	if kind == 8 or kind == 10:
 		reactive[key] = true
-	overview.erase(key)
 	if pages.erase(key) and last_key == key:
 		last_key = Vector2i(-1,-1)
 
@@ -221,7 +218,6 @@ func build_page(key: Vector2i) -> PackedByteArray:
 func finish_planning():
 	planning = false
 	links.clear()
-	overview.clear()
 
 func page(key: Vector2i) -> PackedByteArray:
 	if key == last_key:
@@ -264,22 +260,30 @@ func stream(window: Rect2i):
 			break
 
 func trim():
-	# Ein Block wird bei der Verdrängung nur nach Änderungen komprimiert.
+	# Search the whole insertion order: the oldest half may all be visible.
 	var keys := pages.keys()
-	for i in range(keys.size()/2):
-		if keep.has_point(keys[i]):
+	var budget := CACHE/2
+	for key in keys:
+		if keep.has_point(key):
 			continue
-		remote.erase(keys[i])
-		flush(keys[i])
-		pages.erase(keys[i])
+		remote.erase(key)
+		flush(key)
+		pages.erase(key)
+		budget -= 1
+		if budget == 0:
+			break
+	# Even an oversized viewport must respect the hard limit.
+	if pages.size() >= CACHE:
+		flush(keys[0])
+		pages.erase(keys[0])
 	last_key = Vector2i(-1,-1)
+	last_page = PackedByteArray()
 
 func edit(key: Vector2i) -> PackedByteArray:
 	var data := page(key)
 	plans.erase(key)
 	links.erase(key)
 	dirty[key] = true
-	overview.erase(key)
 	return data
 
 func read(x: int,y: int) -> int:
@@ -409,20 +413,8 @@ func surface(x: int) -> int:
 	return -1
 
 func sample(x: int,y: int) -> int:
-	var key := Vector2i(x>>7,y>>7)
-	var index := (y&127)*SIDE+(x&127)
-	if not overview.has(key):
-		overview[key] = {}
-	var cells: Dictionary = overview[key]
-	if cells.has(index):
-		return cells[index]
-	var value: int
-	if stored.has(key) or dirty.has(key) or plans.has(key):
-		value = read(x,y)
-	else:
-		value = natural_cell(key,x,y)
-	cells[index] = value
-	return value
+	# The minimap already retains its painted image and updates only dirty cells.
+	return read(x,y)
 
 func natural_cell(key: Vector2i,x: int,y: int) -> int:
 	var value: int

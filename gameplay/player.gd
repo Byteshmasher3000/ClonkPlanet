@@ -1128,7 +1128,7 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 	dust.one_shot = true
 	dust.lifetime = 0.32 if sparks else 0.65
 	dust.explosiveness = 0.95
-	dust.amount = 8 if sparks else 5
+	dust.amount = maxi(1,roundi((8 if sparks else 5)*world.particle_density))
 	dust.direction = (-aim + Vector2.UP).normalized()
 	dust.spread = 63
 	dust.gravity = Vector2(0,240 if sparks else -24)
@@ -1147,7 +1147,7 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 
 	var chips: CPUParticles2D = world.chip_pool.acquire(world)
 	chips.one_shot = true
-	chips.amount = 22 if gold else 10 + streak * 2
+	chips.amount = maxi(1,roundi((22 if gold else 10 + streak * 2)*world.particle_density))
 	chips.lifetime = 0.36
 	chips.explosiveness = 1.0
 	chips.direction = (-aim + Vector2.UP * 1.4).normalized()

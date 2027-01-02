@@ -351,7 +351,7 @@ func create_save_menu() -> void:
 	for i in 5:
 		var tab := Button.new()
 		style_button(tab)
-		tab.text = ["Karte","Statistik","Tutorial","Materialien","Leistung"][i]
+		tab.text = ["Karte","Statistik","Tutorial","Materialien","Grafik & Leistung"][i]
 		tab.pressed.connect(journal.open.bind(i))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(tab)
@@ -451,6 +451,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		diagnostics.visible = not diagnostics.visible
+		power_saver.settings.stats = diagnostics.visible
+		power_saver.save_settings()
+		if journal.visible and journal.page == 4:
+			journal.show_page(4)
 		sample_delay = 0.0
 		get_viewport().set_input_as_handled()
 		return

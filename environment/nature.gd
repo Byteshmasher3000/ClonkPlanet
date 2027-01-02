@@ -75,6 +75,10 @@ var tint := CanvasModulate.new()
 var lamps: Array[PointLight2D] = []
 var rock_mask := LightOccluder2D.new()
 var shadow_dirty := true
+var graphics_quality := 1
+var detail_level := 1
+var shadow_level := 1
+var weather_visible := true
 var shadow_samples := {}
 var shadow_origin := Vector2.INF
 var shadow_time := -1.0
@@ -395,8 +399,9 @@ func update_shadow(origin: Vector2):
 	var ground = terrain.materials
 	var width: int = terrain.WIDTH
 	var height: int = terrain.HEIGHT
-	for i in 144:
-		var ray := Vector2.RIGHT.rotated(i*TAU/144)
+	var rays := 216 if shadow_level == 2 else 144
+	for i in rays:
+		var ray := Vector2.RIGHT.rotated(i*TAU/rays)
 		var reach := 160
 		for radius in range(4,148,4):
 			var sample := Vector2i(origin+ray*radius)
@@ -422,12 +427,13 @@ func update_lamps(depth: float):
 	var active := depth*0.79 > 0.01 and light_visible(view,origin,128*head.texture_scale)
 	if head.enabled != active:
 		head.enabled = active
-		head.shadow_enabled = active
-	rock_mask.visible = active
+	head.shadow_enabled = active and shadow_level > 0
+	rock_mask.visible = head.shadow_enabled
 	if active:
 		head.position = origin
 		head.energy = depth*0.79
-		update_shadow(origin)
+		if head.shadow_enabled:
+			update_shadow(origin)
 	# Requests come from the previous draw. Recheck after camera moves and teleports.
 	var nearby := []
 	for source in sources.values():
@@ -435,11 +441,12 @@ func update_lamps(depth: float):
 		if light_visible(view,source[0],128*scale_factor):
 			nearby.append(source)
 	sources.clear()
-	if nearby.size() >= lamps.size():
+	var budget := 3 if graphics_quality == 0 else lamps.size()-1
+	if nearby.size() > budget:
 		nearby.sort_custom(func(a,b): return origin.distance_squared_to(a[0]) < origin.distance_squared_to(b[0]))
 	for i in range(1,lamps.size()):
 		var lamp := lamps[i]
-		lamp.enabled = i <= nearby.size()
+		lamp.enabled = i <= budget and i <= nearby.size()
 		if lamp.enabled:
 			lamp.position = nearby[i-1][0]
 			lamp.color = nearby[i-1][1]
@@ -456,7 +463,7 @@ func update_light():
 	light = light.lerp(Color("#737f99"),0.22 * wind)
 	var ground: int = terrain.surface_height(clampi(int(player.position.x),0,terrain.WIDTH-1))
 	var depth := smoothstep(610,830,player.position.y) * smoothstep(24,100,player.position.y-ground)
-	tint.color = light.lerp(Color.WHITE,flash*4).lerp(Color("#606588"),depth)
+	tint.color = light.lerp(Color.WHITE,flash*4 if weather_visible else 0.0).lerp(Color("#606588"),depth)
 	update_lamps(depth)
 
 	var x := clampi(int(player.position.x),0,terrain.WIDTH-1)
@@ -805,7 +812,7 @@ func _draw():
 		return
 	events.draw_warning()
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
-	if weather and view.position.y < 780:
+	if weather_visible and weather and view.position.y < 780:
 		draw_splashes(view.grow(16))
 	view = view.grow(40)
 	if view.position.y < 780:
@@ -975,6 +982,7 @@ func draw_cactus(base: Vector2, code: int):
 func draw_splashes(view: Rect2):
 	# Aufprallpunkte bleiben während eines Spritzers an derselben Weltposition.
 	var spacing := 26 if weather == 1 else 14
+	spacing = roundi(spacing/get_parent().particle_density)
 	var left := maxi(0,floori(view.position.x / spacing))
 	var right := mini(terrain.WIDTH / spacing + 1,ceili(view.end.x / spacing))
 	for i in range(left,right):

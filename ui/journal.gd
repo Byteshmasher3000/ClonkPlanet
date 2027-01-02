@@ -65,7 +65,7 @@ func _ready():
 	col.add_theme_constant_override("separation",10)
 	var nav := HBoxContainer.new()
 	col.add_child(nav)
-	for name_text in ["Weltkarte","Statistik","Tutorial","Materialien","Leistung"]:
+	for name_text in ["Weltkarte","Statistik","Tutorial","Materialien","Grafik & Leistung"]:
 		tabs.append(button(nav,name_text,show_page.bind(tabs.size())))
 	button(nav,"Zurück · Esc",close)
 	chart.size_flags_vertical = Control.SIZE_EXPAND_FILL

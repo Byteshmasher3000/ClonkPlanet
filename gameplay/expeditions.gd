@@ -123,7 +123,11 @@ func travel(id: int, screen = null) -> String:
 	var freight: Array = archives.get(id,{}).get("freight",[])
 	var target: Dictionary
 	if fresh:
-		target = origin.duplicate(true)
+		# Generation replaces these fields. Avoid copying millions of water cells.
+		target = origin.duplicate()
+		for key in ["terrain","water","active","nature","objects","population","cables","charges"]:
+			target.erase(key)
+		target = target.duplicate(true)
 		D.generate(target,id,hash(Vector2i(world.terrain.map_seed,id)) & Worlds.MAX_SEED)
 	else:
 		target = unpack(id)
@@ -160,6 +164,7 @@ func travel(id: int, screen = null) -> String:
 	next.current = id
 	next.archives.erase(id)
 	next.archives[current] = {size=raw.size(),bytes=raw.compress(FileAccess.COMPRESSION_ZSTD)}
+	raw = PackedByteArray()
 	target.journey = next
 	target.research = origin.research
 	var unpack_pins: Array = target.journal.get("pins",[])
@@ -190,6 +195,8 @@ func travel(id: int, screen = null) -> String:
 			cargo[i].values.position = arrival
 			target.objects.append(cargo[i])
 	target.carried = target.inventory[hand] if hand >= 0 else -1
+	# The compressed archive owns the departure state before the next world loads.
+	origin.clear()
 	var loaded: bool
 	if screen:
 		await screen.advance(30,"Ziel prüfen")

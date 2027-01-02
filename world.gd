@@ -1,5 +1,7 @@
 extends Node2D
 
+var particle_density := 1.0
+
 const ITEM_SCENE = preload("res://gameplay/item.tscn")
 const WAREHOUSE_SCENE = preload("res://buildings/warehouse.tscn")
 const TREE_SCENE = preload("res://environment/tree.tscn")

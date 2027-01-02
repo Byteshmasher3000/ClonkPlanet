@@ -5,6 +5,7 @@ func _ready():
 
 func run():
 	var world = get_parent()
+	world.particle_density = 1.0
 	var player = $"../Player"
 	var water = $"../Water"
 	var manager = $"../BuildingManager"

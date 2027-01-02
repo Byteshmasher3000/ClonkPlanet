@@ -124,8 +124,9 @@ func refresh(limit := 0):
 		sample_water = dense
 		has_map = true
 		if not dense:
-			for p in water.water_pixels:
-				mark_water(p,true)
+			for key in water.water_pixels.counts:
+				for p in water.water_pixels.positions(key):
+					mark_water(p,true)
 		for p in nature.fluids:
 			mark_liquid(p,nature.fluids[p])
 		for y in RESOLUTION.y:
