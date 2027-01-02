@@ -16,6 +16,7 @@ const TAKE_KEYS := [KEY_J, KEY_N, KEY_P, KEY_V, KEY_C, KEY_X, KEY_Z, KEY_F6, KEY
 var gear_rows: Array[Button] = []
 const Catalog = preload("res://data/goods.gd")
 var room_search := LineEdit.new()
+var transfer_all := CheckBox.new()
 var bag_search := LineEdit.new()
 var no_results := Label.new()
 var exchange := HBoxContainer.new()
@@ -191,7 +192,14 @@ func _ready():
 	town_hint.hide()
 	column.add_child(town_hint)
 	grid.columns = 2
-	column.add_child(room_search)
+	var search_row := HBoxContainer.new()
+	column.add_child(search_row)
+	room_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_row.add_child(room_search)
+	transfer_all.text = "Alles"
+	transfer_all.focus_mode = Control.FOCUS_NONE
+	transfer_all.tooltip_text = "Alle Stapel der angeklickten Ware übertragen · auch mit Umschalt + Klick"
+	search_row.add_child(transfer_all)
 	room_search.clear_button_enabled = true
 	no_results.text = "Keine passenden Rezepte"
 	no_results.hide()
@@ -767,6 +775,9 @@ func enter():
 		title.text = "Treibstoffgenerator"
 	room_search.clear()
 	room_search.visible = kind in ["warehouses","factories"]
+	room_search.get_parent().visible = room_search.visible
+	transfer_all.visible = kind == "warehouses"
+	transfer_all.button_pressed = false
 	room_search.placeholder_text = "Ware oder Gruppe" if kind == "warehouses" else "Produkt, Zutat oder Gruppe"
 	no_results.hide()
 	factory_auto.visible = kind == "factories"
@@ -1001,6 +1012,16 @@ func pack_device():
 	cables.update_networks()
 
 
+func transfer_goods(depot, id: int, withdraw: bool):
+	var all_stacks := transfer_all.button_pressed or Input.is_key_pressed(KEY_SHIFT)
+	if withdraw:
+		depot.withdraw_item(id,all_stacks)
+	elif all_stacks:
+		depot.deposit_bulk(id)
+	else:
+		depot.deposit_type(id)
+	refresh(depot)
+
 func create_exchange(depot):
 	for child in exchange.get_children():
 		exchange.remove_child(child)
@@ -1028,8 +1049,8 @@ func create_exchange(depot):
 		rows.add_child(empty)
 		empty_labels.append(empty)
 		for i in ITEMS.size():
-			var action = depot.deposit_type if side == 0 else depot.withdraw_item
-			var row := button(rows, "", action.bind(i))
+			var row := button(rows, "", transfer_goods.bind(depot,i,side == 1))
+			row.tooltip_text = "Einlagern · Umschalt + Klick für alle Stapel"
 			row.custom_minimum_size.y = 36
 			row.add_theme_font_size_override("font_size", 14)
 			row.draw.connect(draw_stock_icon.bind(row, i))
@@ -1333,7 +1354,7 @@ func refresh(b):
 				else:
 					continue
 				stock.text = "    %s  %d / %d" % [ITEMS[i], b.get_stock(i), available]
-				stock.tooltip_text = (Bindings.caption(STOCK_KEYS[i]) + " · Entnehmen") if i < STOCK_KEYS.size() else "Entnehmen"
+				stock.tooltip_text = (Bindings.caption(STOCK_KEYS[i]) + " · " if i < STOCK_KEYS.size() else "") + "Entnehmen · Umschalt + Klick für alle Stapel"
 				if supply.unlimited:
 					stock.text = "    %s  ∞" % ITEMS[i]
 				stock.disabled = (b.get_stock(i) == 0 and not supply.unlimited) or player.slot_for(i) < 0

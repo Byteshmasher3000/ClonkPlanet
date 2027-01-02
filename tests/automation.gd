@@ -157,6 +157,14 @@ func run():
 	rooms.enter()
 	assert(rooms.title.text == "Schüttgutlager" and not rooms.upgrade.visible)
 	rooms.keys[KEY_F].pressed.emit()
+	assert(bulk.stored_earth == 998 and player.count_items(7) == 1)
+	rooms.transfer_all.button_pressed = true
+	rooms.keys[rooms.STOCK_KEYS[7]].pressed.emit()
+	var transferred: int = player.count_items(7)
+	assert(transferred > 300 and transferred + bulk.stored_earth == 999)
+	assert(player.slot_for(7) == -1)
+	rooms.deposits[7].pressed.emit()
+	assert(bulk.stored_earth == 998 and player.count_items(7) == 1)
 	rooms.leave()
 	player.position = origin
 	assert(bulk.get_total_stock() == 1000 and player.count_items(7) == 1)

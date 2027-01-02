@@ -13,15 +13,21 @@ var CAPACITY: int:
 func accepts(type: int) -> bool:
 	return not bulk_only or type in BULK
 
-func deposit_bulk():
+func deposit_bulk(only_type := -1):
 	for slot in player.inventory.size():
 		var stack = player.inventory[slot]
-		if not stack or stack.item_type not in BULK:
+		if not stack or not accepts(stack.item_type):
+			continue
+		if only_type == -1 and stack.item_type not in BULK:
+			continue
+		if only_type >= 0 and stack.item_type != only_type:
 			continue
 		var amount := mini(stack.stack_count, CAPACITY-get_total_stock())
 		if amount <= 0:
 			break
 		if change_stock(stack.item_type,amount):
+			if stack.item_type == player.BATTERY:
+				charges[-1] = stack.charge
 			for unit in amount:
 				player.consume_slot(slot)
 
@@ -182,22 +188,33 @@ func deposit_type(type: int):
 		charges[-1] = item.charge
 	player.consume_slot(player.inventory.find(item))
 
-func withdraw_item(type: int):
+func withdraw_item(type: int, take_all := false):
 	if not accepts(type):
 		return
 	var unlimited: bool = world.rules.mode == world.rules.SANDBOX
-	if type not in range(ITEM_NAMES.size()) or player.slot_for(type) < 0 or (not unlimited and get_stock(type) <= 0):
+	if type not in range(ITEM_NAMES.size()):
 		return
 	var spawn_pos = player.global_position + Vector2(player.facing * 12, -14)
-	var item = world.spawn_item(type, spawn_pos)
-	if not is_instance_valid(item):
-		return
-	if type == player.BATTERY:
-		item.charge = 1000.0 if unlimited else charges.back()
-	if not unlimited and not change_stock(type, -1):
-		item.queue_free()
-		return
-	player.store_item(item, true)
+	var limit: int = 1 if type == player.BATTERY or type in player.BUCKETS else player.STACK_LIMIT
+	while unlimited or get_stock(type) > 0:
+		var slot: int = player.slot_for(type)
+		if slot < 0:
+			return
+		var stack = player.inventory[slot]
+		var amount: int = limit - (stack.stack_count if stack else 0) if take_all else 1
+		if not unlimited:
+			amount = mini(amount,get_stock(type))
+		var item = world.spawn_item(type, spawn_pos)
+		if not is_instance_valid(item):
+			return
+		item.stack_count = amount
+		if type == player.BATTERY:
+			item.charge = 1000.0 if unlimited else charges.back()
+		if not unlimited and not change_stock(type, -amount):
+			item.queue_free()
+			return
+		if not player.store_item(item, true) or not take_all:
+			return
 
 func _draw():
 	if bulk_only:

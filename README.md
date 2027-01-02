@@ -1216,6 +1216,9 @@ wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
   Stufe 2 kostet 2 Bretter und 2 Stein, Stufe 3 kostet 4 Bretter und 2 Eisenbarren.
   Lager bieten 100, 250 oder 500 Plätze. Fabriken arbeiten ab dem nächsten Auftrag
   mit 100 %, 125 % oder 150 % der Grundgeschwindigkeit.
+- **Umschalt + Klick** auf eine Ware im Lager überträgt alle Stapel dieser Ware
+  bis zur Platzgrenze. Links wird eingelagert, rechts entnommen. Der Schalter
+  **Alles** aktiviert diese Funktion bis zum Verlassen des Lagers.
 - Das **Schüttgutlager** unter Produktion kostet 6 Holz und 4 Stein und bietet
   1.000 gemeinsame Plätze für Erde, Sand und Stein. **F** lagert alle drei
   Waren bis zur Kapazitätsgrenze ein. **F4** schaltet den Transportdienst um.
