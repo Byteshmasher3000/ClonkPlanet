@@ -501,8 +501,11 @@ func _physics_process(delta):
 	# Werkzeuge benutzen
 	handle_digging(delta)
 
-	# Bewegung
+	# Auch nach Geländeänderungen im laufenden Spiel aus eingebetteten Pixeln lösen.
+	var old_x := position.x
 	move_axis(velocity.x * delta, true)
+	if direction != 0 and position.x == old_x and velocity.x == 0 and collides(position):
+		recover_position()
 
 	# Fallgeschwindigkeit vor Kollision speichern
 	var impact_speed = velocity.y
@@ -642,6 +645,7 @@ func respawn():
 
 	jump_was_pressed = KEY_SPACE in touch_keys or held(KEY_SPACE)
 
+	recover_position()
 	# Kamera sofort zuruecksetzen
 	if not partner:
 		$Camera2D.reset_smoothing()
@@ -856,6 +860,44 @@ func move_axis(amount: float, horizontal: bool):
 
 
 # Terrain-Kollision
+# Gebäude und Geräte sind begehbar. Nur festes Gelände blockiert den Körper.
+# Freie Positionen (auch im Sprung oder auf dem Aufzug) bleiben unverändert.
+func recover_position():
+	if is_dead or is_instance_valid(inside) or not collides(position):
+		return
+	var origin := Vector2i(terrain.to_local(global_position).floor())
+	# Zuerst über die Unebenheit heben, dann nahe Standflächen prüfen.
+	for rise in range(1,BODY_HEIGHT+1):
+		if try_recovery_spot(origin + Vector2i.UP * rise):
+			return
+	for radius in range(1,97):
+		for dx in range(-radius,radius+1):
+			var dy := radius - absi(dx)
+			if try_recovery_spot(origin + Vector2i(dx,-dy)):
+				return
+			if dy and try_recovery_spot(origin + Vector2i(dx,dy)):
+				return
+
+func try_recovery_spot(feet: Vector2i) -> bool:
+	if feet.x < HALF_WIDTH or feet.x >= terrain.WIDTH-HALF_WIDTH or feet.y < BODY_HEIGHT or feet.y >= terrain.HEIGHT:
+		return false
+	if not terrain.is_solid(feet.x,feet.y) or terrain.is_solid(feet.x,feet.y-1):
+		return false
+	var target: Vector2 = world.to_local(terrain.to_global(feet))
+	if collides(target):
+		return false
+	var nature = world.get_node("Nature")
+	for x in range(feet.x-HALF_WIDTH,feet.x+HALF_WIDTH):
+		for y in range(feet.y-BODY_HEIGHT,feet.y):
+			if nature.fluids.get(Vector2i(x,y)) == nature.LAVA:
+				return false
+	position = target
+	velocity = Vector2.ZERO
+	grounded = true
+	fall_jump_used = false
+	jump_buffer = 0.0
+	return true
+
 func collides(pos: Vector2) -> bool:
 	var local_pos = terrain.to_local(
 		get_parent().to_global(pos)

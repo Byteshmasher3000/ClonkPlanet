@@ -1268,6 +1268,7 @@ func leave():
 		stop_hose()
 	active = false
 	player.inside = null
+	player.recover_position()
 	player.show()
 	player.select_hand(player.hand)
 	hose = -1

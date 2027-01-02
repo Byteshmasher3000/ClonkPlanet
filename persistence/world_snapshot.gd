@@ -620,6 +620,7 @@ static func restore_contents(world,state: Dictionary) -> bool:
 		cables.cables.append({"a": nodes[edge.x], "b": nodes[edge.y]})
 	cables.update_networks()
 	cables.refresh_wires(true)
+	player.recover_position()
 	player.get_node("Camera2D").reset_smoothing()
 	return true
 
