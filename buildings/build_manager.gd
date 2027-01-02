@@ -298,7 +298,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 	if selected_building >= BuildingType.DYNAMIT and selected_building <= BuildingType.SPRINKLER:
 		status_text = world.hazards.check_site(selected_building-BuildingType.DYNAMIT,mouse_pos)
 		if status_text.is_empty():
-			can_build = stock.enough(costs())
+			can_build = stock.with_carts(preview_position).enough(costs())
 			status_text = "Linksklick zum Platzieren" if can_build else "Baumaterial fehlt"
 		return
 
@@ -357,7 +357,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 			var clearance := 36 if rig.is_in_group("fluid_stations") or (selected_building >= BuildingType.WASSERTANK and not section) else 16
 			if rig.global_position.distance_to(preview_position) < clearance:
 				return
-		can_build = stock.enough(costs())
+		can_build = stock.with_carts(preview_position).enough(costs())
 		status_text = "Linksklick: Bauen" if can_build else "Baumaterial fehlt"
 		return
 
@@ -398,7 +398,7 @@ func update_preview(mouse_pos: Vector2 = get_global_mouse_position()):
 			status_text = "Rechtsklick: Boden planieren"
 			return
 
-	if not stock.enough(costs()):
+	if not stock.with_carts(preview_position).enough(costs()):
 		status_text = "Baumaterial fehlt"
 		return
 
@@ -529,7 +529,7 @@ func place_building():
 		return
 
 	stock = Materials.new(player, preview_position)
-	if not stock.enough(costs()):
+	if not stock.with_carts(preview_position).enough(costs()):
 		can_build = false
 		status_text = "Baumaterial fehlt"
 		return

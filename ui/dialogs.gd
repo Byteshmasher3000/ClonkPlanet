@@ -348,7 +348,7 @@ func open_build():
 	begin(false)
 	title.text = "Baupläne   ·   "+builder.world.research.NAMES[builder.world.research.level-1]
 	hint.text = PLAN_HINT
-	builder.stock = builder.Materials.new(hud.player, hud.player.global_position)
+	builder.stock = builder.Materials.new(hud.player, hud.player.global_position).with_carts(hud.player.global_position)
 	var plans: Array = builder.PLANS.keys()
 	plans.sort_custom(func(a,b):
 		var tier_a: int = builder.required_level(a)

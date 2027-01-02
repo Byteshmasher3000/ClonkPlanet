@@ -1,7 +1,13 @@
 extends Node2D
 
 var CAPACITY: int:
-	get: return 45 if model == Model.TRAIN else (24 if model == Model.LOADER else 15)
+	get:
+		match model:
+			Model.HAND: return 150
+			Model.MOTOR: return 300
+			Model.TRAIN: return 900
+			Model.LOADER: return 24
+		return 15
 const SPEED = 75.0
 const GRAVITY = 600.0
 const MAX_FALL_SPEED = 500.0
@@ -32,6 +38,43 @@ var work_timer := 0.0
 var working := false
 var model := 0
 var automatic := false
+var parked := false
+var lamp_on := false
+var pickup_exclusions := {}
+
+func is_mine_cart() -> bool:
+	return model in [Model.HAND,Model.MOTOR,Model.TRAIN]
+
+func set_brake(on: bool):
+	parked = on
+	if parked:
+		velocity.x = 0
+		grabbed = false
+	queue_redraw()
+
+func unload_nearby() -> bool:
+	var nearby := []
+	for depot in get_tree().get_nodes_in_group("warehouses"):
+		if not depot.is_queued_for_deletion() and global_position.distance_to(depot.global_position) <= 48:
+			nearby.append(depot)
+	nearby.sort_custom(func(a,b):
+		if a.bulk_only != b.bulk_only:
+			return a.bulk_only
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+	for depot in nearby:
+		var free: int = depot.CAPACITY - depot.get_total_stock()
+		for i in cargo.size():
+			if free <= 0:
+				break
+			if cargo[i] <= 0 or not depot.accepts(CARGO_TYPES[i]):
+				continue
+			var amount := mini(free,cargo[i])
+			if depot.change_stock(CARGO_TYPES[i],amount):
+				cargo[i] -= amount
+				free -= amount
+				depot.queue_redraw()
+	return not nearby.is_empty()
+
 var transfer_timer := 0.0
 
 func rail_at(point: Vector2, drop: float) -> Node2D:
@@ -166,6 +209,8 @@ func transfer():
 	for loader in get_tree().get_nodes_in_group("loaders"):
 		if not loader.is_queued_for_deletion() and loader.docked(self):
 			return
+	if is_mine_cart() and unload_nearby():
+		return
 	for depot in get_tree().get_nodes_in_group("warehouses"):
 		if depot.is_queued_for_deletion() or global_position.distance_to(depot.global_position) > 48:
 			continue
@@ -181,7 +226,7 @@ func transfer():
 		if global_position.distance_to(item.global_position) > 26:
 			continue
 		var slot := CARGO_TYPES.find(item.item_type)
-		if slot < 0:
+		if slot < 0 or item.item_type in pickup_exclusions:
 			continue
 		var amount := mini(CAPACITY - get_total_cargo(), item.stack_count)
 		cargo[slot] += amount
@@ -249,7 +294,7 @@ func _physics_process(delta):
 
 	var direction := 0
 
-	if grabbed and not player.inventory_open:
+	if grabbed and not parked and not player.inventory_open:
 
 		if Bindings.held(KEY_A):
 			direction -= 1
@@ -279,6 +324,8 @@ func _physics_process(delta):
 			200.0 * delta
 		)
 
+	if parked:
+		velocity.x = 0
 	var vertical_control := drive(delta, direction, water_fraction)
 	# Schwerkraft
 	velocity.y += GRAVITY * delta
@@ -437,6 +484,9 @@ func _input(event):
 
 
 func toggle_grab():
+	if parked:
+		show_status("Parkbremse · mit F lösen")
+		return
 
 	if grabbed:
 
@@ -586,7 +636,7 @@ func load_item():
 
 
 # Gegenstand ausladen
-func unload_item():
+func unload_item(all_stacks := false):
 
 	if player.slot_for(CARGO_TYPES[selected_cargo]) < 0:
 
@@ -603,17 +653,23 @@ func unload_item():
 		-14
 	)
 
-	var item = world.spawn_item(
-		CARGO_TYPES[selected_cargo],
-		spawn_pos
-	)
-
-	if not is_instance_valid(item):
-		return
-
-	player.store_item(item, true)
-
-	cargo[selected_cargo] -= 1
+	var id: int = CARGO_TYPES[selected_cargo]
+	while cargo[selected_cargo] > 0:
+		var slot: int = player.slot_for(id)
+		if slot < 0:
+			break
+		var stack = player.inventory[slot]
+		var free: int = player.STACK_LIMIT - (stack.stack_count if stack else 0)
+		var item = world.spawn_item(id,spawn_pos)
+		if not is_instance_valid(item):
+			break
+		var amount := mini(cargo[selected_cargo],free) if all_stacks else 1
+		item.stack_count = amount
+		if not player.store_item(item,true):
+			break
+		cargo[selected_cargo] -= amount
+		if not all_stacks:
+			break
 
 	show_status(
 		ITEM_NAMES[selected_cargo] + " ausgeladen"
@@ -632,12 +688,24 @@ func _draw():
 	if model >= Model.DIGGER:
 		preload("res://gameplay/machine_art.gd").paint(self)
 	else:
+		if is_mine_cart():
+			draw_set_transform(Vector2.ZERO,0,Vector2(1.22,1.14))
 		draw_cart()
+		draw_set_transform(Vector2.ZERO)
+	if is_mine_cart():
+		var mount := Vector2(19*heading,-24)
+		draw_rect(Rect2(mount-Vector2(4,4),Vector2(8,9)),Color("#233342"))
+		draw_rect(Rect2(mount-Vector2(2,2),Vector2(4,5)),Color("#ffea98") if lamp_on else Color("#768896"))
+		if lamp_on:
+			world.get_node("Nature").request_light(position+mount,Color("#ffe3a2"))
+		if parked:
+			draw_rect(Rect2(-17,-5,9,5),Color("#f4503a"))
+			draw_rect(Rect2(-15,-4,4,2),Color.WHITE)
 	if player_nearby and not player.inventory_open:
 		if status_timer > 0:
-			draw_info_line(status_text, -32, Color.WHITE)
+			draw_info_line(status_text, -45 if is_mine_cart() else -32, Color.WHITE)
 		elif powered():
-			draw_info_line("%s · %d%% · Einfg tanken" % [MODEL_NAMES[model],ceili(fuel*100/60)], -35, Color("#ffde83"))
+			draw_info_line("%s · %d%% · Einfg tanken" % [MODEL_NAMES[model],ceili(fuel*100/60)], -45 if is_mine_cart() else -35, Color("#ffde83"))
 
 func draw_cart():
 	# Ladung sichtbar darstellen
@@ -792,12 +860,14 @@ func draw_wheel(pos: Vector2):
 func draw_cargo():
 
 	var index := 0
-
+	var step := maxi(1,CAPACITY/15)
+	var cumulative := 0
 	for type in range(cargo.size()):
 
-		for i in range(cargo[type]):
+		cumulative += cargo[type]
+		while index*step < cumulative and index < 15:
 
-			var px = -12 + (index % 5) * 6
+			var px = -15 + ([2,1,3,0,4][index % 5]) * 6
 			var py = -26 - floori(
 				float(index) / 5.0
 			) * 4

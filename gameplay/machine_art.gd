@@ -15,7 +15,7 @@ static func paint(c):
 			c.draw_line(Vector2(x,-7),Vector2(x+46,-7),DARK,4)
 			c.draw_rect(Rect2(x-19,-22,38,16),DARK)
 			c.draw_rect(Rect2(x-17,-20,34,11),Color("#995232"))
-			for j in clampi(c.get_total_cargo()-i*22,0,22):
+			for j in clampi(ceili(c.get_total_cargo()*44.0/c.CAPACITY)-i*22,0,22):
 				c.draw_rect(Rect2(x-16+j%11*3,-22-floori(j/11.0)*3,3,3),STEEL)
 			for dx in [-12,12]:
 				c.draw_wheel(Vector2(x+dx,-5))

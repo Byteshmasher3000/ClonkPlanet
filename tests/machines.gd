@@ -47,7 +47,7 @@ func run():
 		c.grabbed = false
 		c.set_physics_process(false)
 	var train = fleet[3]
-	assert(train.CAPACITY == 45 and train.track_clear(train.position))
+	assert(train.CAPACITY == 900 and train.track_clear(train.position))
 	assert(not train.track_clear(train.position + Vector2(110,0)))
 	var stack = world.spawn_item(2,fleet[1].position+Vector2(24,-6))
 	stack.stack_count = 28

@@ -61,6 +61,10 @@ var vehicle
 var details := VBoxContainer.new()
 var cargo_rows := [null,null]
 var auto_button: Button
+var cargo_all: CheckBox
+var cargo_filters: VBoxContainer
+var brake_button: Button
+var lamp_button: Button
 var bag := ColorRect.new()
 var cells: Array[Button] = []
 var bag_title := Label.new()
@@ -471,8 +475,61 @@ func open_cargo():
 	var actions := HBoxContainer.new()
 	details.add_child(actions)
 	auto_button = button(actions,"",toggle_transfer)
-	button(actions,"Esc · Schließen",toggle_pack)
+	cargo_all = CheckBox.new()
+	cargo_all.text = "Alles"
+	cargo_all.tooltip_text = "Alle Stapel einer Ware übertragen · auch mit Umschalt + Klick"
+	actions.add_child(cargo_all)
+	button(actions,"Schließen",toggle_pack)
+	if vehicle.is_mine_cart():
+		var controls := HBoxContainer.new()
+		details.add_child(controls)
+		var unload := button(controls,"Ins Lager",func():
+			vehicle.unload_nearby()
+			refresh_cargo())
+		unload.tooltip_text = "Fracht an Lager im Umkreis von 48 Pixeln abgeben"
+		brake_button = button(controls,"",func():
+			vehicle.set_brake(not vehicle.parked)
+			refresh_cargo())
+		lamp_button = button(controls,"",func():
+			vehicle.lamp_on = not vehicle.lamp_on
+			vehicle.queue_redraw()
+			refresh_cargo())
+		var filter_button := button(controls,"Filter",func():
+			columns.visible = not columns.visible
+			cargo_filters.visible = not columns.visible)
+		filter_button.tooltip_text = "Automatisches Einsammeln · an = mitnehmen"
+		cargo_filters = VBoxContainer.new()
+		details.add_child(cargo_filters)
+		details.move_child(cargo_filters,1)
+		cargo_filters.hide()
+		var search := LineEdit.new()
+		search.placeholder_text = "Sammelfilter · Ware oder Gruppe suchen"
+		search.clear_button_enabled = true
+		cargo_filters.add_child(search)
+		var filters := list_column(cargo_filters,416)
+		filters.get_parent().custom_minimum_size.y = 194
+		var order := [Catalog.ItemType.ERDE,Catalog.ItemType.SAND,Catalog.ItemType.STEIN]
+		for id in vehicle.CARGO_TYPES:
+			if id not in order:
+				order.append(id)
+		for id in order:
+			var toggle := CheckButton.new()
+			toggle.text = ITEMS[id]
+			toggle.button_pressed = id not in vehicle.pickup_exclusions
+			toggle.toggled.connect(set_cart_filter.bind(id))
+			filters.add_child(toggle)
+		search.text_changed.connect(func(query):
+			for index in order.size():
+				filters.get_child(index).visible = matches_item(order[index],query.strip_edges()))
+		filter_button.pressed.connect(func(): filter_button.text = "Fracht" if cargo_filters.visible else "Filter")
 	refresh_cargo()
+
+
+func set_cart_filter(enabled: bool, id: int):
+	if enabled:
+		vehicle.pickup_exclusions.erase(id)
+	else:
+		vehicle.pickup_exclusions[id] = true
 
 
 func toggle_transfer():
@@ -484,18 +541,35 @@ func toggle_transfer():
 func move_cargo(i: int, loading: bool):
 	if not is_instance_valid(vehicle) or vehicle != nearby_vehicle():
 		return
+	var all_stacks := cargo_all.button_pressed or Input.is_key_pressed(KEY_SHIFT)
 	if loading:
-		if vehicle.get_total_cargo() < vehicle.CAPACITY and player.consume_items(vehicle.CARGO_TYPES[i],1):
-			vehicle.cargo[i] += 1
+		var id: int = vehicle.CARGO_TYPES[i]
+		var amount := mini(player.count_items(id),vehicle.CAPACITY-vehicle.get_total_cargo())
+		if not all_stacks:
+			amount = mini(1,amount)
+		for slot in player.inventory.size():
+			if amount <= 0:
+				break
+			var stack = player.inventory[slot]
+			if stack and stack.item_type == id:
+				var taken := mini(amount,stack.stack_count)
+				for unit in taken:
+					player.consume_slot(slot)
+				vehicle.cargo[i] += taken
+				amount -= taken
 	else:
 		vehicle.selected_cargo = i
-		vehicle.unload_item()
+		vehicle.unload_item(all_stacks)
+	vehicle.queue_redraw()
 	refresh_cargo()
 
 
 func refresh_cargo():
 	var total: int = vehicle.get_total_cargo()
 	bag_title.text = "%s   ·   %d / %d" % [vehicle.MODEL_NAMES[vehicle.model],total,vehicle.CAPACITY]
+	if vehicle.is_mine_cart():
+		brake_button.text = "Bremse " + ("an" if vehicle.parked else "aus")
+		lamp_button.text = "Licht " + ("an" if vehicle.lamp_on else "aus")
 	auto_button.text = "Automatik   " + ("An" if vehicle.automatic else "Aus")
 	for loading in [true,false]:
 		var rows = cargo_rows[int(loading)]
@@ -1396,7 +1470,7 @@ func refresh(b):
 			var query := room_search.text.strip_edges()
 			var found := false
 			var manual: bool = b.auto_job < 0 and b.chain == 0 and b.staff_job < 0
-			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position,manual)
+			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position,manual).with_carts(b.global_position)
 			for i in b.RECIPES[b.model].size():
 				var recipe = b.RECIPES[b.model][i]
 				var show_row: bool = matches_item(recipe.output,query) or recipe.label.containsn(query)
@@ -1426,7 +1500,7 @@ func refresh(b):
 						elif not recipe.inputs.is_empty():
 							details = ingredient_lines(recipe.inputs,materials)
 							if not manual:
-								details = "Lager\n" + details
+								details = "Lager + Loren\n" + details
 					keys[MAKE_KEYS[i]].text = "%s · %d × %s\n%s" % [Bindings.caption(MAKE_KEYS[i]),b.yield_count(recipe),ITEMS[recipe.output],details]
 				if locked:
 					keys[MAKE_KEYS[i]].text = "%s · %s\nForschung Stufe %d" % [Bindings.caption(MAKE_KEYS[i]),ITEMS[recipe.output],required]
@@ -1439,7 +1513,7 @@ func refresh(b):
 			status.text = b.status_text + " · Ohne Strom im Gebäude bleiben.\nLore benötigt 4 Bretter und 2 Stein"
 			if b.production_active:
 				status.text = "%s · %d %% · %d E · %s" % [["Bretter","Ziegel","Goldbarren","Lore"][b.production_type],100 * b.get_progress(),b.get_power_demand(),"Strombetrieb" if b.production_powered else "Handbetrieb · bleiben"]
-			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position)
+			var materials = preload("res://gameplay/materials.gd").new(player,b.global_position).with_carts(b.global_position)
 			for i in b.INPUTS.size():
 				var key = [KEY_U, KEY_I, KEY_O, KEY_F6][i]
 				keys[key].disabled = b.production_active

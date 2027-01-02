@@ -102,7 +102,7 @@ func try_job(index: int, supply):
 		status_text = "Öl fehlt · Tank öffnen oder befüllen"
 		return
 	if not supply.consume(recipe.inputs):
-		status_text = "Material fehlt" if supply.use_inventory else "Zutaten im Lager fehlen"
+		status_text = "Material fehlt" if supply.use_inventory else "Zutaten in Lager oder Lore fehlen"
 		return
 	if oil > 0:
 		for tank in oil_tanks():
@@ -267,7 +267,7 @@ func _process(delta):
 	retry = 0.15 if world.research.level >= 7 else 0.5
 	if tier > 0:
 		retry = maxf(retry,0.5 if tier == 1 else 1.0)
-	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false)
+	var supply = preload("res://gameplay/materials.gd").new(player, global_position, false).with_carts(global_position)
 	for i in RECIPES[model].size():
 		if stock[i] == 0:
 			continue
@@ -343,7 +343,7 @@ func start_production(index: int):
 		return
 	if production_active:
 		return
-	try_job(index,preload("res://gameplay/materials.gd").new(player,global_position))
+	try_job(index,preload("res://gameplay/materials.gd").new(player,global_position).with_carts(global_position))
 
 
 static func speed(tier: int) -> float:
@@ -372,7 +372,7 @@ func next_deposit() -> int:
 	if not world.research.has("miners"):
 		return -1
 	survey_deposits()
-	var supply = preload("res://gameplay/materials.gd").new(player,global_position,false)
+	var supply = preload("res://gameplay/materials.gd").new(player,global_position,false).with_carts(global_position)
 	var choice := -1
 	var lowest := 2147483647
 	for index in RECIPES[DRILL].size():

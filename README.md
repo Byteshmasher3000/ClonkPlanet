@@ -227,7 +227,7 @@ schaltet die automatische Übergabe ein oder aus.
 | 3 | Heißluftballon | ↑/↓ für die Höhe, A/D für langsame Seitenfahrt |
 | 4 | Bagger | ↑/↓ verstellt den Arm, Leertaste gräbt auf der gewählten Seite |
 | 4 | Radlader | Leertaste nimmt lose Fracht vor der Schaufel auf, bis zu 24 Einheiten |
-| 4 | Dampflok | Auf einem geraden Gleis mit mindestens 92 Pixeln Schiene links vom Lokmittelpunkt bauen. Zwei feste Waggons mit gemeinsamem Stauraum für 45 Einheiten |
+| 4 | Dampflok | Auf einem geraden Gleis mit mindestens 92 Pixeln Schiene links vom Lokmittelpunkt bauen. Zwei feste Waggons mit gemeinsamem Stauraum für 900 Einheiten |
 | 4 | Luftschiff | ↑/↓ und A/D für schnellen Flug |
 | 5 | Tunnelbohrer | Leertaste halten und seitlich fahren, um einen 39 Pixel hohen Gang zu fräsen |
 | 5 | U-Boot | Im Wasser bauen. ↑/↓ regelt die Tiefe. Die Kabine versorgt den Fahrer mit Luft |
@@ -1042,7 +1042,18 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   **Esc** beendet den Bau. Zum Abreißen mit dem Hammer **X** halten.
   Ziele auf die Schiene am Boden oder auf die Verkleidung darüber.
 - **F** öffnet direkt an der Lore oder am Boot die Fracht. Klicke links zum
-  Einladen oder rechts zum Entladen. **F** und **Esc** schließen das Menü.
+  Einladen oder rechts zum Entladen. **Umschalt + Klick** oder **Alles**
+  verschiebt alle Stapel der angeklickten Ware, soweit Platz ist.
+  **F** und **Esc** schließen das Menü.
+- Handlore, Motorlore und Dampflok fassen 150, 300 und 900 Einheiten.
+  Beim Bauen und in Werkstätten und Fabriken zählt ihre Fracht im Umkreis
+  von 96 Pixeln um den Bauplatz oder Betrieb. Manuell werden zuerst das
+  Inventar, dann nahe Loren und zuletzt Lager geleert.
+- Im Frachtmenü schaltest du **Bremse** und **Licht** ein oder aus.
+  Zum Fahren die Bremse lösen und mit **L** einsteigen. Das Licht benötigt
+  keinen Brennstoff. Unter **Filter** wählst du pro Fahrzeug, welche losen
+  Waren es im Automatikbetrieb einsammelt. **Ins Lager** entlädt einmalig
+  im Umkreis von 48 Pixeln, auch bei abgeschalteter Automatik.
 - Fossilien kommen selten beim Graben in der Tiefe zum Vorschein. Berge sie
   mit leerer Hand über **E**. **Tab → Funde** zeigt Namen und geschätztes Alter.
 - Auf Schienen kannst du auch die Handlore mit **L** besteigen. Mit **A/D**
@@ -1078,8 +1089,10 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   und verlassen. **A/D** steuert die Fahrt. Beide fassen 15 Waren.
 - **M** schaltet die Automatik der nächsten Lore oder des Boots um.
   Außerhalb des Lagerbereichs nimmt das Fahrzeug lose Waren im Umkreis
-  von 26 Pixeln auf. Innerhalb von 48 Pixeln um ein Lager entlädt es
-  vier Stück pro Sekunde, solange Platz ist. Manuell mit **P** einladen,
+  von 26 Pixeln auf. Innerhalb von 48 Pixeln entladen Loren und Dampfloks
+  alle passenden Waren. Erde, Sand und Stein gehen bevorzugt ins Schüttgutlager.
+  Der Rest geht in normale Lager oder bleibt bei Platzmangel an Bord.
+  Boote entladen vier Stück pro Sekunde. Manuell mit **P** einladen,
   mit **Ä** die Ware wählen und mit **Ö** entladen.
 
 ## Gebäude und Inventar
@@ -1197,8 +1210,8 @@ Im Schmelzofen und Sägewerk holst du das erste Produkt mit **J** und das zweite
 
 Die weiteren Ofenprodukte holst du mit **P** (Kupfer), **V** (Silber)
 und **C** (Gold) ab. Mit **M** wechselst du in jedem Betrieb durch alle
-Rezepte und zurück zum Handbetrieb. Die Automatik verwendet ausschließlich
-Lagerbestände und lagert auch fertige Waren ein. Bei Platz- oder Materialmangel
+Rezepte und zurück zum Handbetrieb. Die Automatik verwendet
+Lagerbestände und Fracht naher Loren und lagert fertige Waren ein. Bei Platz- oder Materialmangel
 wartet sie und versucht es erneut. Laufende Aufträge werden abgeschlossen.
 
 ### Lager, Arbeitsaufträge und Ausbau

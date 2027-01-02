@@ -15,6 +15,7 @@ func run():
 	var player = world.get_node("Player")
 	player.position = base
 	cart.model = 1
+	assert(cart.CAPACITY == 300)
 	cart.grabbed = true
 	var key := InputEventKey.new()
 	key.keycode = KEY_D
@@ -132,7 +133,10 @@ func run():
 	var builder = world.get_node("BuildManager")
 	var station := Vector2(410, 120)
 	player.position = station
-	depot.stored_planks = 4
+	cart.model = 0
+	cart.position = station + Vector2(0,-30)
+	cart.cargo[3] = 4
+	depot.stored_planks = 0
 	depot.ingots = 2
 	depot.stored_coal = 1
 	for plan in [builder.BuildingType.STOLLEN, builder.BuildingType.SCHIENE, builder.BuildingType.SCHIENE]:
@@ -141,12 +145,14 @@ func run():
 		assert(builder.can_build, builder.status_text)
 		builder.place_building()
 		assert(builder.build_mode)
+	assert(cart.cargo[3] == 0)
 	builder.update_preview(station)
 	assert(not builder.can_build and builder.status_text == "Platz freihalten")
 	builder.build_mode = false
 	assert(get_tree().get_nodes_in_group("rails").size() == 2)
 	assert(get_tree().get_nodes_in_group("rails")[1].position == station + Vector2(48, 0))
 	cart.model = 0
+	assert(cart.CAPACITY == 150)
 	cart.position = station - Vector2(0, 7)
 	cart.velocity = Vector2(0, 60)
 	cart._physics_process(0.05)
@@ -154,8 +160,56 @@ func run():
 	cart.grabbed = true
 	assert(cart.riding())
 	cart.grabbed = false
+	player.position = cart.position
+	rooms.open_cargo()
+	assert(rooms.vehicle == cart)
+	rooms.brake_button.pressed.emit()
+	rooms.lamp_button.pressed.emit()
+	assert(cart.parked and cart.lamp_on and cart.velocity.x == 0)
+	rooms.set_cart_filter(false,7)
+	cart.cargo.fill(0)
+	cart.cargo[7] = 146
+	rooms.cargo_all.button_pressed = true
+	rooms.move_cargo(7,false)
+	assert(cart.cargo[7] == 0 and player.count_items(7) >= 146)
+	rooms.move_cargo(7,true)
+	assert(cart.cargo[7] >= 146 and cart.get_total_cargo() <= 150)
+	rooms.toggle_pack()
+	var supply = preload("res://gameplay/materials.gd").new(player,cart.position,false)
+	var stored: int = supply.count(7)
+	supply.with_carts(cart.position + Vector2(97,0))
+	assert(supply.count(7) == stored)
+	supply.with_carts(cart.position)
+	assert(supply.count(7) == stored + cart.cargo[7])
+	assert(supply.consume({7:10}) and supply.count(7) == stored + cart.cargo[7])
+	var earth_before: int = cart.cargo[7]
+	var workshop = get_tree().get_first_node_in_group("workshops")
+	var original_cart_position = cart.position
+	cart.position = workshop.position
+	assert(workshop.consume_recipe({7:2}))
+	assert(cart.cargo[7] == earth_before-2)
+	earth_before -= 2
+	cart.position = original_cart_position
+	var pile = world.spawn_item(7,cart.position)
+	cart.transfer()
+	assert(cart.cargo[7] == earth_before and not pile.is_queued_for_deletion())
+	pile.queue_free()
+	var bulk = preload("res://buildings/warehouse.tscn").instantiate()
+	bulk.bulk_only = true
+	bulk.position = depot.position + Vector2(40,0)
+	world.add_child(bulk)
+	var wood_before: int = depot.stored_wood
+	cart.cargo[2] = 3
+	var rail_position: Vector2 = cart.position
+	cart.position = depot.position
+	assert(cart.unload_nearby())
+	assert(bulk.stored_earth == earth_before and depot.stored_wood == wood_before + 3)
+	cart.position = rail_position
+	player.position = base
 	var state = Snapshot.capture(world)
 	assert(Snapshot.restore(world, state))
+	var saved_cart = get_tree().get_first_node_in_group("carts")
+	assert(saved_cart.parked and saved_cart.lamp_on and 7 in saved_cart.pickup_exclusions)
 	var restored = get_tree().get_first_node_in_group("power_poles")
 	assert(restored != null)
 	assert(world.get_node("CableManager").cables.filter(func(c): return c.a == restored or c.b == restored).size() == 2)

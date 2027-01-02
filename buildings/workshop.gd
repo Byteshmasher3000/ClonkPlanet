@@ -168,7 +168,7 @@ func start_production(type: int):
 
 # Erst alle Zutaten prüfen, dann aus Inventar und Lagern abbuchen.
 func consume_recipe(inputs: Dictionary) -> bool:
-	return preload("res://gameplay/materials.gd").new(player, global_position).consume(inputs)
+	return preload("res://gameplay/materials.gd").new(player, global_position).with_carts(global_position).consume(inputs)
 
 
 # Produktion abschliessen

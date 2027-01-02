@@ -37,7 +37,7 @@ const FIELDS = {
 	"item": "charge item_type stack_count velocity grounded pickup_timer",
 	"pole": "",
 	"transport": "mode depth direction filter_slot",
-	"cart": "model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
+	"cart": "parked lamp_on pickup_exclusions model fuel heading automatic cargo selected_cargo velocity grounded wheel_rotation grabbed",
 	"tree": "burning health growth is_cut is_falling fall_progress fall_direction hit_timer",
 	"warehouse": "bulk_only level assignment cargo mine_counts charges pumps sand snow buckets water_buckets lava_buckets silver copper sulfur silver_bars copper_bars industry_stock stored_stone stored_gold stored_wood stored_planks stored_bricks stored_bars stored_coal stored_earth stored_saplings stored_iron ingots tools parts",
 	"factory": "level chain model production_active job production_timer production_duration status_text stock auto_job",
@@ -195,6 +195,16 @@ static func valid_fields(node, kind, values) -> bool:
 		values.model = 0
 		values.automatic = false
 	if kind == "cart":
+		for field in ["parked","lamp_on"]:
+			if not values.has(field):
+				values[field] = false
+		if not values.has("pickup_exclusions"):
+			values.pickup_exclusions = {}
+		if not values.pickup_exclusions is Dictionary:
+			return false
+		for id in values.pickup_exclusions:
+			if id not in node.CARGO_TYPES:
+				return false
 		if not values.has("fuel"):
 			values.fuel = 60.0
 		if not values.has("heading"):
