@@ -936,7 +936,7 @@ Die beiden tiefsten Ebenen liegen ungefähr bei y = 3220 und y = 3960.
 Stein und Erz können den Weg versperren. Um y = 1150 gibt es Öl,
 um y = 2860 und 4180 Lava. Öl steigt in Wasser auf. Lava fließt langsamer,
 verursacht bei Kontakt 30 Schaden und erstarrt an Wasser zu Stein.
-Die Wasserpumpe fördert weiterhin ausschließlich Wasser.
+Die Pumpe fördert Wasser, Lava oder Öl. Bewässern ist nur mit Wasser möglich.
 
 Sand rieselt beim Untergraben nach unten und kann seitlich abrutschen.
 In den Schneebergen gefriert ruhendes Oberflächenwasser bei Minusgraden.
@@ -1145,7 +1145,11 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
 - Vor dem Kohlekraftwerk legt **F** jeweils eine Kohle aus dem Inventar nach.
   **W** zeigt Leistung, Vorrat und Restbrennzeit. Beim Generator funktioniert
   das mit Treibstoff. Steht dort eine Lore, öffnet **Umschalt + F** die Fracht.
-- An der Pumpe **F2** für den Einlass oder **F3** für den Auslass wählen.
+- **W** öffnet das Pumpenmenü. Die aktive Flüssigkeit steht oben.
+  Klicke auf Wasser, Lava oder Öl oder wechsle mit **U**.
+  Ziehe draußen den markierten Einlass oder Auslass mit gedrückter
+  linker Maustaste und lasse am Ziel los.
+- Alternativ im Pumpenmenü **F2** für den Einlass oder **F3** für den Auslass wählen.
   Grün zeigt ein gültiges Leitungsziel. Klicken oder tippen setzt den Punkt.
   **Esc** oder Rechtsklick bricht ab. **F10** schaltet die Pumpe um.
   Beide Schläuche reichen je 400 Pixel weit. Verbinde die Pumpe per

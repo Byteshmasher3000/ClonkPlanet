@@ -12,7 +12,7 @@ func run() -> void:
 	var start: Vector2 = hero.position
 	hero.position = Vector2(23117,11708)
 	hud._process(0.0)
-	assert(hud.coordinates.visible and hud.coordinates.text == "X 23117   ·   Y 11708")
+	assert(hud.coordinates.visible and hud.coordinates.text == "X 23117   ·   Y 11708" + ("" if hud.climate.visible else "\nTag 1"))
 	hero.position = start
 	hud._process(0.0)
 	assert(not hud.coordinates.text.contains("23117"))
@@ -172,6 +172,10 @@ func run() -> void:
 			rooms.keys[KEY_C].pressed.emit()
 			assert(target.stored_wood == 1 and player.count_items(2) == 2)
 		if group == "water_pumps":
+			for i in [1,2,0]:
+				rooms.fluid_buttons[i].pressed.emit()
+				rooms.refresh(target)
+				assert(target.fluid == i and rooms.title.text.contains(target.Station.NAMES[i]))
 			var zoom = rooms.camera.zoom
 			rooms.keys[KEY_F2].pressed.emit()
 			assert(rooms.hose == 0 and rooms.preview.visible)
@@ -187,6 +191,20 @@ func run() -> void:
 			rooms.place_hose(click)
 			assert(target.intake_position == point and rooms.hose == -1)
 			assert(rooms.camera.zoom == zoom)
+			rooms.leave()
+			for i in 2:
+				var transform = target.terrain.get_global_transform_with_canvas()
+				click.position = transform * Vector2(target.intake_position if i == 0 else target.outlet_position)
+				click.pressed = true
+				rooms._input(click)
+				assert(rooms.drag_end == i)
+				var goal = target.terrain_pixel_at(target.global_position + Vector2(-60 if i == 0 else 60,-60))
+				click.position = transform * (Vector2(goal)+Vector2(0.5,0.5))
+				click.pressed = false
+				rooms._input(click)
+				assert(rooms.drag_end == -1)
+				assert(goal == (target.intake_position if i == 0 else target.outlet_position))
+			rooms.enter()
 		if target.is_in_group("devices"):
 			assert(not target.is_in_group("buildings"))
 			var id = player.BATTERY if group == "batteries" else player.PUMP

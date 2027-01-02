@@ -2,12 +2,18 @@ extends Node2D
 
 const Station = preload("res://buildings/fluid_station.gd")
 var fluid := 0
+var dragged_end := -1
 var inlet_link := false
 var outlet_link := false
 @onready var nature = $"../Nature"
 
 func cycle_fluid():
-	fluid = (fluid + 1) % Station.NAMES.size()
+	select_fluid((fluid + 1) % Station.NAMES.size())
+
+func select_fluid(index: int):
+	if fluid == index:
+		return
+	fluid = index
 	irrigating = false
 	stop_pumping("Aus")
 	message_timer = 0.0
@@ -536,8 +542,8 @@ func draw_flow(start: Vector2, finish: Vector2):
 
 
 func _draw():
-	var inlet := pixel_to_pump_local(intake_position)
-	var outlet := pixel_to_pump_local(outlet_position)
+	var inlet := get_local_mouse_position() if dragged_end == 0 else pixel_to_pump_local(intake_position)
+	var outlet := get_local_mouse_position() if dragged_end == 1 else pixel_to_pump_local(outlet_position)
 
 	# Frei gelegte, geradlinige Schlauchleitungen.
 	# Die Laenge entspricht exakt der geprueften Anschlussdistanz.

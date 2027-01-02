@@ -74,6 +74,9 @@ var cloud_drift := 0.0
 
 var events = preload("res://environment/world_events.gd").new()
 
+func day_number() -> int:
+	return floori(clock / DAY + 8.0 / 24.0) + 1
+
 func season() -> int:
 	return floori(clock / DAY) % 4
 
@@ -516,7 +519,7 @@ func update_light():
 			event_name = "Staubsturm"
 		elif journey.current in [7,9]:
 			event_name = "Vakuum" if player.position.distance_to(player.spawn_position) > 85 else "Luftkuppel"
-	var text := "%02d:%02d · %s · %d °C\n%s · %s" % [int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
+	var text := "Tag %d · %02d:%02d · %s · %d °C\n%s · %s" % [day_number(),int(hour),int(hour*60)%60,events.SEASONS[season()],temperature(x),region,event_name]
 	if get_parent().research.has("forecast"):
 		text += " · %d s" % ceili(remaining)
 	if caption.text != text:

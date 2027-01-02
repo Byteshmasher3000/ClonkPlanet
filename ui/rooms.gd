@@ -80,6 +80,10 @@ var build_tab: Button
 var room_pack: Button
 var keys := {}
 var hose := -1
+var fluid_buttons: Array[Button] = []
+var handle := Control.new()
+var drag_pump
+var drag_end := -1
 var preview := Control.new()
 var cancel: Button
 var hint := Label.new()
@@ -214,6 +218,10 @@ func _ready():
 	recipe_scroll.add_child(grid)
 	room_pack = button(column, "", toggle_pack)
 	button(column, "Schließen   ·   Esc", leave)
+	add_child(handle)
+	handle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	handle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	handle.draw.connect(draw_handle)
 	add_child(preview)
 	preview.hide()
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -888,7 +896,7 @@ func enter():
 	market_tab.visible = kind == "markets"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL if kind == "council" else Control.SIZE_SHRINK_BEGIN
 	grid.columns = 1 if kind in ["museums","markets","council"] else 2
-	var scrollable: bool = kind in ["museums","markets","factories","workshops"] or (kind == "settlements" and target.model in [target.HOME,target.BLOCK,target.HALL])
+	var scrollable: bool = kind in ["museums","markets","factories","workshops","water_pumps"] or (kind == "settlements" and target.model in [target.HOME,target.BLOCK,target.HALL])
 	recipe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if scrollable else ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	town_hint.visible = kind == "settlements" and target.model in [target.HOME,target.BLOCK,target.HALL]
 	var max_height := 206 if town_hint.visible else (192 if kind == "workshops" else (212 if kind == "factories" else 252))
@@ -964,7 +972,10 @@ func enter():
 			elif target.kind in [0,1]:
 				option(KEY_E, "Metalleimer", target.use_bucket.bind(player))
 		"water_pumps":
-			option(KEY_U, "Flüssigkeit", target.cycle_fluid)
+			fluid_buttons.clear()
+			for i in target.Station.NAMES.size():
+				fluid_buttons.append(button(grid,target.Station.NAMES[i],target.select_fluid.bind(i)))
+			option(KEY_U, "Weiter", target.cycle_fluid)
 			option(KEY_F2, "Einlass setzen", start_hose.bind(0))
 			option(KEY_F3, "Auslass setzen", start_hose.bind(1))
 			option(KEY_F4, "Modus", target.switch_mode)
@@ -1299,7 +1310,68 @@ func leave():
 	layout(bounds)
 
 
+func find_handle(point: Vector2) -> Array:
+	if active or player.is_dead or player.inventory_open or builder.build_mode or get_tree().paused:
+		return []
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered and Rect2(Vector2.ZERO,hovered.size).has_point(hovered.get_global_transform_with_canvas().affine_inverse() * point):
+		return []
+	var best := 16.0
+	var result := []
+	for pump in get_tree().get_nodes_in_group("water_pumps"):
+		if pump.is_queued_for_deletion() or not pump.is_visible_in_tree():
+			continue
+		var transform = pump.terrain.get_global_transform_with_canvas()
+		for i in 2:
+			var end: Vector2 = transform * Vector2(pump.intake_position if i == 0 else pump.outlet_position)
+			var distance := point.distance_to(end)
+			if distance < best:
+				best = distance
+				result = [pump,i,end]
+	return result
+
+func draw_handle():
+	if drag_end >= 0:
+		return
+	var hit := find_handle(handle.get_local_mouse_position())
+	if hit.is_empty():
+		return
+	var color: Color = hud.MINT if hit[1] == 0 else hud.GOLD
+	handle.draw_circle(hit[2],18,Color("#081924aa"))
+	handle.draw_circle(hit[2],18,color,false,3,true)
+	handle.draw_string(ThemeDB.fallback_font,hit[2]+Vector2(-28,-24),"Einlass" if hit[1] == 0 else "Auslass",HORIZONTAL_ALIGNMENT_CENTER,64,15,color)
+
+func end_drag():
+	if is_instance_valid(drag_pump):
+		drag_pump.dragged_end = -1
+		drag_pump.queue_redraw()
+	drag_end = -1
+	drag_pump = null
+	preview.hide()
+	cancel.show()
+
 func _input(event):
+	if drag_end >= 0:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			if is_instance_valid(drag_pump):
+				var point: Vector2 = drag_pump.get_canvas_transform().affine_inverse() * event.position
+				drag_pump.set_hose_endpoint(drag_end == 0,drag_pump.terrain_pixel_at(point))
+			end_drag()
+		elif (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT) or (event is InputEventKey and event.keycode == KEY_ESCAPE):
+			end_drag()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := find_handle(event.position)
+		if not hit.is_empty():
+			drag_pump = hit[0]
+			drag_end = hit[1]
+			drag_pump.dragged_end = drag_end
+			cancel.hide()
+			preview.show()
+			preview.queue_redraw()
+			get_viewport().set_input_as_handled()
+			return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus == room_search or focus == bag_search or (focus is LineEdit and details.is_ancestor_of(focus)):
 		if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER]:
@@ -1360,6 +1432,14 @@ func _input(event):
 
 
 func _process(_delta):
+	handle.queue_redraw()
+	if drag_end >= 0:
+		if not is_instance_valid(drag_pump) or player.is_dead or not get_window().has_focus():
+			end_drag()
+		else:
+			drag_pump.queue_redraw()
+			preview.queue_redraw()
+			return
 	var cart = nearby_vehicle()
 	var plant = quick_target("coal_power_plants")
 	freight.visible = cart != null and not bag.visible
@@ -1584,11 +1664,15 @@ func refresh(b):
 					keys[KEY_E].text = Bindings.caption(KEY_E) + " · " + ("Eimer füllen" if change < 0 else ("Eimer leeren" if change > 0 else "Metalleimer"))
 				status.text = "%s   ·   %d / %d px   ·   %d %%   ·   %s" % [b.NAMES[b.kind],b.amount,b.CAPACITY,100.0*b.amount/b.CAPACITY,"Offen" if b.valves & 1 else "Geschlossen"]
 		"water_pumps":
-			keys[KEY_U].text = Bindings.caption(KEY_U) + " · " + b.Station.NAMES[b.fluid]
-			keys[KEY_F4].text = "F4 · " + ("Bewässern" if b.irrigating else "Umpumpen")
+			title.text = "Pumpe · Aktiv: " + b.Station.NAMES[b.fluid]
+			for i in fluid_buttons.size():
+				var btn := fluid_buttons[i]
+				btn.text = ("● " if i == b.fluid else "") + b.Station.NAMES[i]
+				btn.add_theme_color_override("font_color",b.Station.COLORS[i] if i == b.fluid else Color.WHITE)
+			keys[KEY_F4].text = "F4 · " + ("Umpumpen" if b.irrigating else "Bewässern")
 			keys[KEY_F10].text = "F10 · Ausschalten" if b.enabled else "F10 · Einschalten"
-			status.text = "%s   ·   %d E   ·   max. %d px" % [b.message_text if b.message_timer > 0 else b.status_text, b.requested_power, b.MAX_HOSE_LENGTH]
-			status.text += "\n" + ("Auslass nahe Setzlingen platzieren" if b.irrigating else Bindings.caption(KEY_U) + " wechselt die Flüssigkeit · F4 bewässert")
+			status.text = "%s · %s · %d E" % ["Bewässerung" if b.irrigating else "Transport", b.message_text if b.message_timer > 0 else b.status_text, b.requested_power]
+			status.text += "\nRohrenden draußen mit linker Maustaste ziehen."
 		"coal_power_plants":
 			status.text = "%d E   ·   %s %d / %d   ·   %d s Restzeit" % [b.current_power, ITEMS[b.fuel_item()], b.stored_coal, b.CAPACITY, b.burn_remaining]
 			keys[KEY_F].text = Bindings.caption(KEY_F) + " · Nachlegen (%d)" % player.count_items(b.fuel_item())
@@ -1632,24 +1716,24 @@ func stop_hose():
 
 
 func draw_hose():
-	var pump = player.inside
-	if hose < 0 or not is_instance_valid(pump):
+	var pump = drag_pump if drag_end >= 0 else player.inside
+	if (hose < 0 and drag_end < 0) or not is_instance_valid(pump):
 		return
-	var inlet := hose == 0
+	var inlet := (drag_end if drag_end >= 0 else hose) == 0
 	var port: Vector2 = pump.get_global_transform_with_canvas() * (pump.INTAKE_PORT if inlet else pump.OUTLET_PORT)
 	var point := preview.get_local_mouse_position()
 	var target = pump.terrain_pixel_at(pump.get_global_mouse_position())
 	var error = pump.endpoint_error(target, inlet)
 	var color: Color = hud.MINT if error.is_empty() else hud.CORAL
 	preview.draw_arc(port, pump.MAX_HOSE_LENGTH * camera.zoom.x, 0, TAU, 96, Color("#85d9ff99"), 2, true)
-	if kind == "water_pumps" and not inlet and pump.irrigating:
+	if pump.is_in_group("water_pumps") and not inlet and pump.irrigating:
 		preview.draw_circle(point, pump.SPRAY_RADIUS * camera.zoom.x, Color(color, 0.12))
 		preview.draw_arc(point, pump.SPRAY_RADIUS * camera.zoom.x, 0, TAU, 64, color, 2)
 	preview.draw_dashed_line(port, point, color, 3, 7)
 	preview.draw_circle(point, 11, color, false, 2, true)
-	var label := ("Rohr A" if inlet else "Rohr B") if kind == "fluid_stations" else ("Einlass" if inlet else "Auslass")
+	var label := ("Rohr A" if inlet else "Rohr B") if pump.is_in_group("fluid_stations") else ("Einlass" if inlet else "Auslass")
 	var station = preload("res://buildings/fluid_station.gd").at(get_tree(),target,true)
-	var destination := "Ziel anklicken"
+	var destination := "Zum Setzen loslassen" if drag_end >= 0 else "Ziel anklicken"
 	if station:
 		destination = "Verteiler" if station.kind == station.SPLITTER else station.NAMES[station.kind] + "tank"
 	hint.text = label + " · " + (destination if error.is_empty() else error)

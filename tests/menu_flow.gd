@@ -62,6 +62,14 @@ func run():
 	var backup := 2 + SaveManager.SLOT_STRIDE
 	var index: int = menu.slots.get_item_index(backup)
 	assert(index >= 0 and not SaveManager.is_saving)
+	menu.rename_button.pressed.emit()
+	var dialog = menu.find_children("*","ConfirmationDialog",true,false).front()
+	var field = dialog.find_children("*","LineEdit",true,false).front()
+	field.text = "Bergdorf"
+	dialog.confirmed.emit()
+	assert(menu.slots.get_item_text(index).contains("Bergdorf"))
+	SaveManager.slot_directory = SaveManager.slot_directory
+	assert(SaveManager.slot_title(2).contains("Bergdorf"))
 	menu.slots.select(index)
 	menu.load_button.pressed.emit()
 	assert(Worlds.loading != null)
@@ -74,6 +82,7 @@ func run():
 	assert(terrain.profile == Worlds.MIXED and terrain.variation == variation and terrain.map_seed == 183762 and terrain.landmarks.is_empty())
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(2)) == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_path(backup)) == OK)
+	assert(DirAccess.remove_absolute(SaveManager.slot_directory + "names.cfg") == OK)
 	assert(DirAccess.remove_absolute(SaveManager.slot_directory) == OK)
 	print("PASS menu flow")
 	tree.quit()

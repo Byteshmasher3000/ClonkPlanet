@@ -17,7 +17,7 @@ var regions := {}
 func sync(world):
 	var nature = world.get_node("Nature")
 	# Die Welt startet um 08:00 Uhr. Tageswechsel immer um Mitternacht.
-	var today := floori(nature.clock/nature.DAY + 8.0/24.0)
+	var today := int(nature.day_number()) - 1
 	if day == today and not offers.is_empty():
 		return
 	if day != today:

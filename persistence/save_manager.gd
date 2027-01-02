@@ -19,6 +19,7 @@ var validated_water: Array[Vector2i] = []
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	if create_save_directory():
+		names.load(slot_directory + "names.cfg")
 		print("SaveManager bereit.")
 		print("Speicherordner: ", ProjectSettings.globalize_path(SAVE_DIRECTORY))
 
@@ -42,7 +43,11 @@ const SECTION_POINTS := 32768
 const REGION_PAGES := 8
 const MAX_BYTES = 134217728 # Aktive Welt samt komprimierten Reisezielen
 var elapsed := 0.0
-var slot_directory := SAVE_DIRECTORY
+var slot_directory := SAVE_DIRECTORY:
+	set(value):
+		slot_directory = value
+		names.clear()
+		names.load(slot_directory + "names.cfg")
 signal autosaved(success: bool)
 signal save_finished(slot: int, success: bool)
 var writer: Thread
@@ -105,9 +110,48 @@ func slot_path(slot: int) -> String:
 	return path if slot == base else path + ".bak%d" % (slot / SLOT_STRIDE)
 
 
+var names := ConfigFile.new()
+
+func rename_dialog(parent: Node, slot: int, refresh: Callable):
+	var base := slot % SLOT_STRIDE
+	var dialog := ConfirmationDialog.new()
+	dialog.process_mode = PROCESS_MODE_ALWAYS
+	dialog.title = "Speicherplatz umbenennen"
+	dialog.ok_button_text = "Übernehmen"
+	dialog.cancel_button_text = "Abbrechen"
+	dialog.dialog_hide_on_ok = false
+	var field := LineEdit.new()
+	field.max_length = 22
+	field.placeholder_text = "Leer für Standardnamen"
+	field.text = names.get_value("slots",str(base),"")
+	field.custom_minimum_size.x = 320
+	dialog.add_child(field)
+	parent.add_child(dialog)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free()
+	)
+	dialog.confirmed.connect(func():
+		var old := str(names.get_value("slots",str(base),""))
+		names.set_value("slots",str(base),field.text.strip_edges())
+		if names.save(slot_directory + "names.cfg") != OK:
+			names.set_value("slots",str(base),old)
+			dialog.title = "Fehler beim Speichern"
+			return
+		refresh.call()
+		dialog.hide()
+	)
+	field.text_submitted.connect(func(_value): dialog.confirmed.emit())
+	dialog.popup_centered()
+	field.grab_focus()
+	field.select_all()
+
 func slot_title(slot: int) -> String:
 	var base := slot % SLOT_STRIDE
 	var title := "Automatisch" if base == AUTO_SLOT else "Spielstand %d" % base
+	var custom := str(names.get_value("slots",str(base),""))
+	if not custom.is_empty():
+		title = ("Auto · " if base == AUTO_SLOT else "%d · " % base) + custom
 	return title if slot == base else title + " · Backup %d" % (slot / SLOT_STRIDE)
 
 

@@ -357,7 +357,19 @@ func create_save_menu() -> void:
 		heading.add_child(tab)
 	column.add_child(world_info)
 	world_info.tooltip_text = "Automatische Sicherung alle 5 Spielminuten"
-	column.add_child(slot_picker)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	slot_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot_picker.fit_to_longest_item = false
+	slot_picker.clip_text = true
+	row.add_child(slot_picker)
+	var rename_button := Button.new()
+	style_button(rename_button)
+	rename_button.text = "Umbenennen"
+	row.add_child(rename_button)
+	rename_button.pressed.connect(func():
+		SaveManager.rename_dialog(save_menu, slot_picker.get_selected_id(), refresh_slots.bind(slot_picker.selected))
+	)
 	slot_picker.item_selected.connect(select_slot)
 	notification.add_theme_constant_override("outline_size", 4)
 	add_child(notification)
@@ -589,6 +601,8 @@ func sample_performance(delta: float):
 
 func _process(_delta):
 	var location := "X %05d   ·   Y %05d" % [floori(player.position.x),floori(player.position.y)]
+	if not climate.visible:
+		location += "\nTag %d" % $"../Nature".day_number()
 	if coordinates.text != location:
 		coordinates.text = location
 	if diagnostics.visible:
