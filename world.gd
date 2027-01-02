@@ -87,7 +87,13 @@ func _process(delta):
 			var delay := (offset + radius) / speed + breeze_rng.randf_range(0.0, 0.5)
 			tree.schedule_breeze(delay, strength * weight)
 
+var idle_items := Node.new()
+var dust_pool := preload("res://gameplay/burst_pool.gd").new()
+var chip_pool := preload("res://gameplay/burst_pool.gd").new()
+
 func _ready():
+	idle_items.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(idle_items)
 	research.configure(terrain.profile)
 	add_child(journey)
 	add_child(industry)
@@ -121,8 +127,31 @@ func _ready():
 	if is_instance_valid(cable_manager):
 		cable_manager.update_networks()
 
+func recycle_item(item):
+	if item.get_parent() != self or item.is_queued_for_deletion():
+		return
+	item.remove_from_group("items")
+	item.hide()
+	item.carrier = null
+	if idle_items.get_child_count() >= 128:
+		item.queue_free()
+		return
+	item.reparent(idle_items,false)
+
 func spawn_item(type: int, spawn_pos: Vector2, start_velocity: Vector2 = Vector2.ZERO):
-	var item = ITEM_SCENE.instantiate()
+	var item
+	if idle_items.get_child_count():
+		item = idle_items.get_child(-1)
+		idle_items.remove_child(item)
+		item.transform = Transform2D.IDENTITY
+		item.grounded = false
+		item.charge = 0.0
+		item.stack_count = 1
+		item.pickup_timer = 0.0
+		item.show()
+		item.request_ready()
+	else:
+		item = ITEM_SCENE.instantiate()
 	item.item_type = type
 	item.position = to_local(spawn_pos)
 	item.velocity = start_velocity

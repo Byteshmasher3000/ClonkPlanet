@@ -32,6 +32,7 @@ const PUMP_REPAIR_ITEM = 0 # Stein, gleiche Item-ID wie Batterie-Reparatur
 
 var building_states: Dictionary = {}
 var particles: Array = []
+var idle_particles: Array[Dictionary] = []
 
 var check_timer := 0.0
 var support_tick := 0
@@ -661,19 +662,19 @@ func create_particles(
 
 	for i in range(amount):
 
-		particles.append({
-			"position": origin + Vector2(
+		var part: Dictionary = idle_particles.pop_back() if not idle_particles.is_empty() else {}
+		part.position = origin + Vector2(
 				randf_range(-25.0, 25.0),
 				randf_range(-20.0, 20.0)
-			),
-			"velocity": Vector2(
+			)
+		part.velocity = Vector2(
 				randf_range(-90.0, 90.0),
 				randf_range(-100.0, 20.0)
-			),
-			"life": randf_range(0.5, 1.5),
-			"color": color,
-			"size": randf_range(2.0, 5.0)
-		})
+			)
+		part.life = randf_range(0.5, 1.5)
+		part.color = color
+		part.size = randf_range(2.0, 5.0)
+		particles.append(part)
 
 
 func update_particles(delta: float):
@@ -686,7 +687,10 @@ func update_particles(delta: float):
 
 		if particle["life"] <= 0.0:
 
-			particles.remove_at(i)
+			if idle_particles.size() < 256:
+				idle_particles.append(particle)
+			particles[i] = particles.back()
+			particles.pop_back()
 			continue
 
 		particle["velocity"] += Vector2(

@@ -17,6 +17,9 @@ var cloud_rects: Array[Rect2] = []
 const MAX_DROPS := 460
 const MAX_DENSITY := 1.6
 var particles: Array[Vector4] = []
+var rain := PackedVector2Array()
+var rain_colors := PackedColorArray()
+var snow_by_biome := {}
 var stars := PackedVector2Array()
 var bands := PackedVector2Array()
 
@@ -56,9 +59,11 @@ func _ready():
 				var offset := Vector2(j*11+band*1.2,-r*0.65-band*2.5)
 				var half_size := Vector2.ONE*(r-band*0.9)
 				cloud_rects.append(Rect2(offset-half_size,half_size*2))
-	for i in ceili(MAX_DROPS*MAX_DENSITY):
+	# Rain and snow share the same fixed slots, including during weather changes.
+	particles.resize(ceili(MAX_DROPS*MAX_DENSITY))
+	for i in particles.size():
 		var depth := fposmod(i*0.75488,1.0)
-		particles.append(Vector4(depth,lerpf(140,310,depth),fposmod(i*0.618034,1.0),fposmod(i*i*0.020947,1.0)))
+		particles[i] = Vector4(depth,lerpf(140,310,depth),fposmod(i*0.618034,1.0),fposmod(i*i*0.020947,1.0))
 	for layer in 2:
 		var strip := Node2D.new()
 		strip.draw.connect(paint_ridges.bind(layer))
@@ -369,9 +374,10 @@ func draw_precipitation(view: Rect2, time: float, limit: int):
 	var count := roundi(density * (250 if nature.weather == 1 else MAX_DROPS)*minf(nature.wind,1))
 	var breeze: float = nature.wind_at(view.get_center().x)
 	# Temperatur und Niederschlag sind innerhalb eines Bioms für dieses Bild gleich.
-	var snow_by_biome := {}
-	var rain := PackedVector2Array()
-	var colors := PackedColorArray()
+	snow_by_biome.clear()
+	var used := 0
+	rain.resize(count*2)
+	rain_colors.resize(count)
 	var direction := Vector2(-0.15-0.12*breeze,1)
 	# Feste Periode statt Modulo mit der gerade wechselnden Sichtweite.
 	# Die Kamera verschiebt den Niederschlag, der Zoom würfelt ihn nicht neu.
@@ -398,9 +404,12 @@ func draw_precipitation(view: Rect2, time: float, limit: int):
 			disc_at(Vector2(x+sin(time+i)*6,y),0.7+depth,Color(1,1,1,0.5+depth*0.5))
 		else:
 			var drop := Vector2(x,y)
-			rain.append(drop)
-			rain.append(drop+direction*(4+7*depth))
-			colors.append(Color(0.78,0.9,1,0.23+depth*0.52))
-	if not rain.is_empty():
-		draw_multiline_colors(rain,colors,1.0)
+			rain[used*2] = drop
+			rain[used*2+1] = drop+direction*(4+7*depth)
+			rain_colors[used] = Color(0.78,0.9,1,0.23+depth*0.52)
+			used += 1
+	if used:
+		rain.resize(used*2)
+		rain_colors.resize(used)
+		draw_multiline_colors(rain,rain_colors,1.0)
 

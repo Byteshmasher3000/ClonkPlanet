@@ -130,7 +130,7 @@ func store_item(item, equip := false) -> bool:
 		world.get_node("HUD").finds.collected(item.item_type,amount)
 		if equip:
 			select_hand(slot)
-	item.queue_free()
+	world.recycle_item(item)
 	return true
 
 
@@ -147,7 +147,7 @@ func consume_slot(slot: int):
 	stack.stack_count -= 1
 	if stack.stack_count == 0:
 		inventory[slot] = null
-		stack.queue_free()
+		world.recycle_item(stack)
 		if slot == hand:
 			hand = -1
 
@@ -1123,7 +1123,7 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 	hit_position = dig_target
 	hit_color = tint.lightened(0.55)
 	play_impact(gold, grassy, soil)
-	var dust := CPUParticles2D.new()
+	var dust: CPUParticles2D = world.dust_pool.acquire(world)
 	var sparks := selected_slot == 1
 	dust.one_shot = true
 	dust.lifetime = 0.32 if sparks else 0.65
@@ -1137,16 +1137,15 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 	dust.scale_amount_min = 1 if sparks else 3
 	dust.scale_amount_max = 2 if sparks else 6
 	dust.color = Color("#ffce52") if sparks else Color(tint,0.32)
-	var trail := Gradient.new()
-	trail.colors = PackedColorArray([Color.WHITE, Color(1,0.85,0.62,0)])
-	dust.color_ramp = trail
+	if not dust.color_ramp:
+		var trail := Gradient.new()
+		trail.colors = PackedColorArray([Color.WHITE, Color(1,0.85,0.62,0)])
+		dust.color_ramp = trail
 	dust.z_index = 19
-	world.add_child(dust)
 	dust.global_position = dig_target
-	dust.finished.connect(dust.queue_free)
 	dust.restart()
 
-	var chips := CPUParticles2D.new()
+	var chips: CPUParticles2D = world.chip_pool.acquire(world)
 	chips.one_shot = true
 	chips.amount = 22 if gold else 10 + streak * 2
 	chips.lifetime = 0.36
@@ -1159,17 +1158,16 @@ func impact_effect(tint: Color, gold := false, grassy := false, soil := 0):
 	chips.scale_amount_min = 1
 	chips.scale_amount_max = 3
 	chips.color = tint
-	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.5, 0.5, 0.5, 0)])
-	fade.offsets = PackedFloat32Array([0, 0.45, 1])
-	chips.color_ramp = fade
-	var shader_material := ShaderMaterial.new()
-	shader_material.shader = preload("res://gameplay/chips.gdshader")
-	chips.material = shader_material
+	if not chips.color_ramp:
+		var fade := Gradient.new()
+		fade.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.5, 0.5, 0.5, 0)])
+		fade.offsets = PackedFloat32Array([0, 0.45, 1])
+		chips.color_ramp = fade
+		var shader_material := ShaderMaterial.new()
+		shader_material.shader = preload("res://gameplay/chips.gdshader")
+		chips.material = shader_material
 	chips.z_index = 20
-	world.add_child(chips)
 	chips.global_position = dig_target
-	chips.finished.connect(chips.queue_free)
 	chips.restart()
 
 

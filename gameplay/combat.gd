@@ -28,7 +28,11 @@ var weapon := [0,0]
 @onready var nature = $"../Nature"
 @onready var manager = $"../BuildingManager"
 
+var damage_slots: Array[Vector4] = []
+var damage_cursor := 0
+
 func _ready():
+	damage_slots.resize(32)
 	z_index = 4
 	var ink := CanvasItemMaterial.new()
 	ink.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -39,6 +43,7 @@ func set_peaceful(value: bool):
 	if value:
 		foes.clear()
 		shots.clear()
+		damage_slots.fill(Vector4.ZERO)
 		guarding.fill(false)
 		attack_time.fill(0.0)
 		delay = 25.0
@@ -129,6 +134,8 @@ func center(enemy) -> Vector2:
 func hit(enemy,amount: int):
 	if enemy.hp <= 0:
 		return
+	damage_slots[damage_cursor] = Vector4(enemy.pos.x,enemy.pos.y-24,minf(amount,enemy.hp),time+0.65)
+	damage_cursor = (damage_cursor+1)%damage_slots.size()
 	enemy.hp -= amount
 	enemy.flash = 0.14
 	if enemy.hp <= 0:
@@ -368,6 +375,7 @@ func valid(data) -> bool:
 	return true
 
 func restore(data: Dictionary):
+	damage_slots.fill(Vector4.ZERO)
 	set_peaceful(true)
 	peaceful = data.get("peaceful",true)
 	gear = data.get("gear",[false,false,false,false]).duplicate()
@@ -383,6 +391,11 @@ func _draw():
 		return
 	for enemy in foes:
 		draw_enemy(enemy)
+	for slot in damage_slots:
+		if slot.w > time:
+			var left: float = slot.w-time
+			var point := Vector2(slot.x-20,slot.y-24*(0.65-left))
+			draw_string(ThemeDB.fallback_font,point,"-%d" % int(slot.z),HORIZONTAL_ALIGNMENT_CENTER,40,11,Color(1,0.78,0.38,minf(1,left*4)))
 	for shot in shots:
 		var tip: Vector2 = shot.pos
 		var axis: Vector2 = shot.velocity.normalized()
