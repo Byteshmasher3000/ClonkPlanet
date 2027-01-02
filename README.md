@@ -87,7 +87,14 @@ CPU-Anteil an der gesamten logischen Rechenkapazität und Arbeitsspeicher
 des Godot-Prozesses in MiB. `p95_ms` ist die Zeit, innerhalb der 95 Prozent
 der Bilder fertig waren. Die Ziffern 0, 1 und 2 stehen für Energiesparend,
 Ausgeglichen und Hoch. Die tatsächlich gerenderte Auflösung steht in
-`build/profile-run.log`. Die FPS-Grenzen bleiben eingeschaltet.
+`build/profile-run.log`. Die FPS-Grenzen bleiben standardmäßig eingeschaltet.
+
+Mit dem zusätzlichen Parameter `-Uncapped` misst du die Leistungsreserven.
+Der Test deaktiviert die dynamische FPS-Regelung, das feste Limit und VSync
+für diesen Prozess. Die Grafikoptionen der Profile bleiben erhalten.
+Die Ergebnisse landen separat in `build/uncapped-results.csv` und
+`build/uncapped-run.log`. Deine gespeicherten Spieleinstellungen bleiben
+unverändert.
 
 ### Leistungsanzeige
 
@@ -1078,12 +1085,12 @@ bestimmt die Höhe, auch über einem Schacht oder im Wasser.
   Beide Schläuche reichen je 400 Pixel weit. Verbinde die Pumpe per
   Kabel mit einer Stromquelle. Mit **F4** wechselst du den Modus.
   - **Umpumpen** benötigt 40 E. Mit **U** zwischen Wasser, Lava und Öl
-    wechseln. Der Einlass kann in einem Vorkommen oder an einem Tank liegen.
-    Am Auslass landet die Flüssigkeit im Gelände oder in einem passenden Tank.
+	wechseln. Der Einlass kann in einem Vorkommen oder an einem Tank liegen.
+	Am Auslass landet die Flüssigkeit im Gelände oder in einem passenden Tank.
   - **Bewässern** benötigt 15 E. Setze den Auslass über junge Bäume.
-    Innerhalb von 65 Pixeln teilen sie sich das Wasser. Ein einzelner
-    Setzling wächst bei voller Versorgung viermal so schnell. Ohne
-    junge Bäume im Kreis pausiert die Pumpe automatisch.
+	Innerhalb von 65 Pixeln teilen sie sich das Wasser. Ein einzelner
+	Setzling wächst bei voller Versorgung viermal so schnell. Ohne
+	junge Bäume im Kreis pausiert die Pumpe automatisch.
 
 ## Tanks und Rohrleitungen
 
@@ -1285,4 +1292,3 @@ ihrer Szene. Beim Verschieben von Szenen auch die `preload`-Pfade in
 - Beim Hinzufügen oder Umbenennen von Skripten die zugehörigen `.gd.uid`-Dateien mit einchecken.
 - Import-Einstellungen wie `icon.svg.import` gehören ins Repository. Den Cache unter `.godot/` erzeugt Godot lokal.
 - Für lokale Builds und Exporte sind `build/` und `exports/` im Projektstamm von Git ausgeschlossen.
-

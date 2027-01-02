@@ -1,6 +1,7 @@
 extends "res://tests/fps_large.gd"
 
-const MARK := "res://build/profile-phase.txt"
+var uncapped := "--uncapped" in OS.get_cmdline_user_args()
+var prefix := "res://build/uncapped-" if uncapped else "res://build/profile-"
 const DURATION := 4.0
 @onready var saver = $"../HUD".power_saver
 
@@ -8,7 +9,7 @@ func _ready():
 	call_deferred("run")
 
 func mark(value: String):
-	var file := FileAccess.open(MARK,FileAccess.WRITE)
+	var file := FileAccess.open(prefix+"phase.txt",FileAccess.WRITE)
 	file.store_string(value)
 	file.close()
 
@@ -46,6 +47,10 @@ func trial(scene: String, level: int, repeat: int):
 		times.append(now-last)
 		last = now
 	mark("idle")
+	if uncapped and (Engine.max_fps != 0 or saver.is_processing() or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED):
+		push_error("Unexpected frame limiter in "+key)
+		get_tree().quit(3)
+		return
 	times.sort()
 	var fps := times.size()*1e6/(last-start)
 	var p95 := times[ceili(times.size()*0.95)-1]/1000.0
@@ -57,6 +62,11 @@ func run():
 		get_tree().quit(2)
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if uncapped:
+		saver.set_process(false)
+		saver.restore()
+		Engine.max_fps = 0
+		saver.state = "uncapped"
 	print("DEVICE ",RenderingServer.get_video_adapter_name()," viewport=",get_viewport().get_texture().get_size()," world=",world.terrain.WIDTH,"x",world.terrain.HEIGHT," seed=",world.terrain.map_seed)
 	readings.append("key,profile,round,fps,p95_ms,max_ms,cap,buildings")
 	for scene in ["Wide","Travel","Storm","Buildings"]:
@@ -71,7 +81,7 @@ func run():
 		for repeat in 2:
 			for level in ([0,1,2] if repeat == 0 else [2,1,0]):
 				await trial(scene,level,repeat)
-		var out := FileAccess.open("res://build/profile-frames.csv",FileAccess.WRITE)
+		var out := FileAccess.open(prefix+"frames.csv",FileAccess.WRITE)
 		out.store_string("\n".join(readings))
 		out.close()
 	print("PASS profile benchmark")
