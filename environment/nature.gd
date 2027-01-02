@@ -75,6 +75,7 @@ var tint := CanvasModulate.new()
 var lamps: Array[PointLight2D] = []
 var rock_mask := LightOccluder2D.new()
 var shadow_dirty := true
+var shadow_samples := {}
 var shadow_origin := Vector2.INF
 var shadow_time := -1.0
 const ROCK_MASK := 2
@@ -118,6 +119,8 @@ func _ready():
 	rock_mask.occluder_light_mask = ROCK_MASK
 	add_child(rock_mask)
 	lamps[0].shadow_item_cull_mask = ROCK_MASK
+	lamps[0].color = Color("#ffdfae")
+	lamps[0].texture_scale = 1.15
 	lamps[0].shadow_filter = Light2D.SHADOW_FILTER_PCF5
 	lamps[0].shadow_filter_smooth = 2.0
 	lamps[0].shadow_color = Color(0.06,0.07,0.12,0.84)
@@ -302,7 +305,7 @@ func water_changed(p: Vector2i, wet: bool):
 
 func on_terrain(p: Vector2i, solid: bool):
 	caves.invalidate_edge(p)
-	if Vector2(p).distance_squared_to(shadow_origin) < 160*160:
+	if not shadow_dirty and shadow_samples.has(p):
 		shadow_dirty = true
 	wake_fluids(p)
 	if not solid:
@@ -387,6 +390,7 @@ func update_shadow(origin: Vector2):
 	shadow_origin = origin
 	shadow_time = clock
 	shadow_dirty = false
+	shadow_samples.clear()
 	var outline := PackedVector2Array()
 	var ground = terrain.materials
 	var width: int = terrain.WIDTH
@@ -398,6 +402,8 @@ func update_shadow(origin: Vector2):
 			var sample := Vector2i(origin+ray*radius)
 			if sample.x < 0 or sample.y < 0 or sample.x >= width or sample.y >= height:
 				break
+			# Only these cells, up to and including the first wall, affect the outline.
+			shadow_samples[sample] = true
 			if ground.read(sample.x,sample.y) != 0:
 				reach = radius+10
 				break
@@ -405,20 +411,32 @@ func update_shadow(origin: Vector2):
 	rock_mask.position = origin
 	rock_mask.occluder.polygon = outline
 
+func light_visible(view: Rect2, center: Vector2, radius: float) -> bool:
+	var nearest := center.clamp(view.position,view.end)
+	return center.distance_squared_to(nearest) < radius*radius
+
 func update_lamps(depth: float):
+	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	var origin: Vector2 = player.position + Vector2.UP*17
 	var head := lamps[0]
-	head.position = origin
-	head.color = Color("#ffdfae")
-	head.energy = depth*0.79
-	head.enabled = head.energy > 0.01
-	head.texture_scale = 1.15
-	head.shadow_enabled = head.enabled
-	if head.shadow_enabled:
+	var active := depth*0.79 > 0.01 and light_visible(view,origin,128*head.texture_scale)
+	if head.enabled != active:
+		head.enabled = active
+		head.shadow_enabled = active
+	rock_mask.visible = active
+	if active:
+		head.position = origin
+		head.energy = depth*0.79
 		update_shadow(origin)
-	var nearby := sources.values()
+	# Requests come from the previous draw. Recheck after camera moves and teleports.
+	var nearby := []
+	for source in sources.values():
+		var scale_factor := 0.78 if source[1] == atmosphere.TORCH else 0.58
+		if light_visible(view,source[0],128*scale_factor):
+			nearby.append(source)
 	sources.clear()
-	nearby.sort_custom(func(a,b): return origin.distance_squared_to(a[0]) < origin.distance_squared_to(b[0]))
+	if nearby.size() >= lamps.size():
+		nearby.sort_custom(func(a,b): return origin.distance_squared_to(a[0]) < origin.distance_squared_to(b[0]))
 	for i in range(1,lamps.size()):
 		var lamp := lamps[i]
 		lamp.enabled = i <= nearby.size()

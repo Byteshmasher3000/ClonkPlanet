@@ -74,8 +74,15 @@ func run():
 		n.update_light()
 		assert(not n.lamps[0].enabled)
 	n.weather = 0
+	var view: Rect2 = n.get_canvas_transform().affine_inverse() * n.get_viewport_rect()
+	n.request_light(view.end+Vector2(200,0),Color.CYAN)
+	n.update_light()
+	assert(not n.lamps[1].enabled)
+	n.request_light(view.end+Vector2(30,0),Color.CYAN)
+	n.update_light()
+	assert(n.lamps[1].enabled)
 	for i in 12:
-		n.request_light(Vector2(i*50,1300),Color.CYAN)
+		n.request_light(view.get_center()+Vector2(i%4-2,i/4-1)*50,Color.CYAN)
 	n.update_light()
 	assert(n.lamps.size() == 8 and n.lamps.back().enabled)
 	n.freeze_edges(n.frost_edges.size())
@@ -84,19 +91,33 @@ func run():
 	n.update_light()
 	assert(not n.lamps[0].enabled and not n.lamps.back().enabled)
 	var old_position: Vector2 = n.player.position
+	var old_canvas := get_viewport().canvas_transform
 	n.player.position = Vector2(500,1517)
+	get_viewport().canvas_transform = Transform2D(0.0,n.get_viewport_rect().size/2-n.player.position)
 	for x in range(500,553):
 		terrain.set_terrain_material(x,1500,terrain.MaterialType.LUFT)
 	terrain.set_terrain_material(520,1500,terrain.MaterialType.STEIN)
 	n.update_light()
 	assert(n.lamps[0].shadow_enabled)
 	var wall: float = n.rock_mask.occluder.polygon[0].x
+	terrain.set_terrain_material(540,1500,terrain.MaterialType.STEIN)
+	assert(not n.shadow_dirty)
+	n.clock += 0.1
+	n.update_light()
+	assert(n.shadow_time < n.clock)
+	get_viewport().canvas_transform = Transform2D(0.0,Vector2(-5000,0))
+	n.update_light()
+	assert(not n.lamps[0].enabled and not n.rock_mask.visible)
 	terrain.set_terrain_material(520,1500,terrain.MaterialType.LUFT)
 	assert(n.shadow_dirty)
+	n.update_light()
+	assert(n.shadow_dirty)
+	get_viewport().canvas_transform = Transform2D(0.0,n.get_viewport_rect().size/2-n.player.position)
 	n.clock += 0.1
 	n.update_light()
 	assert(n.rock_mask.occluder.polygon[0].x > wall)
 	n.player.position = old_position
+	get_viewport().canvas_transform = old_canvas
 	n.update_light()
 	assert(not n.lamps[0].shadow_enabled)
 	for i in range(1+n.ice.size()/96):
